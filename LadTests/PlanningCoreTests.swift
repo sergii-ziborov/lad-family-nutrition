@@ -2367,6 +2367,8 @@ final class PlanningCoreTests: XCTestCase {
     func testRemovingBreakfastParticipantReducesIngredientAndMicronutrientTotals() throws {
         let store = LadStore()
         store.state = .initial(selectAllAvailableCourses: true)
+        // The starting menu rotates by week; this test needs a breakfast with flour.
+        store.state.slots[store.state.slots.firstIndex { $0.id == "0-0" }!].recipeID = "pancakes"
         let breakfast = store.slot(0, 0)
         let recipe = store.recipe(breakfast)
         let potassium = try XCTUnwrap(recipe.nutrients["potassium"])
@@ -3124,6 +3126,8 @@ final class PlanningCoreTests: XCTestCase {
     func testSkippingPastMealReleasesShoppingAndLoggingItRestoresTheFact() {
         let store = LadStore()
         store.state = .initial()
+        // The starting menu rotates by week; this test needs a breakfast with cottage cheese.
+        store.state.slots[store.state.slots.firstIndex { $0.id == "0-0" }!].recipeID = "pancakes"
         let noon = Calendar.current.date(byAdding: .hour, value: 12, to: store.state.startDate)!
         store.refreshClock(noon)
         let breakfast = store.slot(0, 0)

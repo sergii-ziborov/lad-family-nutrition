@@ -647,6 +647,9 @@ struct DemoState: Codable {
     var autoDayMenuStamp: String? = nil
     /// 1 after the one-time release of child portions that were locked at 100%.
     var portionRulesVersion: Int? = nil
+    /// Dishes served in the last three weeks, most recent week first. The menu
+    /// planner moves them back so the family gets the rest of the course.
+    var recentWeeks: [[String]]? = nil
 
     mutating func migratePortionRules() {
         guard portionRulesVersion == nil else { return }
@@ -689,38 +692,64 @@ struct DemoState: Codable {
         }
     }
 
+    /// Weeks since a fixed Monday, so every new week starts from a different part
+    /// of the course instead of the same seven breakfasts and lunch–dinner pairs.
+    static func weekNumber(_ date: Date) -> Int {
+        let reference = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 5)) ?? .distantPast
+        let days = Calendar.current.dateComponents([.day], from: reference, to: Calendar.current.startOfDay(for: date)).day ?? 0
+        return Int((Double(days) / 7).rounded(.down))
+    }
+
+    /// The week's starting menu. Breakfasts and the course's lunch–dinner pairs are
+    /// walked with a stride that shares no factor with their count, so a week mixes
+    /// different parts of the list and the whole course comes round in a few weeks.
+    static func launchMenu(week: Int, memberIDs: [String]) -> [MealSlot] {
+        let mains = Recipe.launchRecipes.filter { !$0.isCourseSide }
+        let breakfast = mains.filter { $0.mealKinds.contains(0) }.map(\.id)
+        let lunch = mains.filter { $0.mealKinds.contains(1) }.map(\.id)
+        let dinner = mains.filter { $0.mealKinds.contains(2) }.map(\.id)
+        let pairs = (CourseCatalogAccess.bundledCourses.first?.suggestedPairs ?? []).filter {
+            lunch.contains($0.lunchRecipeID) && $0.dinnerRecipeID.map(dinner.contains) == true
+        }
+        func pick<T>(_ items: [T], day: Int) -> T? {
+            guard !items.isEmpty else { return nil }
+            let stride = [5, 7, 11, 13, 17].first { gcd($0, items.count) == 1 } ?? 1
+            let position = ((week * 7 + day) % items.count + items.count) % items.count
+            return items[(position * stride) % items.count]
+        }
+        var slots: [MealSlot] = []
+        for day in 0..<7 {
+            let pair = pick(pairs, day: day)
+            for kind in 0..<3 {
+                let options = kind == 0 ? breakfast : kind == 1 ? lunch : dinner
+                let fallback = pick(options, day: day) ?? Recipe.unplanned.id
+                let recipeID = kind == 1 ? pair?.lunchRecipeID ?? fallback :
+                    kind == 2 ? pair?.dinnerRecipeID ?? fallback : fallback
+                slots.append(MealSlot(id: "\(day)-\(kind)", day: day, kind: kind, recipeID: recipeID, memberIDs: memberIDs))
+            }
+        }
+        return slots
+    }
+
+    private static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+
     static func initial(selectAllAvailableCourses: Bool = false) -> DemoState {
         let family = [
             FamilyMember(id: "anna", name: "Анна", goal: "Баланс", portion: 1.0, allergies: []),
             FamilyMember(id: "igor", name: "Игорь", goal: "Поддержание", portion: 1.25, allergies: []),
             FamilyMember(id: "mila", name: "Мила", goal: "Без цели по весу", portion: 0.65, allergies: [])
         ]
-        var slots: [MealSlot] = []
-        for day in 0..<7 {
-            for kind in 0..<3 {
-                let mains = Recipe.launchRecipes.filter { !$0.isCourseSide }
-                let breakfast = mains.filter { $0.mealKinds.contains(0) }.map(\.id)
-                let lunch = mains.filter { $0.mealKinds.contains(1) }.map(\.id)
-                let dinner = mains.filter { $0.mealKinds.contains(2) }.map(\.id)
-                let pairs = (CourseCatalogAccess.bundledCourses.first?.suggestedPairs ?? []).filter {
-                    lunch.contains($0.lunchRecipeID) && $0.dinnerRecipeID.map(dinner.contains) == true
-                }
-                let pair = pairs.isEmpty ? nil : pairs[day % pairs.count]
-                let options = kind == 0 ? breakfast : kind == 1 ? lunch : dinner
-                let fallback = options.isEmpty ? Recipe.unplanned.id : options[day % options.count]
-                let recipeID = kind == 1 ? pair?.lunchRecipeID ?? fallback :
-                    kind == 2 ? pair?.dinnerRecipeID ?? fallback : fallback
-                slots.append(MealSlot(id: "\(day)-\(kind)", day: day, kind: kind, recipeID: recipeID, memberIDs: family.map(\.id)))
-            }
-        }
+        let startDate = Calendar.current.startOfDay(for: .now)
+        let slots = launchMenu(week: weekNumber(startDate), memberIDs: family.map(\.id))
         let initialCourses = selectAllAvailableCourses
             ? Set(CourseCatalogAccess.bundledCourses.map(\.id)) : Set([CourseAliases.mediterranean])
-        return DemoState(startDate: Calendar.current.startOfDay(for: .now), members: family, slots: slots, selectedMemberID: "anna", eatenIDs: [], boughtNames: [], pantryNames: [], favorites: ["anna|salmon"], extraShopping: [], supplementsByMember: [:], takenSupplements: [], activeCourseIDs: initialCourses, launchMenuVersion: 1)
+        return DemoState(startDate: startDate, members: family, slots: slots, selectedMemberID: "anna", eatenIDs: [], boughtNames: [], pantryNames: [], favorites: ["anna|salmon"], extraShopping: [], supplementsByMember: [:], takenSupplements: [], activeCourseIDs: initialCourses, launchMenuVersion: 1)
     }
 
     static func nextWeek(after previous: DemoState, now: Date) -> DemoState {
         var fresh = DemoState.initial()
         fresh.startDate = Calendar.current.startOfDay(for: now)
+        fresh.slots = launchMenu(week: weekNumber(fresh.startDate), memberIDs: fresh.members.map(\.id))
         fresh.members = previous.members
         fresh.selectedMemberID = previous.selectedMemberID
         fresh.favorites = previous.favorites
@@ -744,6 +773,8 @@ struct DemoState: Codable {
         fresh.ingredientPrices = previous.ingredientPrices
         fresh.weightEntries = previous.weightEntries
         fresh.portionRulesVersion = previous.portionRulesVersion
+        let served = previous.slots.flatMap { [$0.recipeID] + ($0.extraRecipeIDs ?? []) }.filter { $0 != Recipe.unplanned.id }
+        fresh.recentWeeks = Array(([served] + (previous.recentWeeks ?? [])).prefix(3))
         for index in fresh.slots.indices {
             let kind = fresh.slots[index].kind
             let sameKind = previous.slots.filter { $0.kind == kind }
@@ -752,6 +783,25 @@ struct DemoState: Codable {
                 ? (sameKind.first?.memberIDs ?? []) : []
         }
         return fresh
+    }
+}
+
+/// Keeps the weekly menu moving through the whole course.
+enum MenuVariety {
+    /// A dish served last week waits; one from three weeks ago is nearly back.
+    static func recentWeeksPenalty(recipeID: String, weeks: [[String]]) -> Double {
+        let weights: [Double] = [90, 55, 25]
+        return zip(weeks, weights).reduce(0) { total, pair in total + (pair.0.contains(recipeID) ? pair.1 : 0) }
+    }
+
+    /// A stable per-week nudge of up to 30 points, so dishes with nearly the
+    /// same score take turns from week to week instead of the same one winning.
+    static func weekShuffle(recipeID: String, kind: Int, week: Int) -> Double {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in "\(week)|\(kind)|\(recipeID)".utf8 {
+            hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
+        }
+        return Double(hash % 31)
     }
 }
 
@@ -1667,14 +1717,17 @@ struct AvoidedRecipe: Equatable {
         var value = match.isReady ? (slot.day == currentDay ? 1_000.0 : 80.0) : 0
         if match.availability == .needsReview { value -= 100 }
         value += Double(match.ingredients.filter(\.isReady).count) * 5
-        value -= Double(match.shortageCount) * 18
+        // Missing products count as a share of the dish, not one by one: with an
+        // empty pantry every dish misses everything, and a per-product penalty
+        // would always crown the dishes with the fewest ingredients.
+        value -= Double(match.shortageCount) / Double(max(1, match.ingredients.count)) * 60
         value -= Double(match.ingredients.filter { $0.required == nil || $0.uncertain }.count) * 25
         if usedToday.contains(recipe.id) { value -= 35 }
         // Dishes that would warn someone at this meal go last, but stay possible.
         value -= Double(DietCautions.cautions(for: [recipe], people: participating(slot)).count) * 2_000
-        if weightPlanningCourse != nil {
-            value -= CourseWeekPreferences.recentRepeatPenalty(recipeID: recipe.id, day: slot.day, slots: plannedSlots)
-        }
+        value -= CourseWeekPreferences.recentRepeatPenalty(recipeID: recipe.id, day: slot.day, slots: plannedSlots)
+        value -= MenuVariety.recentWeeksPenalty(recipeID: recipe.id, weeks: state.recentWeeks ?? [])
+        value += MenuVariety.weekShuffle(recipeID: recipe.id, kind: slot.kind, week: DemoState.weekNumber(state.startDate))
         value += Double(context.people.filter { state.favorites.contains("\($0.id)|\(recipe.id)") }.count * 5)
         // Source-specific lunch guidance is a small preference, never a hard
         // dietary constraint or an extra ingredient silently added to a dish.

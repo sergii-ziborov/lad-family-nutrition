@@ -22,6 +22,7 @@
 		3E17D89B4C77A8D209A4298A /* EditorialCourseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1476C97C7129FAD7AADA4D91 /* EditorialCourseTests.swift */; };
 		3FCBA5EA08AD55CC6EDD7916 /* PrivateRecipes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771AFA1CAE7FFB760A4E4047 /* PrivateRecipes.swift */; };
 		45BEB34B158971F4D9D5792D /* Commerce.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */; };
+		4761909DCB6B41AC1A9ECA5F /* MenuVarietyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */; };
 		4966402423B24652F252167F /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = B028926E435194A5F318F249 /* Fixtures */; };
 		5460FA1A748961D7C0F39F77 /* PlanningCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EC9B287E7DAFD2026279AA0 /* PlanningCoreTests.swift */; };
 		58C4AC0EE69D9F7F5516D682 /* ingredient-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 2E76DE52A0AA7239F4510F82 /* ingredient-catalog.json */; };
@@ -111,6 +112,7 @@
 		CE92D4FD4AB334F88BBBFE83 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		CEFC94D7A6F19A46FE100887 /* LadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LadApp.swift; sourceTree = "<group>"; };
 		D95D663E9AA4C07946640D84 /* CoursesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesView.swift; sourceTree = "<group>"; };
+		DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuVarietyTests.swift; sourceTree = "<group>"; };
 		E2319B61F84FF6001AF38B22 /* CookingSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingSteps.swift; sourceTree = "<group>"; };
 		E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commerce.swift; sourceTree = "<group>"; };
 		ECED4D806305B96F8CAA4D56 /* DishVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DishVoice.swift; sourceTree = "<group>"; };
@@ -148,6 +150,7 @@
 				8CA916D17F8E7246FEE8B8C6 /* CourseExpansionTests.swift */,
 				1476C97C7129FAD7AADA4D91 /* EditorialCourseTests.swift */,
 				5A1FE91D0BD8A906122E2C16 /* Lad.storekit */,
+				DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */,
 				3EC9B287E7DAFD2026279AA0 /* PlanningCoreTests.swift */,
 				3FADD2AD44E8589E2D358E2E /* ReferencePricesTests.swift */,
 			);
@@ -363,6 +366,7 @@
 				66008C0E3A772DAFF0BECB40 /* CookingStepsTests.swift in Sources */,
 				1BB4AEEB4068248D1A499186 /* CourseExpansionTests.swift in Sources */,
 				3E17D89B4C77A8D209A4298A /* EditorialCourseTests.swift in Sources */,
+				4761909DCB6B41AC1A9ECA5F /* MenuVarietyTests.swift in Sources */,
 				5460FA1A748961D7C0F39F77 /* PlanningCoreTests.swift in Sources */,
 				3867D625359E3D58C3EE5019 /* ReferencePricesTests.swift in Sources */,
 			);
