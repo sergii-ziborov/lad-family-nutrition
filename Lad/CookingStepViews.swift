@@ -19,7 +19,8 @@ struct StepActionsView: View {
                 StepActionRow(action: actions[position],
                               amounts: rows.indices.filter { owners[$0] == position }.map { rows[$0] },
                               isLast: position == actions.count - 1,
-                              compact: compact)
+                              compact: compact,
+                              timer: .init(recipeID: recipe.id, step: index, action: position))
             }
         }
     }
@@ -39,6 +40,13 @@ private struct StepActionRow: View {
     let amounts: [CookingGuide.StepAmount]
     let isLast: Bool
     let compact: Bool
+    let timer: TimerPlace
+
+    struct TimerPlace {
+        let recipeID: String
+        let step: Int
+        let action: Int
+    }
 
     private var iconSize: CGFloat { compact ? 26 : 38 }
 
@@ -87,8 +95,15 @@ private struct StepActionRow: View {
                         if let temperature = action.temperature {
                             InfoChip(symbol: "thermometer.medium", text: temperature, compact: compact)
                         }
-                        ForEach(Array(action.durations.enumerated()), id: \.offset) { _, duration in
-                            InfoChip(symbol: "timer", text: duration.label, compact: compact)
+                        ForEach(Array(action.durations.enumerated()), id: \.offset) { offset, duration in
+                            if let seconds = duration.timerSeconds {
+                                StepTimerChip(id: "\(timer.recipeID)|\(timer.step)|\(timer.action)|\(offset)",
+                                              recipeID: timer.recipeID, step: timer.step,
+                                              title: TimerText.title(action.text), duration: duration,
+                                              seconds: seconds, compact: compact)
+                            } else {
+                                InfoChip(symbol: "timer", text: duration.label, compact: compact)
+                            }
                         }
                         if let interval = action.interval {
                             InfoChip(symbol: "arrow.clockwise", text: L10n.format("каждые %@", interval.label), compact: compact)

@@ -861,6 +861,8 @@ struct CookingView: View {
             .id(step)
         }
         .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+            CookingTimersBar(recipeID: recipe.id, currentStep: step)
             HStack(spacing: 10) {
                 if step > 0 {
                     Button { withAnimation(.easeInOut(duration: 0.2)) { step -= 1 } } label: {
@@ -879,6 +881,7 @@ struct CookingView: View {
                     .font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 56)
                     .background(Palette.sage, in: RoundedRectangle(cornerRadius: 17)).foregroundStyle(.white)
                 }
+            }
             }
             .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 8)
             .background(Palette.canvas)

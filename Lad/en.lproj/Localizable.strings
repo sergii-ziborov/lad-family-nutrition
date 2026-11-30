@@ -2892,3 +2892,11 @@
 "%d мин · ингредиентов: %d · шагов: %d" = "%d min · ingredients: %d · steps: %d";
 "Рецепт и шаги готовки" = "Recipe and cooking steps";
 "Собираем меню для семьи" = "Putting the family menu together";
+"Таймер готовки" = "Cooking timer";
+"Время вышло: %@" = "Time is up: %@";
+"Запустить таймер: %@" = "Start timer: %@";
+"Остановить таймер" = "Stop timer";
+"+1 мин" = "+1 min";
+"Время! Проверьте" = "Time! Check it";
+"Время!" = "Time!";
+"Шаг %d" = "Step %d";
