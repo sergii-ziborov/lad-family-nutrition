@@ -881,7 +881,7 @@
 "Отбивные под сыром с гречкой" = "Cheese-topped pork chops with buckwheat";
 "Запеканка с яблоком и черносливом" = "Cottage cheese bake with apple and prunes";
 "Уха с рисом и помидором" = "Fish soup with rice and tomato";
-"Гороховая крупа с луком" = "Split peas with onion";
+"Гороховое пюре с луком" = "Pea purée with onion";
 "Гороховая крупа" = "Split peas";
 "Десерт из яблок, мандаринов и йогурта" = "Apple, mandarin and yogurt dessert";
 "Скумбрия с луком и лимоном" = "Mackerel with onion and lemon";
@@ -2860,3 +2860,34 @@
 "Лук нарежьте мелкими кубиками, чеснок мелко порубите, шпинат промойте и крупно порвите руками. Разогрейте оливковое масло в небольшой сковороде на среднем огне и жарьте лук 4–5 минут, помешивая, пока он не станет мягким; чеснок добавьте за 1 минуту до конца." = "Finely dice the onion, finely chop the garlic, rinse the spinach and tear it roughly by hand. Heat the olive oil in a small frying pan over medium heat and fry the onion for 4–5 minutes, stirring, until soft; add the garlic 1 minute before the end.";
 "Добавьте шпинат, посыпьте солью и прогревайте 2 минуты, помешивая, пока листья не опадут. Сделайте ложкой углубления по числу яиц и разбейте в каждое по яйцу." = "Add the spinach, sprinkle with salt and cook for 2 minutes, stirring, until the leaves wilt. Make a hollow with a spoon for each egg and crack an egg into each.";
 "Накройте сковороду крышкой и готовьте на слабом огне 6–7 минут, пока белок и желток полностью не схватятся. Раскрошите сверху фету и подавайте прямо из сковороды." = "Cover the pan and cook over low heat for 6–7 minutes, until the whites and yolks are fully set. Crumble the feta over the top and serve straight from the pan.";
+
+/* Who ate, water and week in review, 30 November 2026 */
+"Кто ел" = "Who ate";
+"ел" = "ate";
+"не ел" = "did not eat";
+"Убрать запись о съеденном" = "Remove the eaten record";
+"Отметить, что ел" = "Mark as eaten";
+"%@ из %@" = "%@ of %@";
+"Стаканов по 250 мл: %d из %d" = "250 ml glasses: %d of %d";
+"Убрать стакан" = "Remove a glass";
+"Стакан" = "Glass";
+"Добавить стакан воды" = "Add a glass of water";
+"%@ л" = "%@ L";
+"Вода по дням" = "Water by day";
+"Ориентир из напитков: %@ в день. Часть воды даёт еда." = "Guide from drinks: %@ a day. Food gives part of your water.";
+"В среднем %@ в день · норма выполнена %d из %d дней" = "Average %@ a day · goal met on %d of %d days";
+"При болезнях почек или сердца объём жидкости обсудите с врачом." = "With kidney or heart disease, agree on the amount of fluid with your doctor.";
+"Итог недели" = "Week in review";
+"%@ · дней с едой: %d" = "%@ · days with food: %d";
+"из %d" = "of %d";
+"Норм выполнено хотя бы на 80%%: %d из %d" = "Norms met at least 80%%: %d of %d";
+"норм выполнено хотя бы на 80%" = "norms met at least 80%";
+"Энергия: %d%% ориентира" = "Energy: %d%% of the guide";
+"~%d ккал в день" = "~%d kcal a day";
+"Вода: %d%% нормы" = "Water: %d%% of the goal";
+"Почти норма" = "Nearly there";
+"Хватает" = "Enough";
+"%@: %d" = "%@: %d";
+"Подаётся вместе с" = "Served with";
+"%d мин · ингредиентов: %d · шагов: %d" = "%d min · ingredients: %d · steps: %d";
+"Рецепт и шаги готовки" = "Recipe and cooking steps";

@@ -205,6 +205,11 @@ struct NutritionStatsView: View {
                 Picker("Источник", selection: $source) {
                     ForEach(IntakeSource.allCases) { Text(L10n.text($0.title)).tag($0) }
                 }.pickerStyle(.segmented)
+                WeekSummaryCard(member: member, source: source, coverage: snapshot.coverage.map {
+                    WeekSummaryCard.Row(key: $0.key, ratio: $0.ratio)
+                }, countedDays: snapshot.counted.count, meanKcal: snapshot.counted.isEmpty ? nil
+                    : snapshot.counted.reduce(0) { $0 + $1.kcal } / Double(snapshot.counted.count))
+                    .id("summary-\(member.id)-\(source.rawValue)")
                 if member.hidesEnergyNumbers {
                     Text("Калории этого человека не показываются: в профиле отмечено расстройство пищевого поведения.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -215,6 +220,7 @@ struct NutritionStatsView: View {
                 }
                 deficitCard(snapshot).id("deficits")
                 micronutrientCard(snapshot)
+                waterCard
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Нормы — рекомендуемое или достаточное суточное потребление по данным Национальных академий США для возраста и пола (NIH ODS). Расчёт идёт по известным ингредиентам рецептов, это ориентир, а не анализ и не назначение добавок.")
                         .font(.system(size: 11)).foregroundStyle(Palette.muted)
@@ -298,6 +304,39 @@ struct NutritionStatsView: View {
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
         }
+    }
+
+    private var waterCard: some View {
+        let goal = WaterBalance.goal(for: member)
+        let days = (0..<7).map { (day: $0, ml: store.water(day: $0, memberID: member.id)) }
+        let past = days.filter { $0.day <= store.currentDay }
+        let mean = past.isEmpty ? 0 : past.reduce(0) { $0 + $1.ml } / past.count
+        return card("Вода по дням", subtitle: L10n.format("Ориентир из напитков: %@ в день. Часть воды даёт еда.", litres(goal))) {
+            Chart {
+                ForEach(days, id: \.day) { item in
+                    BarMark(x: .value("День", store.dayLabels[item.day]), y: .value("мл", item.ml))
+                        .foregroundStyle(item.ml >= goal ? Palette.sage : Color(red: 0.36, green: 0.62, blue: 0.75))
+                        .cornerRadius(5)
+                }
+                RuleMark(y: .value("Ориентир", goal))
+                    .foregroundStyle(Palette.ink.opacity(0.45))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+            .chartYAxis { AxisMarks(position: .leading) }
+            .frame(height: 150)
+            Text(L10n.format("В среднем %@ в день · норма выполнена %d из %d дней", litres(mean),
+                             past.filter { $0.ml >= goal }.count, past.count))
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
+            if member.conditions.contains(.lowSalt) {
+                Text(L10n.text("При болезнях почек или сердца объём жидкости обсудите с врачом."))
+                    .font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func litres(_ millilitres: Int) -> String {
+        L10n.format("%@ л", (Double(millilitres) / 1000).formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: L10n.languageCode))))
     }
 
     private struct MacroPoint: Identifiable {
@@ -397,6 +436,114 @@ struct NutritionStatsView: View {
                 Button(showAllNutrients ? L10n.text("Свернуть") : L10n.format("Ещё нутриенты: %d", rows.count - 8)) {
                     withAnimation { showAllNutrients.toggle() }
                 }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
+            }
+        }
+    }
+}
+
+
+/// The week at a glance: how many norms are met, what is short, what is close,
+/// energy and water. The ring and bars grow in when the card appears.
+struct WeekSummaryCard: View {
+    struct Row: Identifiable {
+        let key: String
+        let ratio: Double
+        var id: String { key }
+    }
+
+    @EnvironmentObject var store: LadStore
+    let member: FamilyMember
+    let source: IntakeSource
+    let coverage: [Row]
+    let countedDays: Int
+    let meanKcal: Double?
+    @State private var progress: Double = 0
+
+    var body: some View {
+        let met = coverage.filter { $0.ratio >= 0.8 }
+        let short = coverage.filter { $0.ratio < 0.8 }.sorted { $0.ratio < $1.ratio }
+        let close = coverage.filter { $0.ratio >= 0.8 && $0.ratio < 1 }.sorted { $0.ratio < $1.ratio }
+        let full = coverage.filter { $0.ratio >= 1 }.sorted { $0.ratio > $1.ratio }
+        let share = coverage.isEmpty ? 0 : Double(met.count) / Double(coverage.count)
+        let goal = WaterBalance.goal(for: member)
+        let waterDays = (0...max(0, min(6, store.currentDay))).map { store.water(day: $0, memberID: member.id) }
+        let waterMean = waterDays.isEmpty ? 0 : waterDays.reduce(0, +) / waterDays.count
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L10n.text("Итог недели")).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                Text(L10n.format("%@ · дней с едой: %d", L10n.text(source.title), countedDays))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            }
+            HStack(spacing: 18) {
+                if !coverage.isEmpty {
+                ZStack {
+                    Circle().stroke(Palette.line, lineWidth: 11)
+                    Circle().trim(from: 0, to: share * progress)
+                        .stroke(share >= 0.8 ? Palette.sage : Palette.terracotta, style: StrokeStyle(lineWidth: 11, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        Text("\(Int((Double(met.count) * progress).rounded()))")
+                            .font(.system(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink)
+                            .contentTransition(.numericText())
+                        Text(L10n.format("из %d", coverage.count)).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    }
+                }
+                .frame(width: 96, height: 96)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.format("Норм выполнено хотя бы на 80%%: %d из %d", met.count, coverage.count))
+                }
+                VStack(alignment: .leading, spacing: 9) {
+                    if !coverage.isEmpty {
+                        Text(L10n.text("норм выполнено хотя бы на 80%")).font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let meanKcal, !member.hidesEnergyNumbers {
+                        summaryLine("flame.fill", NutrientNorms.energy(for: member).map {
+                            L10n.format("Энергия: %d%% ориентира", Int((meanKcal / $0 * 100).rounded()))
+                        } ?? L10n.format("~%d ккал в день", Int(meanKcal.rounded())))
+                    }
+                    summaryLine("drop.fill", L10n.format("Вода: %d%% нормы", goal > 0 ? Int((Double(waterMean) / Double(goal) * 100).rounded()) : 0))
+                }
+            }
+            if coverage.isEmpty {
+                Text(L10n.text(NutrientNorms.daily(for: member) == nil
+                     ? "Для норм нужен возраст в профиле. Для беременности и кормления нормы не показываем."
+                     : "Нет данных за неделю."))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                group("Не хватает", rows: short, color: Palette.terracotta, background: Palette.peach.opacity(0.65))
+                group("Почти норма", rows: close, color: Palette.ink, background: Palette.line.opacity(0.7))
+                group("Хватает", rows: full, color: Palette.sage, background: Palette.paleSage)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+        .onAppear {
+            progress = 0
+            withAnimation(.easeOut(duration: 1.0).delay(0.1)) { progress = 1 }
+        }
+    }
+
+    private func summaryLine(_ symbol: String, _ text: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func group(_ title: String, rows: [Row], color: Color, background: Color) -> some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(L10n.format("%@: %d", L10n.text(title), rows.count))
+                    .font(.system(size: 12, weight: .bold)).foregroundStyle(color)
+                ChipFlow(spacing: 6) {
+                    ForEach(rows) { row in
+                        Text("\(NutrientGuide.name(row.key)) \(Int((row.ratio * 100 * progress).rounded()))%")
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(color)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(background, in: Capsule())
+                    }
+                }
             }
         }
     }

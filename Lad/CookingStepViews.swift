@@ -217,7 +217,7 @@ private struct InfoChip: View {
 }
 
 /// Chips laid out left to right, wrapping onto the next line when they do not fit.
-private struct ChipFlow: Layout {
+struct ChipFlow: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -311,6 +311,46 @@ extension StepAction.Duration {
         case .seconds: return L10n.format("%@ сек", value)
         case .minutes: return L10n.format("%@ мин", value)
         case .hours: return L10n.format("%@ ч", value)
+        }
+    }
+}
+
+/// Sides served with this meal («+ Гороховое пюре с луком» on the meal card):
+/// each opens its own recipe, with ingredients, amounts and cooking steps.
+struct SideDishesSection: View {
+    @EnvironmentObject var store: LadStore
+    let slot: MealSlot
+    let main: Recipe
+
+    var body: some View {
+        let current = store.state.slots.first { $0.id == slot.id } ?? slot
+        let sides = store.recipes(current).filter { !$0.isBeverage && $0.id != main.id && !$0.isUnavailable }
+        if current.recipeID == main.id, !sides.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeading(title: "Подаётся вместе с", trailing: nil)
+                ForEach(sides) { side in
+                    NavigationLink { RecipeDetailView(recipe: side) } label: {
+                        HStack(spacing: 12) {
+                            RecipePicture(recipe: side, thumbnail: true).frame(width: 58, height: 58)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L10n.text(side.title)).font(.system(size: 16, weight: .semibold, design: .serif))
+                                    .foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(L10n.format("%d мин · ингредиентов: %d · шагов: %d", side.minutes, side.ingredients.count, side.steps.count))
+                                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                Text(L10n.text("Рецепт и шаги готовки"))
+                                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").foregroundStyle(Palette.sage)
+                        }
+                        .padding(12)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 }

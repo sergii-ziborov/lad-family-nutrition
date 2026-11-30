@@ -668,6 +668,7 @@ struct RecipeDetailView: View {
                         Rectangle().fill(Palette.line).frame(height: 1)
                     }
                 }
+                if let slot { SideDishesSection(slot: slot, main: recipe) }
                 if !recipe.steps.isEmpty {
                     VStack(alignment: .leading, spacing: 16) {
                         SectionHeading(title: "Приготовление", trailing: L10n.format("%d мин", recipe.minutes))

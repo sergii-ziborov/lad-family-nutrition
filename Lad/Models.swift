@@ -650,6 +650,8 @@ struct DemoState: Codable {
     /// Dishes served in the last three weeks, most recent week first. The menu
     /// planner moves them back so the family gets the rest of the course.
     var recentWeeks: [[String]]? = nil
+    /// Water from drinks, millilitres per "yyyy-MM-dd|memberID".
+    var waterLog: [String: Int]? = nil
 
     mutating func migratePortionRules() {
         guard portionRulesVersion == nil else { return }
@@ -773,6 +775,7 @@ struct DemoState: Codable {
         fresh.ingredientPrices = previous.ingredientPrices
         fresh.weightEntries = previous.weightEntries
         fresh.portionRulesVersion = previous.portionRulesVersion
+        fresh.waterLog = WaterBalance.trimmed(previous.waterLog, before: Calendar.current.date(byAdding: .day, value: -90, to: now) ?? now)
         let served = previous.slots.flatMap { [$0.recipeID] + ($0.extraRecipeIDs ?? []) }.filter { $0 != Recipe.unplanned.id }
         fresh.recentWeeks = Array(([served] + (previous.recentWeeks ?? [])).prefix(3))
         for index in fresh.slots.indices {

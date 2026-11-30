@@ -335,6 +335,7 @@ struct TodayView: View {
                             MealRow(slot: slot) { editingSlot = $0 }
                         }
                     }
+                    WaterCard(day: store.currentDay)
                     DayNutrientSummary(day: store.currentDay)
                         .padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
                 }
@@ -427,7 +428,9 @@ struct MealRow: View {
             let notice = store.mealCardNotice(for: slot)
             let entry = store.diaryEntry(for: slot)
             let cautions = recipe.isUnplanned ? [] : store.dietCautions(slot)
-            if (store.hasSelectedCourses && !recipe.isUnplanned) || outside || notice != nil || entry != nil || !cautions.isEmpty {
+            let showsEaters = !recipe.isUnplanned && slot.day <= store.currentDay &&
+                (store.isPastWindow(slot) || store.state.members.contains { store.hasEaten(slot, member: $0) })
+            if (store.hasSelectedCourses && !recipe.isUnplanned) || outside || notice != nil || entry != nil || !cautions.isEmpty || showsEaters {
                 VStack(alignment: .leading, spacing: 6) {
                     if store.hasSelectedCourses, !recipe.isUnplanned {
                         MealBeveragesView(slot: slot)
@@ -447,6 +450,9 @@ struct MealRow: View {
                         Label(L10n.format("Съел: %@", entry.foods.map(\.displayTitle).joined(separator: ", ")), systemImage: "checkmark")
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if showsEaters {
+                        MealEatersRow(slot: slot)
                     }
                 }.padding(.leading, 78)
             }
@@ -468,6 +474,42 @@ struct MealRow: View {
         }
         if minutes > 0 { parts.append(L10n.format("%d мин", minutes)) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Who ate this meal: one tap per person adds or removes their record, so a
+/// family meal is ticked off for everyone without opening the diary.
+struct MealEatersRow: View {
+    @EnvironmentObject var store: LadStore
+    let slot: MealSlot
+    private var current: MealSlot { store.state.slots.first { $0.id == slot.id } ?? slot }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.text("Кто ел")).font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundStyle(Palette.muted)
+            ChipFlow(spacing: 6) {
+                    ForEach(store.state.members) { member in
+                        let ate = store.hasEaten(current, member: member)
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { store.toggleEaten(current, member: member) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: ate ? "checkmark.circle.fill" : "plus.circle")
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text(member.name).lineLimit(1)
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .foregroundStyle(ate ? .white : Palette.sage)
+                            .background(ate ? Palette.sage : Palette.paleSage, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(member.name)
+                        .accessibilityValue(L10n.text(ate ? "ел" : "не ел"))
+                        .accessibilityHint(L10n.text(ate ? "Убрать запись о съеденном" : "Отметить, что ел"))
+                    }
+            }
+        }
     }
 }
 

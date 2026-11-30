@@ -207,8 +207,9 @@ extension LadStore {
         let key = DiaryCore.planKey(startDate: state.startDate, slotID: slot.id, memberID: memberID ?? currentMember.id)
         return diary.last { $0.planKey == key }
     }
-    func diaryDraft(for slot: MealSlot) -> DiaryEntry {
-        if let entry = diaryEntry(for: slot) { return entry }
+    func diaryDraft(for slot: MealSlot, member: FamilyMember? = nil) -> DiaryEntry {
+        let currentMember = member ?? self.currentMember
+        if let entry = diaryEntry(for: slot, memberID: currentMember.id) { return entry }
         let day = Calendar.current.date(byAdding: .day, value: slot.day, to: state.startDate) ?? now
         let time = Calendar.current.isDate(day, inSameDayAs: now) ? now :
             Calendar.current.date(bySettingHour: mealSchedule.endMinute(for: slot.kind) / 60,
@@ -230,6 +231,27 @@ extension LadStore {
         return DiaryEntry(id: "meal|" + planKey, memberID: currentMember.id, memberName: currentMember.name, eatenAt: min(time, now),
                           mealKind: slot.kind, planKey: DiaryCore.planKey(startDate: state.startDate, slotID: slot.id,
                                                                        memberID: currentMember.id), foods: foods)
+    }
+    /// Who ate this meal, ticked straight from the meal card: a tap records the
+    /// planned dishes for that person, a second tap removes their record. Someone
+    /// who was not at the table is added to it first.
+    func toggleEaten(_ slot: MealSlot, member: FamilyMember) {
+        guard slot.day <= currentDay, !recipe(slot).isUnplanned else { return }
+        if let entry = diaryEntry(for: slot, memberID: member.id) {
+            removeDiaryEntry(entry)
+            return
+        }
+        if !slot.memberIDs.contains(member.id) {
+            var next = state
+            guard let index = next.slots.firstIndex(where: { $0.id == slot.id }) else { return }
+            next.slots[index].memberIDs.append(member.id)
+            state = next
+        }
+        let current = state.slots.first { $0.id == slot.id } ?? slot
+        saveDiaryEntry(diaryDraft(for: current, member: member))
+    }
+    func hasEaten(_ slot: MealSlot, member: FamilyMember) -> Bool {
+        diaryEntry(for: slot, memberID: member.id) != nil
     }
     @discardableResult func saveDiaryEntry(_ entry: DiaryEntry) -> Bool {
         guard entry.isValid, entry.eatenAt <= now.addingTimeInterval(60) else { return false }
