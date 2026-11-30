@@ -690,12 +690,12 @@
 "При подборе совместимые правила повышают приоритет блюда. Противоречия показаны как предупреждения; выбор не блокируется." = "When planning, compatible rules raise a dish's priority. Conflicts are shown as warnings and never block a choice.";
 "Правила курсов «%@» и «%@» конфликтуют: %@ / %@. Выбор остаётся за вами." = "Rules from “%@” and “%@” conflict: %@ / %@. The choice remains yours.";
 "Гречневый суп с фрикадельками" = "Buckwheat soup with meatballs";
-"Отварная гречка без масла" = "Plain boiled buckwheat";
+"Гречка на гарнир" = "Buckwheat side";
 "Творог с яблочным пюре" = "Cottage cheese with apple purée";
 "Яблочное пюре" = "Apple purée";
 "Выложите творог в миску и полейте несладким яблочным пюре. Дополнительный сахар не требуется." = "Put the cottage cheese in a bowl and spoon over unsweetened apple purée. No added sugar is needed.";
 "Яичница на сухой сковороде" = "Dry-pan fried eggs";
-"Отварная чечевица" = "Plain boiled lentils";
+"Чечевица на гарнир" = "Lentil side";
 "Красное сухое вино (алкоголь)" = "Dry red wine (alcohol)";
 "Только по явному выбору взрослого. 100 мл и калории — приблизительная оценка; алкоголь не предлагается автоматически и противопоказан при беременности." = "Only by an adult's explicit choice. The 100 ml portion and calories are approximate; alcohol is never suggested automatically and should be avoided during pregnancy.";
 "Отмерьте выбранную порцию; употребление алкоголя не обязательно." = "Pour the selected portion; drinking alcohol is optional.";
@@ -2838,3 +2838,8 @@
 "Средний огонь" = "Medium heat";
 "Слабый огонь" = "Low heat";
 "Самый слабый огонь" = "Lowest heat";
+
+/* Sides in the catalogue, 30 November 2026 */
+"Гарниры и салаты" = "Sides and salads";
+"Подаются рядом с основным блюдом, отдельно на обед не предлагаются." = "Served next to a main dish, never offered as a lunch on their own.";
+"Гарнир к основному блюду" = "Side for a main dish";

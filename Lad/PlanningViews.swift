@@ -532,7 +532,7 @@ struct RecipesView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(L10n.text(DishVoice.cuisine(for: recipe)).uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(Palette.terracotta)
                                     Text(L10n.text(recipe.title)).font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
-                                    Text(recipe.mealKinds.map { store.kinds[$0] }.joined(separator: " · "))
+                                    Text(recipe.isCourseSide ? L10n.text("Гарнир к основному блюду") : recipe.mealKinds.map { store.kinds[$0] }.joined(separator: " · "))
                                         .font(.system(size: 11)).foregroundStyle(Palette.muted)
                                     Text(recipe.kcal.map { L10n.format("%d мин · ~%d ккал", recipe.minutes, $0) } ??
                                          L10n.format("%d мин", recipe.minutes))
@@ -587,7 +587,7 @@ struct RecipeDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 25))
                 VStack(alignment: .leading, spacing: 9) {
                     Text(L10n.text(DishVoice.cuisine(for: recipe)).uppercased()).font(.system(size: 11, weight: .bold)).tracking(1.8).foregroundStyle(Palette.terracotta)
-                    Text(recipe.mealKinds.map { store.kinds[$0] }.joined(separator: " · "))
+                    Text(recipe.isCourseSide ? L10n.text("Гарнир к основному блюду") : recipe.mealKinds.map { store.kinds[$0] }.joined(separator: " · "))
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     Text(L10n.text(recipe.title)).font(.system(size: 33, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                     Text(DishVoice.story(for: recipe)).font(.system(size: 16)).foregroundStyle(Palette.ink).lineSpacing(4)

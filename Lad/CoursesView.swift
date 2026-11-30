@@ -256,12 +256,20 @@ struct CourseDetailView: View {
                         .font(.system(size: 14)).foregroundStyle(Palette.muted)
                     Text("Блюда программы")
                         .font(.system(size: 23, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
-                    ForEach(0..<3, id: \.self) { kind in
-                        let tagged = recipes.filter { $0.mealKinds.contains(kind) }
+                    ForEach(0..<4, id: \.self) { kind in
+                        // Plain sides and salads go to their own group: they are served
+                        // next to a main dish, so «Гречка на гарнир» never reads as a lunch.
+                        let tagged = kind == 3 ? recipes.filter(\.isCourseSide)
+                            : recipes.filter { $0.mealKinds.contains(kind) && !$0.isCourseSide }
                         if !tagged.isEmpty {
-                            Text(store.kinds[kind])
+                            Text(kind == 3 ? L10n.text("Гарниры и салаты") : store.kinds[kind])
                                 .font(.system(size: 19, weight: .semibold, design: .serif))
                                 .foregroundStyle(Palette.ink)
+                            if kind == 3 {
+                                Text("Подаются рядом с основным блюдом, отдельно на обед не предлагаются.")
+                                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             ForEach(tagged) { recipe in
                                 NavigationLink { RecipeDetailView(recipe: recipe) } label: {
                                     HStack(spacing: 13) {

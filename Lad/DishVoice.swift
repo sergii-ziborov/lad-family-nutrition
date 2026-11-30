@@ -238,6 +238,7 @@ enum DishVoice {
         let kitchen = cuisine(for: recipe)
         let opening = recipe.isBeverage || kitchen == "Напитки"
             ? "\(recipe.title) — напиток \(meal.ru == "для перекуса" ? "к столу" : meal.ru)."
+            : recipe.isCourseSide ? "Подают рядом с основным блюдом."
             : "\(recipe.title) — \(neuterCuisine[kitchen] ?? kitchen.lowercased()) блюдо \(meal.ru)."
         return opening + " " + way(recipe, language: "ru")
     }
@@ -247,6 +248,7 @@ enum DishVoice {
         let kitchen = L10n.text(cuisine(for: recipe)).lowercased()
         let opening = recipe.isBeverage
             ? "\(L10n.text(recipe.title)) is a drink for the table."
+            : recipe.isCourseSide ? "Served next to the main dish."
             : "\(L10n.text(recipe.title)) is a \(kitchen) \(meal.en)."
         return opening + " " + way(recipe, language: "en")
     }
@@ -256,6 +258,7 @@ enum DishVoice {
         let kitchen = L10n.text(cuisine(for: recipe)).lowercased()
         let opening = recipe.isBeverage
             ? "\(L10n.text(recipe.title)) — напій до столу."
+            : recipe.isCourseSide ? "Подають поруч з основною стравою."
             : "\(L10n.text(recipe.title)) — \(kitchen) страва \(meal.uk)."
         return opening + " " + way(recipe, language: "uk")
     }
