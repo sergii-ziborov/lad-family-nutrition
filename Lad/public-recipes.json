@@ -492,6 +492,93 @@
       ]
     },
     {
+      "id": "bf-green-shakshuka",
+      "title": "Зелёная шакшука со шпинатом и фетой",
+      "caption": "Яйцо · Шпинат · Фета",
+      "imageId": "Course-bf-green-shakshuka",
+      "imageSource": "bundled",
+      "cuisine": "Средиземноморская",
+      "minutes": 16,
+      "difficulty": "easy",
+      "kcal": null,
+      "protein": null,
+      "allergens": [],
+      "allergensVerified": false,
+      "mealKinds": [
+        0
+      ],
+      "estimatedServings": 1,
+      "ingredients": [
+        {
+          "name": "Яйцо",
+          "amount": 100,
+          "unit": "г",
+          "category": "Молочные продукты"
+        },
+        {
+          "name": "Шпинат",
+          "amount": 80,
+          "unit": "г",
+          "category": "Овощи и зелень"
+        },
+        {
+          "name": "Лук",
+          "amount": 40,
+          "unit": "г",
+          "category": "Овощи и зелень"
+        },
+        {
+          "name": "Чеснок",
+          "amount": 3,
+          "unit": "г",
+          "category": "Овощи и зелень"
+        },
+        {
+          "name": "Фета",
+          "amount": 25,
+          "unit": "г",
+          "category": "Молочные продукты"
+        },
+        {
+          "name": "Оливковое масло",
+          "amount": 5,
+          "unit": "г",
+          "category": "Бакалея"
+        },
+        {
+          "name": "Соль",
+          "amount": 0.5,
+          "unit": "г",
+          "category": "Специи и приправы"
+        }
+      ],
+      "steps": [
+        "Лук нарежьте мелкими кубиками, чеснок мелко порубите, шпинат промойте и крупно порвите руками. Разогрейте оливковое масло в небольшой сковороде на среднем огне и жарьте лук 4–5 минут, помешивая, пока он не станет мягким; чеснок добавьте за 1 минуту до конца.",
+        "Добавьте шпинат, посыпьте солью и прогревайте 2 минуты, помешивая, пока листья не опадут. Сделайте ложкой углубления по числу яиц и разбейте в каждое по яйцу.",
+        "Накройте сковороду крышкой и готовьте на слабом огне 6–7 минут, пока белок и желток полностью не схватятся. Раскрошите сверху фету и подавайте прямо из сковороды."
+      ],
+      "stepMinutes": [
+        6,
+        3,
+        7
+      ],
+      "stepImageIDs": [
+        null,
+        null,
+        "Course-bf-green-shakshuka"
+      ],
+      "nutrientPreparations": {
+        "Яйцо": "fried",
+        "Шпинат": "sauteed",
+        "Лук": "sauteed",
+        "Чеснок": "sauteed",
+        "Фета": "raw",
+        "Оливковое масло": "sauteed",
+        "Соль": "raw"
+      },
+      "visibility": "public"
+    },
+    {
       "id": "med-chickpea-spread-toast",
       "title": "Тосты с нутовой пастой и огурцом",
       "caption": "Нут · Хлеб · Огурец",
@@ -7774,55 +7861,68 @@
     },
     {
       "id": "photo6_dry_pan_eggs",
-      "title": "Яичница на сухой сковороде",
-      "caption": "Яйцо",
+      "title": "Глазунья в кольцах перца",
+      "caption": "Яйцо · Сладкий перец · Зелень",
       "cuisine": "Домашняя",
-      "minutes": 8,
+      "minutes": 12,
       "kcal": null,
       "protein": null,
       "allergens": [],
       "allergensVerified": false,
       "mealKinds": [
-        1
+        0
       ],
       "difficulty": "easy",
       "estimatedServings": 1,
-      "imageId": "photo6_dry_pan_eggs",
-      "imageSource": "remote",
+      "imageId": "Course-photo6_pepper_ring_eggs",
+      "imageSource": "bundled",
       "ingredients": [
         {
           "name": "Яйцо",
           "amount": 100,
           "unit": "г",
-          "category": "Яйца",
-          "aiEstimated": true,
-          "amountMax": 150
+          "category": "Молочные продукты"
+        },
+        {
+          "name": "Сладкий перец",
+          "amount": 80,
+          "unit": "г",
+          "category": "Овощи и зелень"
+        },
+        {
+          "name": "Зелень",
+          "amount": 5,
+          "unit": "г",
+          "category": "Овощи и зелень"
         },
         {
           "name": "Соль",
           "amount": 0.5,
           "unit": "г",
-          "category": "Специи и приправы",
-          "aiEstimated": true
+          "category": "Специи и приправы"
         }
       ],
       "steps": [
-        "Поставьте антипригарную сковороду на средний огонь и прогрейте её 1–2 минуты без масла. Аккуратно разбейте в неё яйца, не повредив желтки, и посыпьте их солью.",
-        "Накройте сковороду крышкой и убавьте огонь до слабого. Готовьте 5–6 минут, пока белок полностью не схватится и не станет белым, а желток не станет плотным, без жидкой середины. Снимите яичницу лопаткой на тарелку."
+        "Сладкий перец вымойте, нарежьте поперёк кольцами толщиной 1,5 см и уберите семена, зелень мелко порубите. Разогрейте антипригарную сковороду на среднем огне 1–2 минуты без масла, выложите кольца и жарьте 2 минуты, пока они не начнут размягчаться.",
+        "Переверните кольца лопаткой и аккуратно разбейте в каждое по яйцу, не повредив желток, и посыпьте солью. Накройте сковороду крышкой, убавьте огонь до слабого и готовьте 5–6 минут, пока белок полностью не схватится, а желток не станет плотным, без жидкой середины.",
+        "Переложите глазунью лопаткой на тарелку и посыпьте зеленью."
       ],
       "nutrientPreparations": {
         "Яйцо": "fried",
+        "Сладкий перец": "sauteed",
+        "Зелень": "raw",
         "Соль": "raw"
       },
       "stepImageIDs": [
         null,
-        "photo6_dry_pan_eggs"
+        null,
+        "Course-photo6_pepper_ring_eggs"
       ],
-      "visibility": "private",
-      "courseRole": "side",
+      "visibility": "public",
       "stepMinutes": [
-        2,
-        6
+        4,
+        7,
+        1
       ]
     },
     {
@@ -19082,7 +19182,8 @@
         "dinner-steamed-hake-carrot-zucchini",
         "dinner-beet-feta-walnut-salad",
         "dinner-cauliflower-chicken-soup",
-        "dinner-chicken-tomato-mozzarella"
+        "dinner-chicken-tomato-mozzarella",
+        "bf-green-shakshuka"
       ],
       "planningStyle": "mediterranean-breakfast-weight-menu",
       "breakfastRecipeIDs": [
@@ -19121,9 +19222,11 @@
         "bf-plum-walnut-oats",
         "bf-rice-crepes-curd-berries",
         "bf-carrot-syrniki",
-        "bf-potato-pepper-tortilla"
+        "bf-potato-pepper-tortilla",
+        "photo6_dry_pan_eggs",
+        "bf-green-shakshuka"
       ],
-      "totalRecipeCount": 198,
+      "totalRecipeCount": 199,
       "titleUk": "Меню на щодень"
     }
   ]

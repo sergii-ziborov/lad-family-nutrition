@@ -380,12 +380,12 @@ final class PlanningCoreTests: XCTestCase {
         let course = try XCTUnwrap(CourseCatalogAccess.bundledCourses.first { $0.id == CourseAliases.mediterranean })
         XCTAssertEqual(CourseCatalogAccess.bundledCourses.count, 1)
         XCTAssertFalse(CourseCatalogAccess.bundledCourses.contains { $0.id == "lad-starter" })
-        XCTAssertEqual(course.recipeIDs.count, 198)
-        XCTAssertEqual(Set(course.recipeIDs).count, 198)
-        XCTAssertEqual(course.totalRecipeCount, 198)
+        XCTAssertEqual(course.recipeIDs.count, 199)
+        XCTAssertEqual(Set(course.recipeIDs).count, 199)
+        XCTAssertEqual(course.totalRecipeCount, 199)
         XCTAssertTrue(course.isCombinedDefaultMenu)
-        XCTAssertEqual(course.breakfastRecipeIDs?.count, 36)
-        XCTAssertEqual(Recipe.launchRecipes.count, 198)
+        XCTAssertEqual(course.breakfastRecipeIDs?.count, 38)
+        XCTAssertEqual(Recipe.launchRecipes.count, 199)
         XCTAssertEqual(course.generalTimingRules.map(\.mealKind), [0, 1, 2])
         XCTAssertNil(course.days)
         for recipe in Recipe.launchRecipes {
@@ -758,7 +758,7 @@ final class PlanningCoreTests: XCTestCase {
         let course = try XCTUnwrap(CourseCatalogAccess.bundledCourses.first)
         let byID = Dictionary(uniqueKeysWithValues: Recipe.launchRecipes.map { ($0.id, $0) })
         for id in ["photo4_split_peas_onion",
-                   "photo3_cauliflower_puree", "photo6_dry_pan_eggs", "photo2_boiled_eggs"] {
+                   "photo3_cauliflower_puree", "photo2_boiled_eggs"] {
             XCTAssertEqual(byID[id]?.isCourseSide, true, id)
         }
         for pair in course.suggestedPairs ?? [] {
@@ -1683,7 +1683,7 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertTrue(store.allRecipes.contains { $0.id == paid.id })
         store.returnToFreeCatalog()
         XCTAssertFalse(store.allRecipes.contains { $0.id == paid.id })
-        XCTAssertEqual(store.courses.first?.recipeIDs.count, 198)
+        XCTAssertEqual(store.courses.first?.recipeIDs.count, 199)
         XCTAssertEqual(store.state.slots[4].recipeID, paid.id, "A purchase change must not erase personal records")
         XCTAssertTrue(store.recipe(store.state.slots[4]).isUnavailable)
     }
@@ -2246,7 +2246,7 @@ final class PlanningCoreTests: XCTestCase {
     func testSelectedCoursesSurviveWeekRollover() {
         XCTAssertEqual(URL(string: CourseCatalogAccess.defaultURL)?.scheme, "https")
         XCTAssertEqual(CourseCatalogAccess.bundledCourses.count, 1)
-        XCTAssertEqual(Recipe.launchRecipes.count, 198)
+        XCTAssertEqual(Recipe.launchRecipes.count, 199)
         XCTAssertFalse(Recipe.all.first { $0.id == "salmon" }?.remoteImage ?? true)
         XCTAssertTrue(Recipe.all.allSatisfy { UIImage(named: $0.image) != nil })
         let available = Set(Recipe.all.map(\.id))
@@ -2270,7 +2270,7 @@ final class PlanningCoreTests: XCTestCase {
     }
 
     func testEveryBundledRecipeHasIngredientBasedMicronutrients() {
-        XCTAssertEqual(Recipe.launchRecipes.count, 198)
+        XCTAssertEqual(Recipe.launchRecipes.count, 199)
         for recipe in Recipe.all {
             for key in ["protein", "fat", "carbohydrate", "fiber", "sodium"] {
                 XCTAssertNotNil(recipe.nutrients[key], "\(recipe.id) \(key)")

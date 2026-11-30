@@ -18,7 +18,7 @@ Recipe illustrations show the idea of a dish and do not certify the finished pla
 
 ## Purchases and authors
 
-The app includes the full course of 198 dishes, and it works offline. Advertising is off in this version. When the one-time purchase is available, it removes ads; there is no subscription. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
+The app includes the full course of 199 dishes, and it works offline. Advertising is off in this version. When the one-time purchase is available, it removes ads; there is no subscription. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
 
 ## Your data and exports
 
