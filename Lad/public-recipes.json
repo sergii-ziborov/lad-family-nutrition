@@ -7710,65 +7710,6 @@
       ]
     },
     {
-      "id": "photo6_plain_buckwheat",
-      "title": "Гречка на гарнир",
-      "caption": "Гречка",
-      "cuisine": "Домашняя",
-      "minutes": 25,
-      "kcal": null,
-      "protein": null,
-      "allergens": [],
-      "allergensVerified": false,
-      "mealKinds": [
-        1
-      ],
-      "difficulty": "easy",
-      "estimatedServings": 1,
-      "imageId": "photo6_plain_buckwheat",
-      "imageSource": "remote",
-      "ingredients": [
-        {
-          "name": "Гречка",
-          "amount": 70,
-          "unit": "г",
-          "category": "Бакалея",
-          "aiEstimated": true
-        },
-        {
-          "name": "Вода",
-          "amount": 150,
-          "unit": "мл",
-          "category": "Напитки",
-          "aiEstimated": true
-        },
-        {
-          "name": "Соль",
-          "amount": 0.5,
-          "unit": "г",
-          "category": "Специи и приправы",
-          "aiEstimated": true
-        }
-      ],
-      "steps": [
-        "Высыпьте гречку на тарелку, уберите тёмные зёрна и мусор, затем промойте её в сите под холодной водой. Переложите в маленькую кастрюлю с толстым дном, залейте холодной водой, добавьте соль и доведите до кипения на сильном огне, около 2–3 минут.",
-        "Сразу убавьте огонь до слабого, накройте кастрюлю крышкой и варите 15 минут, не помешивая, пока вода полностью не впитается, а зёрна не станут мягкими. Снимите кастрюлю с плиты, подержите под крышкой ещё 5 минут и разрыхлите гречку вилкой."
-      ],
-      "nutrientPreparations": {
-        "Гречка": "simmered",
-        "Соль": "raw"
-      },
-      "stepImageIDs": [
-        null,
-        "photo6_plain_buckwheat"
-      ],
-      "visibility": "private",
-      "courseRole": "side",
-      "stepMinutes": [
-        5,
-        20
-      ]
-    },
-    {
       "id": "photo6_cottage_apple_puree",
       "title": "Творог с печёным яблоком",
       "caption": "Творог · Яблоко",
@@ -7882,65 +7823,6 @@
       "stepMinutes": [
         2,
         6
-      ]
-    },
-    {
-      "id": "photo6_plain_lentils",
-      "title": "Чечевица на гарнир",
-      "caption": "Чечевица",
-      "cuisine": "Домашняя",
-      "minutes": 35,
-      "kcal": null,
-      "protein": null,
-      "allergens": [],
-      "allergensVerified": false,
-      "mealKinds": [
-        1
-      ],
-      "difficulty": "easy",
-      "estimatedServings": 1,
-      "imageId": "photo6_plain_lentils",
-      "imageSource": "remote",
-      "ingredients": [
-        {
-          "name": "Чечевица",
-          "amount": 75,
-          "unit": "г",
-          "category": "Бакалея",
-          "aiEstimated": true
-        },
-        {
-          "name": "Вода",
-          "amount": 200,
-          "unit": "мл",
-          "category": "Напитки",
-          "aiEstimated": true
-        },
-        {
-          "name": "Соль",
-          "amount": 0.5,
-          "unit": "г",
-          "category": "Специи и приправы",
-          "aiEstimated": true
-        }
-      ],
-      "steps": [
-        "Переберите чечевицу на светлой тарелке, убирая камешки и тёмные зёрна, и промойте её в сите под холодной водой. Переложите в небольшую кастрюлю, залейте холодной водой и доведите до кипения на сильном огне, это займёт около 3 минут.",
-        "Снимите пену, убавьте огонь до слабого, накройте крышкой, оставив щель, и варите 25–30 минут, пока зёрна не станут мягкими, но сохранят форму. Если вода выкипит раньше, долейте немного кипятка. В конце добавьте соль, перемешайте и слейте остаток жидкости через сито."
-      ],
-      "nutrientPreparations": {
-        "Чечевица": "boiledDrained",
-        "Соль": "raw"
-      },
-      "stepImageIDs": [
-        null,
-        "photo6_plain_lentils"
-      ],
-      "visibility": "private",
-      "courseRole": "side",
-      "stepMinutes": [
-        5,
-        30
       ]
     },
     {
@@ -15749,7 +15631,7 @@
     },
     {
       "id": "lunch-turkey-meatballs-tomato",
-      "title": "Тефтели из индейки в томатном соусе",
+      "title": "Тефтели из индейки в томатном соусе с чечевицей",
       "caption": "Филе индейки · Лук · Яйцо",
       "cuisine": "Домашняя",
       "minutes": 40,
@@ -15818,12 +15700,18 @@
           "amount": 1,
           "unit": "г",
           "category": "Специи и приправы"
+        },
+        {
+          "name": "Чечевица",
+          "amount": 60,
+          "unit": "г",
+          "category": "Бакалея"
         }
       ],
       "steps": [
         "Индейку нарежьте кусками и вместе с половиной лука пропустите через мясорубку или измельчите в блендере. Добавьте яйцо и соль и вымешивайте фарш рукой 1–2 минуты до однородности. Мокрыми руками скатайте тефтели размером с грецкий орех.",
-        "Остальной лук мелко нарежьте, морковь натрите на крупной тёрке. Сложите их в сотейник, влейте немного воды и тушите под крышкой на среднем огне 5 минут до мягкости. Добавьте нарезанные кубиками томаты и томатную пасту, перемешайте и доведите до кипения.",
-        "Опустите тефтели в кипящий соус, накройте крышкой и тушите на слабом огне 20 минут. Внутри тефтели должны прогреться до 74 °C и стать светлыми, без розового. Сбрызните оливковым маслом и посыпьте мелко нарезанной зеленью."
+        "Промойте чечевицу, переложите в маленькую кастрюлю, залейте холодной водой и доведите до кипения, затем варите под крышкой на слабом огне 25 минут, пока зёрна не станут мягкими, но сохранят форму. Тем временем остальной лук мелко нарежьте, морковь натрите на крупной тёрке. Сложите их в сотейник, влейте немного воды и тушите под крышкой на среднем огне 5 минут до мягкости. Добавьте нарезанные кубиками томаты и томатную пасту, перемешайте и доведите до кипения.",
+        "Опустите тефтели в кипящий соус, накройте крышкой и тушите на слабом огне 20 минут. Внутри тефтели должны прогреться до 74 °C и стать светлыми, без розового. Слейте с чечевицы лишнюю воду и разложите её по тарелкам, сверху выложите тефтели с соусом. Сбрызните оливковым маслом и посыпьте мелко нарезанной зеленью."
       ],
       "nutrientPreparations": {
         "Филе индейки": "simmered",
@@ -15834,7 +15722,8 @@
         "Морковь": "simmered",
         "Зелень": "raw",
         "Оливковое масло": "raw",
-        "Соль": "raw"
+        "Соль": "raw",
+        "Чечевица": "boiledDrained"
       },
       "nutrients": {},
       "protein": 41,
@@ -18352,9 +18241,7 @@
           "number": 6,
           "lunchRecipeID": "photo_beef_paprika_goulash",
           "dinnerRecipeID": "photo_cheese_cookies",
-          "lunchExtraRecipeIDs": [
-            "photo6_plain_buckwheat"
-          ],
+          "lunchExtraRecipeIDs": [],
           "dinnerExtraRecipeIDs": []
         },
         {
@@ -18560,18 +18447,14 @@
           "number": 32,
           "lunchRecipeID": "lunch-steamed-chicken-patties-veg",
           "dinnerRecipeID": "photo8_dill_egg_pancakes",
-          "lunchExtraRecipeIDs": [
-            "photo6_plain_buckwheat"
-          ],
+          "lunchExtraRecipeIDs": [],
           "dinnerExtraRecipeIDs": []
         },
         {
           "number": 33,
           "lunchRecipeID": "lunch-turkey-meatballs-tomato",
           "dinnerRecipeID": "photo8_tomato_grain_curd_salad",
-          "lunchExtraRecipeIDs": [
-            "photo6_plain_lentils"
-          ],
+          "lunchExtraRecipeIDs": [],
           "dinnerExtraRecipeIDs": []
         },
         {
@@ -19060,8 +18943,6 @@
         "photo5_cheese_chops",
         "photo4_cheese_chops_buckwheat",
         "photo9_pork_pumpkin_chops",
-        "photo6_plain_buckwheat",
-        "photo6_plain_lentils",
         "photo2_cabbage_stuffed_peppers",
         "photo8_turkey_liver_apples",
         "photo5_beef_pilaf",
@@ -19242,7 +19123,7 @@
         "bf-carrot-syrniki",
         "bf-potato-pepper-tortilla"
       ],
-      "totalRecipeCount": 200,
+      "totalRecipeCount": 198,
       "titleUk": "Меню на щодень"
     }
   ]

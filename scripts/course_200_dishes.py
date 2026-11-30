@@ -603,19 +603,20 @@ DISHES = [
 
 # Plain staples are garnishes, not a meal on their own. They stay in the course
 # as sides and are offered next to a main dish.
-SIDES = ["photo6_plain_buckwheat", "photo6_plain_lentils", "photo4_split_peas_onion",
+# Plain buckwheat and lentils were dropped on 30 November 2026 (scripts/fold_plain_grains.py):
+# they are a component of the main dish, not a dish of their own.
+SIDES = ["photo4_split_peas_onion",
          "photo3_cauliflower_puree", "photo6_dry_pan_eggs", "photo2_boiled_eggs"]
 
 # Pairs whose main was a plain staple get a composed main; the staple becomes its side.
 PAIR_EDITS = {
     4: dict(lunchRecipeID="lunch-chicken-carrot-braise", lunchExtraRecipeIDs=["photo4_split_peas_onion"],
             dinnerExtraRecipeIDs=["photo3_cauliflower_puree"]),
-    6: dict(lunchExtraRecipeIDs=["photo6_plain_buckwheat"]),
     10: dict(dinnerRecipeID="dinner-pollock-herbs-lemon", dinnerExtraRecipeIDs=["photo3_cauliflower_puree"]),
     14: dict(dinnerRecipeID="dinner-green-bean-egg-salad"),
     22: dict(dinnerExtraRecipeIDs=["photo2_boiled_eggs"]),
-    32: dict(lunchRecipeID="lunch-steamed-chicken-patties-veg", lunchExtraRecipeIDs=["photo6_plain_buckwheat"]),
-    33: dict(lunchRecipeID="lunch-turkey-meatballs-tomato", lunchExtraRecipeIDs=["photo6_plain_lentils"]),
+    32: dict(lunchRecipeID="lunch-steamed-chicken-patties-veg"),
+    33: dict(lunchRecipeID="lunch-turkey-meatballs-tomato"),
     50: dict(lunchExtraRecipeIDs=["photo4_split_peas_onion"]),
     56: dict(lunchRecipeID="lunch-warm-chicken-egg-salad"),
 }
