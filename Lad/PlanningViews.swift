@@ -677,13 +677,11 @@ struct RecipeDetailView: View {
                                 Text("\(index + 1)")
                                     .font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(Palette.sage)
                                     .frame(width: 30, height: 30).background(Palette.paleSage, in: Circle())
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(CookingGuide.stepText(recipe: recipe, index: index))
-                                        .font(.system(size: 16)).foregroundStyle(Palette.ink).lineSpacing(3)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    StepAmountsList(rows: CookingGuide.stepAmounts(recipe: recipe, index: index, portions: portions), compact: true)
+                                VStack(alignment: .leading, spacing: 10) {
                                     Label(L10n.format("≈ %d мин", minutes.indices.contains(index) ? minutes[index] : 1), systemImage: "clock")
                                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
+                                        .frame(height: 30)
+                                    StepActionsView(recipe: recipe, index: index, portions: portions, compact: true)
                                 }
                             }
                         }
@@ -824,7 +822,6 @@ struct CookingView: View {
     @State private var step = 0
     var body: some View {
         let minutes = CookingGuide.stepMinutes(recipe)
-        let rows = CookingGuide.stepAmounts(recipe: recipe, index: step, portions: portions)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .top) {
@@ -853,24 +850,11 @@ struct CookingView: View {
                 }
                 if recipe.stepImageIDs.indices.contains(step), let imageID = recipe.stepImageIDs[step] {
                     RecipeStepPicture(imageID: imageID, privateAccess: recipe.isPrivate)
-                        .frame(height: 220)
+                        .frame(height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .accessibilityLabel(L10n.format("Изображение шага %d", step + 1))
                 }
-                Text(CookingGuide.stepText(recipe: recipe, index: step))
-                    .font(.system(size: 21, weight: .regular, design: .serif))
-                    .foregroundStyle(Palette.ink)
-                    .lineSpacing(6)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !rows.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(L10n.text("Понадобится").uppercased())
-                            .font(.system(size: 11, weight: .bold)).tracking(1.4).foregroundStyle(Palette.muted)
-                        StepAmountsList(rows: rows, compact: false)
-                    }
-                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                }
+                StepActionsView(recipe: recipe, index: step, portions: portions)
             }
             .padding(.horizontal, 24).padding(.top, 26).padding(.bottom, 24)
             .id(step)
@@ -900,6 +884,13 @@ struct CookingView: View {
         }
         .background(Palette.canvas.ignoresSafeArea())
         .presentationDragIndicator(.visible)
+        .onAppear {
+            #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if let index = args.firstIndex(of: "--screenshot-step"), args.indices.contains(index + 1), let number = Int(args[index + 1]),
+               recipe.steps.indices.contains(number - 1) { step = number - 1 }
+            #endif
+        }
     }
 }
 

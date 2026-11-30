@@ -764,6 +764,23 @@ enum CookingGuide {
         let name: String
         let amount: String
         let hint: String?
+        /// Catalogue name in Russian, for the product photo and matching.
+        var source: String = ""
+    }
+
+    /// Salt and pepper the recipe left unmeasured, «по вкусу», on the step that
+    /// first seasons with them.
+    static func tasteAmounts(recipe: Recipe, index: Int) -> [StepAmount] {
+        let stems = [ProductNames.canonical("Соль"): ["сол", "посол", "подсол"],
+                     ProductNames.canonical("Чёрный перец"): ["перц", "поперч", "перч"]]
+        return unmeasuredTaste(recipe).compactMap { name in
+            guard let own = stems[ProductNames.canonical(name)] else { return nil }
+            let first = recipe.steps.firstIndex { step in
+                StepReader.tokens(step).contains { word in own.contains { word.hasPrefix($0) } }
+            }
+            guard first == index else { return nil }
+            return StepAmount(name: L10n.text(name), amount: L10n.text("по вкусу"), hint: nil, source: name)
+        }
     }
 
     /// The authored step in the reader's language. Amounts are shown apart from
@@ -801,13 +818,13 @@ enum CookingGuide {
         if profile.pasta {
             waterML = max(1000, grams * 10)
             if liquids.isEmpty, let ml = waterML {
-                rows.append(StepAmount(name: L10n.text("Вода"), amount: "≈ " + metricText(ml, liquid: true), hint: nil))
+                rows.append(StepAmount(name: L10n.text("Вода"), amount: "≈ " + metricText(ml, liquid: true), hint: nil, source: "Вода"))
             }
         } else if liquids.isEmpty, let perGlass = gramsPerGlass(grain.name), perGlass > 0 {
             let ml = grams / perGlass * profile.water * glassML
             waterML = ml
             if ml >= 40 {
-                rows.append(StepAmount(name: L10n.text("Вода"), amount: metricText(roundedML(ml), liquid: true), hint: glassHint(ml / glassML)))
+                rows.append(StepAmount(name: L10n.text("Вода"), amount: metricText(roundedML(ml), liquid: true), hint: glassHint(ml / glassML), source: "Вода"))
             }
         } else {
             waterML = liquids.compactMap { scaledAmount($0, scale: scale) }.reduce(0, +)
@@ -817,7 +834,7 @@ enum CookingGuide {
             let drained = profile.pasta || recipe.nutrientPreparationByIngredient[grain.name] == "boiledDrained"
             let glasses = grams / (gramsPerGlass(grain.name) ?? 200)
             let teaspoons = drained ? (waterML ?? 1000) / 1000 : glasses * 0.5
-            rows.append(StepAmount(name: L10n.text("Соль"), amount: spoonText(teaspoons: max(0.25, teaspoons)), hint: nil))
+            rows.append(StepAmount(name: L10n.text("Соль"), amount: spoonText(teaspoons: max(0.25, teaspoons)), hint: nil, source: "Соль"))
         }
         return rows
     }
@@ -832,12 +849,12 @@ enum CookingGuide {
             let grams = IngredientMeasures.normalized(ingredient).amount.map { $0 * scale }
             let count = fraction(value, marks: quarters)
             return StepAmount(name: name, amount: "\(count) \(L10n.text(ingredient.unit))",
-                              hint: grams.flatMap { $0 >= 5 ? "≈ " + metricText($0, liquid: false) : nil })
+                              hint: grams.flatMap { $0 >= 5 ? "≈ " + metricText($0, liquid: false) : nil }, source: ingredient.name)
         }
         let liquid = unit == "мл" || unit == "л"
         let key = ProductNames.canonical(ingredient.name)
         if isSpice(ingredient.name) && !liquid && value < 1.5 {
-            return StepAmount(name: name, amount: pinchWord(), hint: nil)
+            return StepAmount(name: name, amount: pinchWord(), hint: nil, source: ingredient.name)
         }
         var hint: String?
         if let perGlass = gramsPerGlass(ingredient.name), !liquid, boilProfile(for: ingredient.name)?.pasta != true, value / perGlass >= 0.2 {
@@ -851,7 +868,7 @@ enum CookingGuide {
             let count = value / piece
             if count >= 0.4 && count <= 8 { hint = "≈ \(fraction(count, marks: halves)) \(pieceWord(count))" }
         }
-        return StepAmount(name: name, amount: metricText(liquid ? roundedML(value) : value, liquid: liquid), hint: hint)
+        return StepAmount(name: name, amount: metricText(liquid ? roundedML(value) : value, liquid: liquid), hint: hint, source: ingredient.name)
     }
 
     /// Kitchen-scale rounding: halves under 10, whole numbers under 100, fives

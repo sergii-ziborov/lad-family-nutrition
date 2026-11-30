@@ -2828,3 +2828,13 @@
 "Калории этого человека не показываются: в профиле отмечено расстройство пищевого поведения." = "This person's calories are not shown: an eating disorder is marked in the profile.";
 "Нормы — рекомендуемое или достаточное суточное потребление по данным Национальных академий США для возраста и пола (NIH ODS). Расчёт идёт по известным ингредиентам рецептов, это ориентир, а не анализ и не назначение добавок." = "Norms are the US National Academies' recommended or adequate daily intakes for age and sex (NIH ODS). The calculation uses the known recipe ingredients; it is a guide, not an analysis or a supplement prescription.";
 "возраст не указан" = "age not given";
+
+/* Cooking step actions, 30 November 2026 */
+"%@ мин" = "%@ min";
+"%@ ч" = "%@ h";
+"%@ сек" = "%@ sec";
+"каждые %@" = "every %@";
+"Сильный огонь" = "High heat";
+"Средний огонь" = "Medium heat";
+"Слабый огонь" = "Low heat";
+"Самый слабый огонь" = "Lowest heat";
