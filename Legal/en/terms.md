@@ -1,6 +1,6 @@
 # Terms of Use
 
-Version: 21 October 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA, linked below. Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
+Version: 30 November 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
 
 ## What Ladlekin does
 
@@ -8,7 +8,7 @@ Ladlekin helps you plan meals, adapt portions, organise ingredients, record food
 
 ## Health and food safety
 
-Ladlekin is not a medical device, diagnosis, treatment, or a replacement for a qualified clinician or dietitian. It does not guarantee weight loss or any health outcome. Pregnancy, breastfeeding, children, eating disorders, chronic conditions and therapeutic diets require individual professional guidance. Adult energy estimates must not be used as children's weight-loss targets.
+Ladlekin is not a medical device, diagnosis, treatment, or a replacement for a qualified clinician or dietitian. It does not guarantee weight loss or any health outcome. Pregnancy, breastfeeding, children, eating disorders, chronic conditions and therapeutic diets require individual professional guidance. Health notes in a family member's profile only flag dishes and ingredients worth checking; they are reminders, not a complete list of restrictions. Adult energy estimates must not be used as children's weight-loss targets.
 
 Nutrition figures are reference estimates based on recognised ingredient data, amounts and applicable preparation factors. Brands, cooked yield, preparation and actual portions change the result. Nutrient roles are general information, not promises about a dish. Ingredient-derived allergen tags are not a substitute for checking packaging, substitutions and cross-contact. Follow safe cooking, storage and reheating practices.
 
@@ -18,7 +18,7 @@ Recipe illustrations show the idea of a dish and do not certify the finished pla
 
 ## Purchases and authors
 
-The app includes the full course of 163 dishes, and it works offline. Advertising is off in this version. When the one-time purchase is available, it removes ads; there is no subscription. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
+The app includes the full course of 200 dishes, and it works offline. Advertising is off in this version. When the one-time purchase is available, it removes ads; there is no subscription. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
 
 ## Your data and exports
 
