@@ -15,32 +15,45 @@ extension EnvironmentValues {
     @StateObject private var store = LadStore()
     @StateObject private var purchases = AppPurchases.shared
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsSplash = true
     var body: some Scene {
         WindowGroup {
-            AppShell()
-                .environmentObject(store)
-                .tint(Palette.sage)
-                .preferredColorScheme(.light)
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
-                        store.refreshClock(); store.personalServicesForeground()
-                        Task {
-                            await purchases.refreshEntitlements()
-                            await purchases.refreshPurchaseAvailability()
-                            await store.refreshReferencePrices(announce: false)
+            ZStack {
+                AppShell()
+                    .environmentObject(store)
+                if showsSplash {
+                    LaunchSplash()
+                        .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                        .zIndex(1)
+                        .task {
+                            // Long enough to see the pot come alive, short enough not to wait for it.
+                            try? await Task.sleep(nanoseconds: LaunchSplash.duration)
+                            withAnimation(.easeInOut(duration: 0.4)) { showsSplash = false }
                         }
+                }
+            }
+            .tint(Palette.sage)
+            .preferredColorScheme(.light)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    store.refreshClock(); store.personalServicesForeground()
+                    Task {
+                        await purchases.refreshEntitlements()
+                        await purchases.refreshPurchaseAvailability()
+                        await store.refreshReferencePrices(announce: false)
                     }
                 }
-                .task {
-                    store.startPersonalServices()
-                    await purchases.start()
-                    await store.refreshCourseCatalog()
-                    await store.refreshReferencePrices(announce: false)
-                }
-                .onChange(of: purchases.catalogProof) { _, proof in
-                    if proof == nil { store.returnToFreeCatalog() }
-                    Task { await store.refreshCourseCatalog() }
-                }
+            }
+            .task {
+                store.startPersonalServices()
+                await purchases.start()
+                await store.refreshCourseCatalog()
+                await store.refreshReferencePrices(announce: false)
+            }
+            .onChange(of: purchases.catalogProof) { _, proof in
+                if proof == nil { store.returnToFreeCatalog() }
+                Task { await store.refreshCourseCatalog() }
+            }
         }
     }
 }
