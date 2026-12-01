@@ -13,7 +13,8 @@ final class ReferencePricesTests: XCTestCase {
         XCTAssertEqual(LadStore.referenceCountry(forRegion: "IL"), "IL")
         XCTAssertEqual(LadStore.referenceCountry(forRegion: "UA"), "UA")
         XCTAssertEqual(LadStore.referenceCountry(forRegion: "US"), "US")
-        XCTAssertEqual(LadStore.referenceCountry(forRegion: nil), "IL")
+        XCTAssertEqual(LadStore.referenceCountry(forRegion: nil), "", "no region, no reference prices")
+        XCTAssertEqual(LadStore.referenceCountry(forRegion: "DE"), "", "other countries are in development")
         XCTAssertEqual(LadStore.storedPriceCountrySource(), "system")
         let phone = LadStore.referenceCountry(forRegion: Locale.current.region?.identifier)
         XCTAssertEqual(LadStore.storedReferencePriceCountry(), phone)
@@ -21,8 +22,9 @@ final class ReferencePricesTests: XCTestCase {
         store.state = .initial()
         XCTAssertEqual(store.referencePriceCountrySource, "system")
         XCTAssertEqual(store.referencePriceCountry, phone)
+        XCTAssertEqual(store.referencePricesInDevelopment, phone.isEmpty)
         let feed = store.referencePriceCatalog.records(country: phone)
-        XCTAssertGreaterThan(feed.count, 8)
+        XCTAssertGreaterThan(feed.count, phone.isEmpty ? -1 : 8)
         XCTAssertEqual(store.ingredientPrices.filter { $0.reference?.method == "statistical-category-average" && $0.reference?.country == phone }.count, feed.count)
         if phone == "IL" {
             XCTAssertGreaterThan(store.ingredientPrices.filter { $0.reference?.method == ShelfPrices.method }.count, 20)
@@ -35,6 +37,23 @@ final class ReferencePricesTests: XCTestCase {
         store.setReferencePriceCountry("UA")
         XCTAssertEqual(store.referencePriceCountry, "UA")
         XCTAssertGreaterThan(store.ingredientPrices.filter { $0.reference?.country == "UA" }.count, 8)
+    }
+
+    @MainActor func testUkraineAndUSHaveChainAveragesForMostCourseProducts() {
+        let names = Set(Recipe.launchRecipes.flatMap(\.ingredients).map(\.name)).subtracting(["Вода", "Рис варёный"])
+        for country in ["IL", "UA", "US"] {
+            let prices = ReferencePriceCatalog.bundled.effectivePrices(personal: [], country: country,
+                                                                        shelf: ShelfPrices.records(country: country))
+            let priced = names.filter { FoodCost.price(for: $0, prices: prices) != nil }
+            XCTAssertGreaterThan(priced.count, names.count * 3 / 4, "\(country): \(priced.count) of \(names.count)")
+            XCTAssertTrue(prices.allSatisfy { $0.currency == ["IL": "ILS", "UA": "UAH", "US": "USD"][country] }, country)
+        }
+        let store = LadStore()
+        store.state = .initial()
+        store.setReferencePriceCountry("UA")
+        XCTAssertFalse(store.referencePricesInDevelopment)
+        XCTAssertGreaterThan(store.ingredientPrices.filter { $0.reference?.method == ShelfPrices.method }.count, 40)
+        store.setReferencePriceCountry("system")
     }
 
     func testCountryPickerTagIsNeverEmpty() {
@@ -125,7 +144,9 @@ final class ReferencePricesTests: XCTestCase {
         XCTAssertTrue(israel.allSatisfy { $0.currency == "ILS" })
         XCTAssertEqual(FoodCost.price(for: "Яблоко", prices: israel)?.reference?.method, "statistical-category-average")
         XCTAssertEqual(FoodCost.price(for: "Гречка", prices: israel)?.reference?.method, ShelfPrices.method)
-        XCTAssertNil(FoodCost.price(for: "Гречка", prices: catalog.effectivePrices(personal: [], country: "US"))?.reference)
+        let usBuckwheat = FoodCost.price(for: "Гречка", prices: catalog.effectivePrices(personal: [], country: "US"))
+        XCTAssertEqual(usBuckwheat?.currency, "USD", "the US now has a chain median for buckwheat")
+        XCTAssertEqual(usBuckwheat?.reference?.method, ShelfPrices.method)
         let yogurt = try XCTUnwrap(FoodCost.ingredient(
             Ingredient(name: "Йогурт греческий", amount: 594, unit: "г", category: ""), prices: israel))
         let yogurtPack = try XCTUnwrap(FoodCost.price(for: "Йогурт натуральный", prices: israel))

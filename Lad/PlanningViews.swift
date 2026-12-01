@@ -642,7 +642,7 @@ struct RecipeDetailView: View {
                                     Text((cost.approximate ? "≈ " : "") + FoodCost.money(cost.amount, currency: cost.currency))
                                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
                                 } else if ingredient.amount != nil {
-                                    Text("нет цены").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                                    Text(L10n.text(store.referencePricesInDevelopment ? "цены в разработке" : "нет цены")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
                                 }
                                 if let amount = ingredient.amount, amount > 0 {
                                     Text((ingredient.aiEstimated == true ? "≈ " : "") + IngredientAmountText.text(ingredient, amount: amount * portions / recipe.baseServings,

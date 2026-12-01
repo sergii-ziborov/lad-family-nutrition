@@ -185,7 +185,9 @@ struct IngredientDetailView: View {
                     }.font(.system(size: 12)).foregroundStyle(Palette.sage)
                 }
             } else {
-                Text("Укажите цену и размер упаковки — рассчитаем стоимость порции.")
+                Text(store.referencePricesInDevelopment
+                     ? L10n.text("Справочные цены для вашей страны в разработке. Укажите цену и размер упаковки — рассчитаем стоимость порции.")
+                     : L10n.text("Укажите цену и размер упаковки — рассчитаем стоимость порции."))
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
             }
             Button { showPriceEditor = true } label: { Label("Цена упаковки", systemImage: "pencil") }
@@ -272,6 +274,10 @@ struct RecipeCostSummary: View {
                 Text(people.map { L10n.format("На всех за столом: %d чел.", $0) } ?? L10n.text("За одну порцию рецепта"))
                     .font(.system(size: 12))
                 if cost.totals.count > 1 { Text("Разные валюты показаны отдельно, без пересчёта курса.").font(.system(size: 11)) }
+            }
+            if store.referencePricesInDevelopment {
+                Text("Справочные цены для вашей страны в разработке. Свои цены можно указать для любого продукта.")
+                    .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             }
             if !cost.missingNames.isEmpty {
                 ForEach(cost.missingNames, id: \.self) { name in

@@ -213,7 +213,10 @@ struct LanguageSettingsSheet: View {
                             Text(LadStore.priceCountrySourceTitle(source)).tag(source)
                         }
                     }
-                    if store.referencePriceCountrySource == "system",
+                    if store.referencePricesInDevelopment {
+                        Text("Справочные цены для вашей страны в разработке. Сейчас есть Израиль, Украина и США; свои цены можно указать для любого продукта.")
+                            .font(.caption).foregroundStyle(Palette.terracotta)
+                    } else if store.referencePriceCountrySource == "system",
                        let country = ReferencePriceCountry(rawValue: store.referencePriceCountry) {
                         Text(country.title).font(.caption).foregroundStyle(Palette.muted)
                     }
@@ -229,14 +232,14 @@ struct LanguageSettingsSheet: View {
                             countryPriceRow(record)
                         }
                         if !shelfPriceRows.isEmpty {
-                            Text("Цена на полке").font(.caption).foregroundStyle(Palette.muted)
+                            Text("Средние цены сетей").font(.caption).foregroundStyle(Palette.muted)
                             ForEach(shelfPriceRows, id: \.reference!.seriesID) { price in
                                 shelfPriceRow(price)
                             }
                         }
                     }
                 } footer: {
-                    Text("Средние по стране и упаковки из файлов цен сетей. Ваши цены имеют приоритет; марка и сорт могут отличаться.")
+                    Text("Средние по стране из официальной статистики, остальное — медиана цен крупных сетей. Ваши цены имеют приоритет; марка и сорт могут отличаться.")
                 }
                 Section {
                     Picker("Язык приложения", selection: $language) {

@@ -2829,6 +2829,14 @@
 "Нормы — рекомендуемое или достаточное суточное потребление по данным Национальных академий США для возраста и пола (NIH ODS). Расчёт идёт по известным ингредиентам рецептов, это ориентир, а не анализ и не назначение добавок." = "Norms are the US National Academies' recommended or adequate daily intakes for age and sex (NIH ODS). The calculation uses the known recipe ingredients; it is a guide, not an analysis or a supplement prescription.";
 "возраст не указан" = "age not given";
 
+/* Prices in development and chain averages, 24 November 2026 */
+"Справочные цены для вашей страны в разработке. Свои цены можно указать для любого продукта." = "Reference prices for your country are in development. You can enter your own price for any product.";
+"Справочные цены для вашей страны в разработке. Укажите цену и размер упаковки — рассчитаем стоимость порции." = "Reference prices for your country are in development. Enter the price and pack size and we will work out the cost of a portion.";
+"Справочные цены для вашей страны в разработке. Сейчас есть Израиль, Украина и США; свои цены можно указать для любого продукта." = "Reference prices for your country are in development. Israel, Ukraine and the US are available now; you can enter your own price for any product.";
+"цены в разработке" = "prices in development";
+"Средние цены сетей" = "Average chain prices";
+"Средние по стране из официальной статистики, остальное — медиана цен крупных сетей. Ваши цены имеют приоритет; марка и сорт могут отличаться." = "Country averages from official statistics, the rest is the median price at big grocery chains. Your prices come first; brand and variety may differ.";
+
 /* Cooking step actions, 30 November 2026 */
 "%@ мин" = "%@ min";
 "%@ ч" = "%@ h";

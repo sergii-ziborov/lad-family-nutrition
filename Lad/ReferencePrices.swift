@@ -141,11 +141,21 @@ enum ShelfPrices {
         let packageUnit: String
         let currency: String
         let country: String
-        let barcode: String
+        let barcode: String?
         let sourceURL: String
         let sourceLabel: String
         let chains: Int
+        let publisher: String?
     }
+    /// Where each country's shelf medians may come from. Israel: the chains'
+    /// legally published price files (via WizStore). Ukraine: the chains' own
+    /// zakaz.ua shops. US: BLS average prices, else big grocery chains.
+    private static let rules: [String: (currency: String, hosts: [String], publisher: String)] = [
+        "IL": ("ILS", ["wizbi.store"], "WizStore"),
+        "UA": ("UAH", ["zakaz.ua"], "zakaz.ua"),
+        "US": ("USD", ["walmart.com", "kroger.com", "target.com", "bls.gov", "aldi.us", "heb.com", "publix.com",
+                       "safeway.com", "wholefoodsmarket.com", "instacart.com"], "Walmart, Kroger, Target")
+    ]
     private static let rows: [IngredientPrice] = load()
     private static func load() -> [IngredientPrice] {
         guard let url = Bundle.main.url(forResource: "shelf-prices", withExtension: "json"),
@@ -155,26 +165,31 @@ enum ShelfPrices {
         else { return [] }
         let period = String(file.observedOn.prefix(7))
         var seen: Set<String> = []
-        return file.prices.compactMap { row in
-            let id = ProductNames.canonical(row.productName)
-            guard seen.insert(id).inserted, row.chains >= 1, !row.sourceLabel.isEmpty,
-                  row.country == "IL", row.currency == "ILS",
-                  row.barcode.range(of: "^[0-9]{8,14}$", options: .regularExpression) != nil,
+        return file.prices.enumerated().compactMap { index, row in
+            guard let rule = rules[row.country], row.currency == rule.currency,
+                  seen.insert(row.country + "|" + ProductNames.canonical(row.productName)).inserted,
+                  row.chains >= 1, !row.sourceLabel.isEmpty,
                   let source = URL(string: row.sourceURL), source.scheme == "https",
-                  source.host?.lowercased() == "wizbi.store" else { return nil }
+                  let host = source.host?.lowercased(),
+                  rule.hosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
+            let code = row.barcode ?? ""
+            let hasCode = code.range(of: "^[0-9]{8,14}$", options: .regularExpression) != nil
+            // Israeli rows are refreshed by barcode from the chain files, so they must carry one.
+            guard hasCode || (row.country != "IL" && code.isEmpty) else { return nil }
+            let series = row.country == "IL" ? "shelf-" + code : "shelf-\(row.country)-" + (hasCode ? code : String(index))
             let price = IngredientPrice(
                 productName: row.productName, packagePrice: row.packagePrice,
                 packageQuantity: row.packageQuantity, packageUnit: row.packageUnit,
                 currency: row.currency,
                 reference: PriceReference(
-                    country: row.country, period: period, publisher: "WizStore",
-                    sourceURL: row.sourceURL, licenseURL: "https://wizbi.store/en",
-                    seriesID: "shelf-" + row.barcode, sourceLabel: row.sourceLabel, method: method))
+                    country: row.country, period: period, publisher: row.publisher ?? rule.publisher,
+                    sourceURL: row.sourceURL, licenseURL: "https://\(host)/",
+                    seriesID: series, sourceLabel: row.sourceLabel, method: method))
             return price.isValid ? price : nil
         }
     }
     static func records(country: String) -> [IngredientPrice] {
-        country == "IL" ? rows : []
+        rows.filter { $0.reference?.country == country }
     }
 
     static func barcode(of price: IngredientPrice) -> String? {
@@ -335,11 +350,14 @@ enum ShelfFileSync {
 
 extension LadStore {
     static let referencePriceCountryKey = "lad.referencePriceCountry"
+    /// Countries with reference prices. Any other phone region gets no reference
+    /// prices and is told they are in development; personal prices still work.
     static func referenceCountry(forRegion identifier: String?) -> String {
         switch identifier {
+        case "IL": return "IL"
         case "UA": return "UA"
         case "US": return "US"
-        default: return "IL"
+        default: return ""
         }
     }
     /// `system` follows the phone region. `personal` is an explicit empty choice.
@@ -360,6 +378,10 @@ extension LadStore {
     }
     static func storedReferencePriceCountry() -> String {
         resolvedReferencePriceCountry(source: storedPriceCountrySource())
+    }
+    /// True when the phone's country has no reference prices yet.
+    var referencePricesInDevelopment: Bool {
+        referencePriceCountrySource == "system" && referencePriceCountry.isEmpty
     }
     static func priceCountrySourceTitle(_ source: String) -> String {
         switch source {
