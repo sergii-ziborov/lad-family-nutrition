@@ -893,6 +893,7 @@ struct AvoidedRecipe: Equatable {
 @MainActor final class LadStore: ObservableObject {
     @Published var referencePriceCatalog = ReferencePriceCatalog.current
     @Published var shelfFileSnapshot = ShelfFileSync.load()
+    @Published var liveShelf: [String: LiveShelfSnapshot] = ["UA": LiveShelfPrices.load(country: "UA"), "US": LiveShelfPrices.load(country: "US")].compactMapValues { $0 }
     @Published var referencePriceCountrySource = LadStore.storedPriceCountrySource()
     @Published var referencePriceCountry = LadStore.storedReferencePriceCountry()
     @Published var referencePriceStatus: String?

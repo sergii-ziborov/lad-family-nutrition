@@ -215,4 +215,28 @@ final class ReferencePricesTests: XCTestCase {
         """.data(using: .utf8)!
         XCTAssertThrowsError(try ShelfFileSync.decode(statistical))
     }
+
+    func testLivePricesReplaceBundledOnesForTheSameProduct() throws {
+        let ukraine = ShelfPrices.records(country: "UA")
+        let keyed = ukraine.filter { LiveShelfPrices.key(of: $0) != nil }
+        XCTAssertGreaterThan(keyed.count, ukraine.count * 3 / 4, "most Ukrainian rows can be refreshed from zakaz.ua")
+        let adjika = try XCTUnwrap(ukraine.first { $0.productName == "Аджика" })
+        XCTAssertEqual(LiveShelfPrices.key(of: adjika)?.code, "04820015944023")
+        XCTAssertEqual(LiveShelfPrices.key(of: adjika)?.store, "48246401")
+        let orange = try XCTUnwrap(ukraine.first { $0.productName == "Апельсин" })
+        let snapshot = LiveShelfSnapshot(country: "UA", fetchedAt: .now, quotes: [
+            "04820015944023": LiveShelfQuote(price: 49.9, unit: "pcs", day: "20261202"),
+            try XCTUnwrap(LiveShelfPrices.key(of: orange)?.code): LiveShelfQuote(price: 80, unit: "kg", day: "20261202")])
+        let updated = LiveShelfPrices.applying(snapshot, to: ukraine)
+        XCTAssertEqual(updated.first { $0.productName == "Аджика" }?.packagePrice, 49.9)
+        XCTAssertEqual(updated.first { $0.productName == "Аджика" }?.reference?.period, "2026-12")
+        XCTAssertEqual(updated.first { $0.productName == "Апельсин" }?.packagePrice, 80, "1 kg pack at 80 UAH/kg")
+        XCTAssertEqual(updated.count, ukraine.count)
+        XCTAssertEqual(LiveShelfPrices.applying(snapshot, to: ShelfPrices.records(country: "US")).map(\.packagePrice),
+                       ShelfPrices.records(country: "US").map(\.packagePrice), "a Ukrainian snapshot never touches US prices")
+        let beef = try XCTUnwrap(ShelfPrices.records(country: "US").first { $0.reference?.sourceURL.contains("APU0000703432") == true })
+        XCTAssertEqual(LiveShelfPrices.key(of: beef)?.code, "APU0000703432")
+        XCTAssertNil(LiveShelfPrices.key(of: beef)?.store)
+    }
+
 }

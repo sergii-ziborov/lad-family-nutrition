@@ -203,7 +203,9 @@ enum FoodCost {
 extension LadStore {
     var personalIngredientPrices: [IngredientPrice] { state.ingredientPrices ?? [] }
     var shelfPrices: [IngredientPrice] {
-        guard referencePriceCountry == "IL" else { return ShelfPrices.records(country: referencePriceCountry) }
+        guard referencePriceCountry == "IL" else {
+            return LiveShelfPrices.applying(liveShelf[referencePriceCountry], to: ShelfPrices.records(country: referencePriceCountry))
+        }
         guard let snapshot = shelfFileSnapshot else { return ShelfPrices.records(country: "IL") }
         return ShelfPrices.applying(snapshot.quotes)
     }

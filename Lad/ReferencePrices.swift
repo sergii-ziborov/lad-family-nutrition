@@ -410,10 +410,12 @@ extension LadStore {
         defer { isUpdatingReferencePrices = false }
         async let official = refreshOfficialPrices()
         async let shelf = refreshShelfFile()
+        async let live = refreshLiveShelf(force: announce)
         let officialOK = await official
         let shelfOK = await shelf
+        let liveOK = await live
         guard announce else { return }
-        referencePriceStatus = (officialOK || shelfOK)
+        referencePriceStatus = (officialOK || shelfOK || liveOK)
             ? L10n.text("Цены обновлены")
             : L10n.text("Не удалось обновить. Сохранённые цены доступны.")
     }
@@ -431,6 +433,17 @@ extension LadStore {
         } catch {
             return false
         }
+    }
+
+    /// Ukraine and the US: fresh prices for the bundled products, at most once in 20 hours unless asked.
+    private func refreshLiveShelf(force: Bool) async -> Bool {
+        let country = referencePriceCountry
+        guard country == "UA" || country == "US" else { return false }
+        if !force, let last = liveShelf[country]?.fetchedAt, Date.now.timeIntervalSince(last) < LiveShelfPrices.refreshInterval { return false }
+        guard let snapshot = await LiveShelfPrices.fetch(country: country) else { return false }
+        liveShelf[country] = snapshot
+        LiveShelfPrices.save(snapshot)
+        return true
     }
 
     /// The phone names the pack. The server answers with the median from the chain's published price file.

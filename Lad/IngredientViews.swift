@@ -292,7 +292,7 @@ struct RecipeCostSummary: View {
             }
             Picker("Страна цен", selection: Binding(
                 get: { store.referencePriceCountrySource },
-                set: { store.setReferencePriceCountry($0) }
+                set: { store.setReferencePriceCountry($0); Task { await store.refreshReferencePrices(announce: false) } }
             )) {
                 ForEach(["system", "IL", "UA", "US", "personal"], id: \.self) { source in
                     Text(LadStore.priceCountrySourceTitle(source)).tag(source)
