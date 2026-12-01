@@ -29,6 +29,31 @@ enum WaterBalance {
         return String(format: "%04d-%02d-%02d|%@", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, memberID)
     }
 
+    /// Millilitres of liquid in one serving of a drink from the course: water,
+    /// tea, coffee, kefir, milk and juice count; wine does not.
+    static let drinkMillilitres: [String: Double] = {
+        var result: [String: Double] = [:]
+        for drink in CourseBeverages.all where !drink.id.contains("wine") {
+            let liquid = drink.ingredients.filter { $0.unit == "мл" }.compactMap(\.amount).reduce(0, +)
+            if liquid > 0 { result[drink.id] = liquid }
+        }
+        return result
+    }()
+
+    /// Liquid drunk with meals and logged in the diary for this person on this day.
+    static func fromDrinks(_ entries: [DiaryEntry], on date: Date, memberID: String) -> Int {
+        let calendar = Calendar.current
+        var total = 0.0
+        for entry in entries where entry.memberID == memberID && calendar.isDate(entry.eatenAt, inSameDayAs: date) {
+            for food in entry.foods {
+                guard let id = food.recipeID?.replacingOccurrences(of: "private:", with: ""),
+                      let millilitres = drinkMillilitres[id] else { continue }
+                total += millilitres * max(0, food.servings)
+            }
+        }
+        return Int(total.rounded())
+    }
+
     /// Drops days before `date`, so the log does not grow forever.
     static func trimmed(_ log: [String: Int]?, before date: Date) -> [String: Int]? {
         guard let log else { return nil }
@@ -41,8 +66,16 @@ extension LadStore {
     func date(ofDay day: Int) -> Date {
         Calendar.current.date(byAdding: .day, value: day, to: state.startDate) ?? state.startDate
     }
+    /// Everything drunk that day: glasses added on the water card plus drinks
+    /// ticked with meals (water, tea, kefir…).
     func water(day: Int, memberID: String) -> Int {
+        glassesOfWater(day: day, memberID: memberID) + drinksWater(day: day, memberID: memberID)
+    }
+    func glassesOfWater(day: Int, memberID: String) -> Int {
         state.waterLog?[WaterBalance.key(date(ofDay: day), memberID: memberID)] ?? 0
+    }
+    func drinksWater(day: Int, memberID: String) -> Int {
+        WaterBalance.fromDrinks(diary, on: date(ofDay: day), memberID: memberID)
     }
     func addWater(_ millilitres: Int, day: Int, memberID: String) {
         guard day <= currentDay else { return }
@@ -67,6 +100,8 @@ struct WaterCard: View {
 
     var body: some View {
         let drunk = store.water(day: day, memberID: member.id)
+        let withMeals = store.drinksWater(day: day, memberID: member.id)
+        let glasses = store.glassesOfWater(day: day, memberID: member.id)
         let goal = WaterBalance.goal(for: member)
         let level = goal > 0 ? min(1, Double(drunk) / Double(goal)) : 0
         HStack(alignment: .center, spacing: 18) {
@@ -88,12 +123,16 @@ struct WaterCard: View {
                     .contentTransition(.numericText())
                 Text(L10n.format("Стаканов по 250 мл: %d из %d", drunk / WaterBalance.glass, max(1, goal / WaterBalance.glass)))
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                if withMeals > 0 {
+                    Label(L10n.format("Напитки с едой: %@", litres(withMeals)), systemImage: "cup.and.saucer.fill")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
+                }
                 HStack(spacing: 8) {
                     Button { change(-WaterBalance.glass) } label: {
                         Image(systemName: "minus").frame(width: 40, height: 38)
                             .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .disabled(drunk == 0)
+                    .disabled(glasses == 0)
                     .accessibilityLabel(L10n.text("Убрать стакан"))
                     Button { change(WaterBalance.glass) } label: {
                         Label(L10n.text("Стакан"), systemImage: "plus")

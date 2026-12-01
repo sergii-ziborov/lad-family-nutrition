@@ -130,7 +130,6 @@ struct CoursesView: View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 18) {
                 PageTitle(eyebrow: "ОДНА КУХНЯ", title: "Здоровое питание")
-                if store.courses.contains(where: \.isCombinedDefaultMenu) { CompleteCourseOffer() }
                 if store.selectedCourses.isEmpty {
                     Label("Ничего не выбрано · меню дня и недели пустое", systemImage: "circle.dashed")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.terracotta)

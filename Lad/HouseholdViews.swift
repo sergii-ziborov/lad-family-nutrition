@@ -10,6 +10,8 @@ struct FamilyView: View {
     @State private var showSupplement = false
     @State private var showMealTimes = false
     @State private var showSettings = false
+    @State private var showFullFamily = false
+    @ObservedObject private var purchases = AppPurchases.shared
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
@@ -80,7 +82,10 @@ struct FamilyView: View {
                         }.padding(12).foregroundStyle(Palette.ink).background(.white, in: RoundedRectangle(cornerRadius: 19))
                     }.buttonStyle(.plain)
                 }
-                Button { showAdd = true } label: {
+                Button {
+                    if purchases.unlocked || store.state.members.count < AppPurchases.freeFamilySize { showAdd = true }
+                    else { showFullFamily = true }
+                } label: {
                     Label("Добавить человека", systemImage: "plus.circle.fill")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.sage)
                 }
@@ -150,6 +155,7 @@ struct FamilyView: View {
         }.background(Palette.canvas.ignoresSafeArea())
             .sheet(item: $selectedPerson) { member in MemberEditor(member: member) }
             .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
+            .sheet(isPresented: $showFullFamily) { FullFamilySheet() }
             .sheet(isPresented: $showSettings) { LanguageSettingsSheet() }
             .alert("Новый профиль", isPresented: $showAdd) {
                 TextField("Имя", text: $newName)
@@ -297,11 +303,7 @@ struct LanguageSettingsSheet: View {
                 Section {
                     // The whole course ships in the app and ads are off, so the
                     // purchase stays hidden until the store actually sells it.
-                    if purchases.commerceReady || purchases.hasFullCourse {
-                        Button(L10n.text("Восстановить покупки")) { Task { await purchases.restore() } }
-                            .disabled(purchases.isBusy)
-                        CompleteCourseOffer()
-                    }
+                    FullFamilyOffer()
                     if advertising.privacyOptionsRequired {
                         Button("Настройки рекламной конфиденциальности") { Task { await advertising.privacyOptions() } }
                     }

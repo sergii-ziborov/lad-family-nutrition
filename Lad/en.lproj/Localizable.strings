@@ -2908,3 +2908,16 @@
 "Время! Проверьте" = "Time! Check it";
 "Время!" = "Time!";
 "Шаг %d" = "Step %d";
+
+/* Full family purchase and drinks in water, 2 December 2026 */
+"Напитки с едой: %@" = "Drinks with meals: %@";
+"Ladlekin для всей семьи" = "Ladlekin for the whole family";
+"Покупка подтверждена. Семья любого размера." = "Purchase confirmed. A family of any size.";
+"Вы с нами с первой версии — полная версия ваша бесплатно." = "You have been with us since the first version, so the full version is yours for free.";
+"Бесплатно — семья до %d человек. Разовая покупка снимает ограничение: меню, порции, покупки и статистика для каждого. Без подписки." = "Free for a family of up to %d people. A one-time purchase removes the limit: menus, portions, shopping and statistics for everyone. No subscription.";
+"Открыть за %@" = "Unlock for %@";
+"Готовим на всю семью" = "Cooking for the whole family";
+"Свою порцию каждому, сколько бы вас ни было" = "A portion for each person, however many of you there are";
+"Покупки и стоимость меню на всю семью" = "Shopping and menu costs for the whole family";
+"Дневник, вода и итог недели для каждого" = "Diary, water and week in review for everyone";
+"Один раз и навсегда, без подписки" = "Pay once, keep it forever, no subscription";

@@ -89,7 +89,7 @@ struct AppShell: View {
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "legal", "stats", "meal"] where args.contains("--screenshot-" + page) { return page }
+        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "legal", "stats", "meal", "paywall"] where args.contains("--screenshot-" + page) { return page }
         #endif
         return nil
     }
@@ -115,6 +115,7 @@ struct AppShell: View {
                 else if screenshotPage == "weight" { WeightHistoryView() }
                 else if screenshotPage == "legal" { LegalDocumentView(page: .privacy) }
                 else if screenshotPage == "stats" { NutritionStatsView() }
+                else if screenshotPage == "paywall" { FullFamilySheet() }
                 else if screenshotPage == "meal" { RecipeDetailView(recipe: store.recipe(store.slot(store.currentDay, 2)), slot: store.slot(store.currentDay, 2)) }
                 else if let screenshotRecipe { RecipeDetailView(recipe: screenshotRecipe) }
                 else { TodayView() }

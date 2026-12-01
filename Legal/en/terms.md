@@ -1,6 +1,6 @@
 # Terms of Use
 
-Version: 30 November 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
+Version: 2 December 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
 
 ## What Ladlekin does
 
@@ -18,7 +18,7 @@ Recipe illustrations show the idea of a dish and do not certify the finished pla
 
 ## Purchases and authors
 
-The app includes the full course of 199 dishes, and it works offline. Advertising is off in this version. When the one-time purchase is available, it removes ads; there is no subscription. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
+The app includes the full course of 199 dishes, and it works offline. Advertising is off. A family of up to 3 people uses the app for free. The one-time purchase "Ladlekin for the whole family" removes the limit on the number of people; there is no subscription. Anyone who installed the app before the purchase existed gets the full version for free. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
 
 ## Your data and exports
 

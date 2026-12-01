@@ -12,6 +12,14 @@ import SwiftUI
     @Published private(set) var commerceReady = false
     @Published private(set) var storeEnvironment: AppStore.Environment?
     @Published private(set) var isBusy = false
+    /// Installed before the one-time purchase existed: keeps everything free.
+    @Published private(set) var grandfathered = false
+    /// Families up to this size use everything for free.
+    nonisolated static let freeFamilySize = 3
+    /// Builds up to this one were free; their buyers keep the full app.
+    nonisolated static let lastFreeBuild = 33
+
+    var unlocked: Bool { hasFullCourse || grandfathered }
     @Published private(set) var message: String?
     private var updates: Task<Void, Never>?
     private var entitlementRevision = 0
@@ -37,16 +45,20 @@ import SwiftUI
         CourseCatalogAccess.savedURL.map { StoreCatalogRouting.baseURL($0, environment: storeEnvironment) }
     }
 
+    /// The purchase is sold through the App Store alone; the full course ships in the app.
     func refreshPurchaseAvailability() async {
-        commerceReady = await LaunchCatalogAccess.purchaseAvailable()
+        commerceReady = product != nil
     }
 
     func refreshEntitlements() async {
         let revision = entitlementRevision
         var proof: String?
         var environment: AppStore.Environment?
+        var original = false
         if let result = try? await AppTransaction.shared, case .verified(let app) = result {
             environment = app.environment
+            // In production the original version is the build number; sandbox says "1.0".
+            original = app.environment == .production && (Int(app.originalAppVersion).map { $0 <= Self.lastFreeBuild } ?? false)
         }
         for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
@@ -62,6 +74,7 @@ import SwiftUI
         storeEnvironment = environment
         catalogProof = proof
         hasFullCourse = proof != nil
+        grandfathered = original
         checkedEntitlements = true
     }
 
@@ -125,33 +138,11 @@ enum StoreCatalogRouting {
 }
 
 enum LaunchCatalogAccess {
-    private struct Status: Decodable {
-        let purchaseReady: Bool
-        let productID: String
-        let storeEnvironment: String?
-    }
-    static func purchaseAvailable() async -> Bool {
-        let environment = await AppPurchases.shared.storeEnvironment
-        guard let expected = StoreCatalogRouting.environmentName(environment),
-              let base = await AppPurchases.shared.catalogBaseURL,
-              let url = URL(string: base + "/v3/status") else { return false }
-        do {
-            let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10))
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
-            let status = try JSONDecoder().decode(Status.self, from: data)
-            let currentBase = await AppPurchases.shared.catalogBaseURL
-            let currentEnvironment = await AppPurchases.shared.storeEnvironment
-            return base == currentBase && environment == currentEnvironment &&
-                status.purchaseReady && status.productID == AppPurchases.productID && status.storeEnvironment == expected
-        } catch { return false }
-    }
-
     static func fetch() async throws -> CourseCatalogue {
         let proof = await AppPurchases.shared.catalogProof
         // The shipped course is already the full menu. An anonymous server
         // response is the old 50-dish preview and must not replace it.
-        if proof == nil,
-           let course = CourseCatalogAccess.bundledCourses.first(where: \.isCombinedDefaultMenu),
+        if let course = CourseCatalogAccess.bundledCourses.first(where: \.isCombinedDefaultMenu),
            let total = course.totalRecipeCount,
            course.recipeIDs.count == total,
            Recipe.launchRecipes.count == course.recipeIDs.count,
@@ -189,40 +180,68 @@ enum LaunchCatalogAccess {
     }
 }
 
-struct CompleteCourseOffer: View {
+/// The one-time purchase: the whole app for a family of any size.
+struct FullFamilyOffer: View {
     @ObservedObject private var purchases = AppPurchases.shared
-    @EnvironmentObject var store: LadStore
+    var compact = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Полный курс без рекламы", systemImage: purchases.hasFullCourse ? "checkmark.seal.fill" : "fork.knife")
+            Label(L10n.text("Ladlekin для всей семьи"), systemImage: purchases.unlocked ? "checkmark.seal.fill" : "person.3.fill")
                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
-            Text(offerDetail)
-                .font(.system(size: 12)).foregroundStyle(Palette.muted)
-            if purchases.hasFullCourse {
-                Label("Покупка подтверждена", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.sage)
-                Button("Загрузить полный курс") { Task { await store.refreshCourseCatalog() } }
-            } else if let product = purchases.product, purchases.commerceReady {
-                Button { Task { await purchases.purchase() } } label: {
-                    Text(L10n.format("Открыть полный курс за %@", product.displayPrice))
-                        .font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).padding(13)
-                        .foregroundStyle(.white).background(Palette.sage, in: RoundedRectangle(cornerRadius: 13))
-                }.disabled(purchases.isBusy)
+            if purchases.unlocked {
+                Text(L10n.text(purchases.hasFullCourse ? "Покупка подтверждена. Семья любого размера." : "Вы с нами с первой версии — полная версия ваша бесплатно."))
+                    .font(.system(size: 12)).foregroundStyle(Palette.sage)
             } else {
-                Text("Покупка пока недоступна.")
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Text(L10n.format("Бесплатно — семья до %d человек. Разовая покупка снимает ограничение: меню, порции, покупки и статистика для каждого. Без подписки.", AppPurchases.freeFamilySize))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                if let product = purchases.product, purchases.commerceReady {
+                    Button { Task { await purchases.purchase() } } label: {
+                        Text(L10n.format("Открыть за %@", product.displayPrice))
+                            .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).padding(13)
+                            .foregroundStyle(.white).background(Palette.sage, in: RoundedRectangle(cornerRadius: 13))
+                    }.disabled(purchases.isBusy)
+                } else {
+                    Text("Покупка пока недоступна.").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+                Button(L10n.text("Восстановить покупки")) { Task { await purchases.restore() } }
+                    .font(.system(size: 13, weight: .medium)).disabled(purchases.isBusy)
             }
             if purchases.isBusy { ProgressView() }
             if let message = purchases.message { Text(message).font(.system(size: 12)).foregroundStyle(Palette.terracotta) }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 18))
     }
+}
 
-    private var offerDetail: String {
-        if let course = store.courses.first(where: \.isCombinedDefaultMenu),
-           let total = course.totalRecipeCount, course.recipeIDs.count >= total {
-            return L10n.text("Полный курс уже в приложении.")
+/// Shown instead of the name field when a free family is already full.
+struct FullFamilySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var purchases = AppPurchases.shared
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Image(systemName: "person.3.sequence.fill").font(.system(size: 44)).foregroundStyle(Palette.sage)
+                        .frame(maxWidth: .infinity)
+                    Text(L10n.text("Готовим на всю семью"))
+                        .font(.system(size: 26, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(["Свою порцию каждому, сколько бы вас ни было",
+                                 "Покупки и стоимость меню на всю семью",
+                                 "Дневник, вода и итог недели для каждого",
+                                 "Один раз и навсегда, без подписки"], id: \.self) { line in
+                            Label(L10n.text(line), systemImage: "checkmark.circle.fill")
+                                .font(.system(size: 15)).foregroundStyle(Palette.ink)
+                        }
+                    }
+                    FullFamilyOffer()
+                }.padding(22)
+            }
+            .background(Palette.canvas.ignoresSafeArea())
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L10n.text("Закрыть")) { dismiss() } } }
+            .onChange(of: purchases.unlocked) { _, unlocked in if unlocked { dismiss() } }
         }
-        return L10n.text("50 блюд бесплатно. Полный курс без рекламы — разовая покупка.")
     }
 }

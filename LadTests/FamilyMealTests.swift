@@ -42,6 +42,31 @@ final class FamilyMealTests: XCTestCase {
         XCTAssertEqual(next.waterLog?[WaterBalance.key(store.state.startDate, memberID: anna.id)], 500)
     }
 
+    @MainActor func testDrinksTickedWithAMealCountAsWater() throws {
+        let store = LadStore()
+        store.state = .initial()
+        store.refreshClock(store.state.startDate.addingTimeInterval(20 * 3600))
+        let anna = try XCTUnwrap(store.state.members.first)
+        let drinks = CourseBeverages.all
+        let water = try XCTUnwrap(drinks.first { $0.id == CourseBeverages.waterID })
+        let tea = try XCTUnwrap(drinks.first { $0.id == "course-drink-tea" })
+        let wine = try XCTUnwrap(drinks.first { $0.id == "course-drink-red-wine" })
+        let entry = DiaryEntry(memberID: anna.id, memberName: anna.name,
+                               eatenAt: store.state.startDate.addingTimeInterval(19 * 3600), mealKind: 2,
+                               foods: [DiaryFood(recipe: water, servings: 1), DiaryFood(recipe: tea, servings: 1.5),
+                                       DiaryFood(recipe: wine, servings: 1)])
+        XCTAssertTrue(store.saveDiaryEntry(entry))
+        XCTAssertEqual(store.drinksWater(day: 0, memberID: anna.id), 500, "200 ml water + 1.5 × 200 ml tea; wine does not count")
+        store.addWater(250, day: 0, memberID: anna.id)
+        XCTAssertEqual(store.water(day: 0, memberID: anna.id), 750)
+        XCTAssertEqual(store.water(day: 0, memberID: "mila"), 0, "only the person who drank")
+    }
+
+    func testFamilySizeLimitAndEarlyUsers() {
+        XCTAssertEqual(AppPurchases.freeFamilySize, DemoState.initial().members.count, "the starting family fits the free version")
+        XCTAssertGreaterThanOrEqual(AppPurchases.lastFreeBuild, 32, "everyone who installed 1.0.0 keeps the full app")
+    }
+
     func testWaterGoalFollowsAgeAndSex() {
         var child = FamilyMember(id: "c", name: "C", goal: "", portion: 0.6, allergies: [])
         child.ageYears = 6
