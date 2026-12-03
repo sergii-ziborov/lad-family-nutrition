@@ -361,6 +361,11 @@ extension LadStore {
     /// pack is fetched for them as soon as the app starts.
     func installCoursePhotosIfNeeded() async {
         #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "--install-pack"), args.indices.contains(index + 1) {
+            await installPack(args[index + 1])
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("--install-course-pack") {
             await installPack(ContentPacks.coursePhotos)
             return

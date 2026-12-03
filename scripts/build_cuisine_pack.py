@@ -41,6 +41,14 @@ def main():
     assert len(ids) == len(set(ids)) and all(ID.match(i) for i in ids), "bad recipe ids"
     for r in recipes:
         assert ID.match(r["imageId"]), r["id"]
+        # The app drops the whole pack if one recipe breaks its rules.
+        assert r.get("difficulty") in (None, "easy", "moderate", "involved"), r["id"]
+        assert all(k in (0, 1, 2) for k in r.get("mealKinds") or []), r["id"]
+        assert r.get("courseRole") in (None, "main", "side"), r["id"]
+        assert r["minutes"] > 0 and 1 <= (r.get("estimatedServings") or 1) <= 12, r["id"]
+        assert all(1 <= m <= 600 for m in r.get("stepMinutes") or []), r["id"]
+        assert all(i["unit"] and (i.get("amount") or 0) >= 0 for i in r["ingredients"]), r["id"]
+        assert isinstance(r["source"].get("revision"), int) and r["source"]["url"].startswith("https://"), r["id"]
         assert len(r["steps"]) == len(r.get("stepMinutes") or r["steps"]), r["id"]
         for text in [r["title"], r["caption"], *r["steps"]]:
             for lang in ("en", "uk"):
