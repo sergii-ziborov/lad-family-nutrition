@@ -57,6 +57,7 @@
 		E600592C1357FDDADD45A5A3 /* PantryShoppingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F050FE7C9068806AC41BE6 /* PantryShoppingViews.swift */; };
 		E9F82F89797FA580FB578A59 /* shelf-prices.json in Resources */ = {isa = PBXBuildFile; fileRef = B298F201D42F92705ABC99E8 /* shelf-prices.json */; };
 		ECB0A3B74CE50E57CA99272E /* CookingTimers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A08240CB014CF6367312AA5 /* CookingTimers.swift */; };
+		EE8150432E84C48B12B03FE6 /* starter-photos.lpk in Resources */ = {isa = PBXBuildFile; fileRef = 5CC898CB0882E71DA53B96FB /* starter-photos.lpk */; };
 		F23BF2C914385F175E3F90F9 /* Lad.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 5A1FE91D0BD8A906122E2C16 /* Lad.storekit */; };
 		F877A76BBB7A6608615989B6 /* HouseholdViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91D72C869EFC096975D43A1F /* HouseholdViews.swift */; };
 		FA5AD9C7F474F53B77C7FF17 /* CourseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5408DB369F6A1C5F1BA97334 /* CourseCatalog.swift */; };
@@ -98,6 +99,7 @@
 		5408DB369F6A1C5F1BA97334 /* CourseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseCatalog.swift; sourceTree = "<group>"; };
 		55F050FE7C9068806AC41BE6 /* PantryShoppingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryShoppingViews.swift; sourceTree = "<group>"; };
 		5A1FE91D0BD8A906122E2C16 /* Lad.storekit */ = {isa = PBXFileReference; path = Lad.storekit; sourceTree = "<group>"; };
+		5CC898CB0882E71DA53B96FB /* starter-photos.lpk */ = {isa = PBXFileReference; path = "starter-photos.lpk"; sourceTree = "<group>"; };
 		610256C05D06A5C77672CF5A /* AppStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppStore.entitlements; sourceTree = "<group>"; };
 		613821ED751F143FE3B73041 /* Advertising.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Advertising.swift; sourceTree = "<group>"; };
 		664BDCCFF0560226A6D76698 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -228,6 +230,7 @@
 				943A30589B659A4EC3957FCB /* reference-prices.json */,
 				8B1A60D9E07D82EAB307A606 /* ReferencePrices.swift */,
 				B298F201D42F92705ABC99E8 /* shelf-prices.json */,
+				5CC898CB0882E71DA53B96FB /* starter-photos.lpk */,
 				4B8390BED154DCA65066DE45 /* WaterBalance.swift */,
 				26F70F485EF1B507DCC10031 /* InfoPlist.strings */,
 				DD494BF28DC421C7BA2967FD /* Localizable.strings */,
@@ -346,6 +349,7 @@
 				3D311F052B483713F61ACADB /* public-recipes.json in Resources */,
 				CCD7D8D30C8FFD0BA20C3C97 /* reference-prices.json in Resources */,
 				E9F82F89797FA580FB578A59 /* shelf-prices.json in Resources */,
+				EE8150432E84C48B12B03FE6 /* starter-photos.lpk in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

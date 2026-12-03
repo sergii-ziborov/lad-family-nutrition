@@ -16,6 +16,10 @@ Steps:
    header: {"files": {"<image name>": [offset, length], ...}} with offsets
    counted from the first byte after the header.
 4. index.json describes every pack for the app (id, version, file, size, sha256).
+
+Since 1.0.2 the HEIC starter and ingredient photos live in StarterPhotos/ and
+ship as Lad/starter-photos.lpk (scripts/build_starter_photos.py): asset
+catalogs store an uncompressed copy next to every HEIC image.
 """
 import hashlib
 import json

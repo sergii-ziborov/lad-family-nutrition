@@ -412,7 +412,7 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertEqual(IngredientCatalog.product("Цукини")?.id, IngredientCatalog.product("Кабачок")?.id)
         XCTAssertEqual(IngredientCatalog.product("Сладкий перец")?.id, IngredientCatalog.product("Перец сладкий")?.id)
         for product in IngredientCatalog.all {
-            XCTAssertNotNil(UIImage(named: product.image), product.name)
+            XCTAssertNotNil(DishPhotos.image(product.image, maxPixels: 100), product.name)
             XCTAssertFalse(product.description.ru.isEmpty)
             XCTAssertFalse(product.description.en.isEmpty)
             XCTAssertFalse(product.description.uk.isEmpty)
@@ -2890,7 +2890,7 @@ final class PlanningCoreTests: XCTestCase {
         let course = try? XCTUnwrap(CourseCatalogAccess.bundledFullCourses.first)
         for id in course?.starterRecipeIDs ?? [] {
             let recipe = Recipe.launchRecipes.first { $0.id == id }
-            XCTAssertNotNil(recipe.flatMap { UIImage(named: $0.image) }, "Starter dish without a bundled photo: \(id)")
+            XCTAssertNotNil(recipe.flatMap { DishPhotos.image($0.image, maxPixels: 100) }, "Starter dish without a bundled photo: \(id)")
         }
     }
 
@@ -3511,7 +3511,7 @@ extension PlanningCoreTests {
 /// A dish photo ships with the app (starter menu) or goes into the course
 /// pack, whose sources live in CoursePhotos/ next to the project.
 func coursePhotoExists(_ name: String) -> Bool {
-    if UIImage(named: name) != nil { return true }
+    if DishPhotos.image(name, maxPixels: 64) != nil { return true }
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     return ["jpg", "jpeg", "png"].contains { FileManager.default.fileExists(atPath: root.appendingPathComponent("CoursePhotos/\(name).\($0)").path) }
 }

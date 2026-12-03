@@ -4,8 +4,8 @@ struct IngredientPhoto: View {
     let name: String
     var body: some View {
         Group {
-            if let product = IngredientCatalog.product(name) {
-                Image(product.image).resizable().scaledToFill()
+            if let product = IngredientCatalog.product(name), let photo = DishPhotos.image(product.image, maxPixels: 400) {
+                Image(uiImage: photo).resizable().scaledToFill()
             } else {
                 ZStack { Palette.paleSage; Image(systemName: "leaf").foregroundStyle(Palette.sage) }
             }

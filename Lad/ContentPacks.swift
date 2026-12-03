@@ -141,6 +141,10 @@ enum DishPhotos {
         lock.lock(); defer { lock.unlock() }
         if let opened { return Array(opened.values) }
         var found: [String: PackFile] = [:]
+        // Starter dishes and ingredient photos ship inside the app.
+        if let url = Bundle.main.url(forResource: "starter-photos", withExtension: "lpk"), let pack = PackFile(url: url) {
+            found["starter-photos"] = pack
+        }
         for id in ContentPacks.installedIDs() {
             if let url = ContentPacks.fileURL(id), let pack = PackFile(url: url) { found[id] = pack }
         }
