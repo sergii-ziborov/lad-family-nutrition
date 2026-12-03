@@ -262,8 +262,7 @@ struct RecipeCostSummary: View {
     @EnvironmentObject var store: LadStore
     let recipe: Recipe
     let servings: Double
-    /// People at the table when the cost is for a planned meal.
-    var people: Int? = nil
+    var isPlanned = false
     private var cost: RecipeCost { FoodCost.recipe(recipe, prices: store.ingredientPrices, servings: servings) }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -276,7 +275,7 @@ struct RecipeCostSummary: View {
                          (maximum - minimum > 0.005 ? " – " + FoodCost.money(maximum, currency: code) : ""))
                         .font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                 }
-                Text(people.map { L10n.format("На всех за столом: %d чел.", $0) } ?? L10n.text("За одну порцию рецепта"))
+                Text(CookingGuide.servingsLabel(servings, isPlanned: isPlanned))
                     .font(.system(size: 12))
                 if cost.totals.count > 1 { Text("Разные валюты показаны отдельно, без пересчёта курса.").font(.system(size: 11)) }
             }

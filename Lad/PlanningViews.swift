@@ -598,11 +598,17 @@ struct RecipeDetailView: View {
     @State private var showReady = false
     @State private var justCooked = false
     @State private var showAllNutrients = false
-    private var portions: Double {
-        slot.map { meal in store.participating(meal).reduce(0) { $0 + store.portion(for: $1, recipe: recipe, slot: meal) } } ?? 1
+    private var plannedPortions: Double? {
+        guard let slot else { return nil }
+        let total = store.participating(slot).reduce(0) { $0 + store.portion(for: $1, recipe: recipe, slot: slot) }
+        return total > 0 ? total : nil
     }
     private var availableNutrients: Set<String> { Set(NutrientGuide.displayOrder.filter { nutrientValue($0) != nil }) }
     var body: some View {
+        let planned = plannedPortions
+        let portions = CookingGuide.cookingPortions(recipe, planned: planned)
+        let servingsLabel = CookingGuide.servingsLabel(portions, isPlanned: planned != nil)
+        let multiplier = portions / recipe.baseServings
         ScrollViewReader { scroll in
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 21) {
@@ -614,7 +620,6 @@ struct RecipeDetailView: View {
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     Text(L10n.text(recipe.title)).font(.system(size: 33, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                     Text(DishVoice.story(for: recipe)).font(.system(size: 16)).foregroundStyle(Palette.ink).lineSpacing(4)
-                    servingsNote
                 }
                 HStack(spacing: 18) {
                     Button { store.toggleFavorite(recipe.id) } label: {
@@ -638,7 +643,7 @@ struct RecipeDetailView: View {
                         .background(Palette.peach.opacity(0.5), in: RoundedRectangle(cornerRadius: 15))
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(title: "Ингредиенты", trailing: slot == nil ? "1 ПОРЦИЯ" : "НА ВСЕХ")
+                    SectionHeading(title: "Ингредиенты", trailing: servingsLabel)
                     if !recipe.knownAllergens.isEmpty {
                         Label(L10n.format("Аллергены: %@", recipe.knownAllergens.map(L10n.text).joined(separator: ", ")),
                               systemImage: "leaf")
@@ -651,6 +656,7 @@ struct RecipeDetailView: View {
                     }
                     ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, sourceIngredient in
                         let ingredient = IngredientMeasures.normalized(sourceIngredient)
+                        let quantity = IngredientAmountText.scaled(sourceIngredient, normalized: ingredient, multiplier: multiplier)
                         NavigationLink { IngredientDetailView(name: ingredient.name) } label: {
                         HStack(spacing: 10) {
                             IngredientPhoto(name: ingredient.name).frame(width: 46, height: 46)
@@ -661,15 +667,14 @@ struct RecipeDetailView: View {
                                 .layoutPriority(1)
                             Spacer(minLength: 6)
                             VStack(alignment: .trailing, spacing: 3) {
-                                if recipe.baseServings > 0, let cost = FoodCost.ingredient(ingredient, prices: store.ingredientPrices, multiplier: portions / recipe.baseServings) {
+                                if let cost = FoodCost.ingredient(ingredient, prices: store.ingredientPrices, multiplier: multiplier) {
                                     Text((cost.approximate ? "≈ " : "") + FoodCost.money(cost.amount, currency: cost.currency))
                                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
                                 } else if ingredient.amount != nil {
                                     Text(L10n.text(store.referencePricesInDevelopment ? "цены в разработке" : "нет цены")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
                                 }
-                                if let amount = ingredient.amount, amount > 0 {
-                                    Text((ingredient.aiEstimated == true ? "≈ " : "") + IngredientAmountText.text(ingredient, amount: amount * portions / recipe.baseServings,
-                                                                                                                    maximum: ingredient.amountMax.map { $0 * portions / recipe.baseServings }))
+                                if let quantity {
+                                    Text(quantity)
                                         .font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.sage)
                                 } else {
                                     Text("уточнить").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
@@ -711,8 +716,8 @@ struct RecipeDetailView: View {
                         }
                     }
                 }
-                RecipeCostSummary(recipe: recipe, servings: portions, people: slot.map { store.participating($0).count })
-                nutritionSection.id("recipe-nutrients")
+                RecipeCostSummary(recipe: recipe, servings: portions, isPlanned: planned != nil)
+                nutritionSection(portions: portions, servingsLabel: servingsLabel).id("recipe-nutrients")
                 participantSection
                 if !recipe.isBeverage && !recipe.isUnavailable {
                     Button { justCooked = false; showReady = true } label: {
@@ -731,10 +736,11 @@ struct RecipeDetailView: View {
             }.padding(.horizontal, 21).padding(.top, 12).padding(.bottom, 120)
         }.background(Palette.canvas.ignoresSafeArea()).navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showCooking, onDismiss: { if justCooked { showReady = true } }) {
-                CookingView(recipe: recipe, portions: portions) { justCooked = true }
+                CookingView(recipe: recipe, portions: portions, servingsLabel: servingsLabel) { justCooked = true }
             }
             .sheet(isPresented: $showReady, onDismiss: { justCooked = false }) {
-                ReadyDishSheet(recipe: recipe, slot: slot, justCooked: justCooked, portions: max(1, portions))
+                ReadyDishSheet(recipe: recipe, slot: slot, justCooked: justCooked,
+                               portions: justCooked ? portions : max(1, planned ?? 1))
             }
             .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
             .onAppear {
@@ -748,22 +754,6 @@ struct RecipeDetailView: View {
             }
         }
     }
-    /// One line that explains the numbers below: what the recipe is written
-    /// for, and by how much it is scaled for the people at this meal.
-    @ViewBuilder private var servingsNote: some View {
-        let base = recipe.baseServings.formatted(.number.precision(.fractionLength(0...1)))
-        VStack(alignment: .leading, spacing: 3) {
-            if recipe.baseServings > 0 {
-                Label(L10n.format("Рецепт рассчитан на %@ порц.", base), systemImage: "book.closed")
-            }
-            if let slot, recipe.baseServings > 0, !store.participating(slot).isEmpty {
-                let scale = (portions / recipe.baseServings).formatted(.number.precision(.fractionLength(0...1)))
-                Label(L10n.format("Готовим на %d чел. — количества ниже уже умножены ×%@", store.participating(slot).count, scale),
-                      systemImage: "person.2")
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }.font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
-    }
     private func detailMetric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(L10n.text(title)).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(Palette.muted)
@@ -772,9 +762,9 @@ struct RecipeDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
-    private var nutritionSection: some View {
+    private func nutritionSection(portions: Double, servingsLabel: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeading(title: "Нутриенты", trailing: slot == nil ? "1 ПОРЦИЯ" : "НА ВСЕХ")
+            SectionHeading(title: "Нутриенты", trailing: servingsLabel)
             detailMetric("КАЛОРИИ", recipe.kcal.map { L10n.format("~%d ккал", Int(Double($0) * portions)) } ?? L10n.text("нет данных"))
             ForEach(NutrientGuide.visibleKeys(available: availableNutrients, expanded: showAllNutrients), id: \.self) { key in
                 if let value = nutrientValue(key) {
@@ -843,6 +833,7 @@ struct CookingView: View {
     @Environment(\.dismiss) private var dismiss
     let recipe: Recipe
     let portions: Double
+    let servingsLabel: String
     var completed: () -> Void = {}
     @State private var step = 0
     var body: some View {
@@ -850,8 +841,11 @@ struct CookingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .top) {
-                    Text(L10n.text(recipe.title)).font(.system(size: 21, weight: .semibold, design: .serif))
-                        .foregroundStyle(Palette.ink).lineLimit(2).minimumScaleFactor(0.8)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L10n.text(recipe.title)).font(.system(size: 21, weight: .semibold, design: .serif))
+                            .foregroundStyle(Palette.ink).lineLimit(2).minimumScaleFactor(0.8)
+                        Text(servingsLabel).font(.subheadline).foregroundStyle(Palette.muted)
+                    }
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.sage)
@@ -925,7 +919,22 @@ struct CookingView: View {
 /// Ingredient amounts as a kitchen scale shows them: no "206,3 г" for a
 /// scaled family portion, kilos and liters once a kilo is reached.
 enum IngredientAmountText {
-    static func text(_ ingredient: Ingredient, amount: Double, maximum: Double? = nil) -> String {
+    static func scaled(_ source: Ingredient, normalized: Ingredient, multiplier: Double) -> String? {
+        guard let amount = source.amount, amount > 0 else { return nil }
+        // Keep whole eggs and other whole pieces readable as counts. A scaled
+        // fraction can be weighed when the catalogue has a gram equivalent.
+        let scaledCount = amount * multiplier
+        let scaledMax = (source.amountMax ?? amount) * multiplier
+        let wholePieces = ["шт", "шт.", "pcs", "piece", "pieces"].contains(ProductNames.normalized(source.unit))
+            && abs(scaledCount - scaledCount.rounded()) < 1e-8
+            && abs(scaledMax - scaledMax.rounded()) < 1e-8
+        let ingredient = wholePieces ? source : normalized
+        let value = (ingredient.amount ?? amount) * multiplier
+        return (ingredient.aiEstimated == true ? "≈ " : "") +
+            text(ingredient, amount: value, maximum: ingredient.amountMax.map { $0 * multiplier })
+    }
+
+    private static func text(_ ingredient: Ingredient, amount: Double, maximum: Double?) -> String {
         let unit = ProductNames.normalized(ingredient.unit)
         let metric = ["г", "мл"].contains(unit)
         func one(_ value: Double) -> String {
@@ -951,7 +960,7 @@ struct StepAmountsList: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(row.name).foregroundStyle(Palette.ink)
                             Spacer(minLength: 8)
-                            Text(row.hint.map { "\(row.amount) · \($0)" } ?? row.amount)
+                            Text(row.hint.map { "\(row.displayAmount) · \($0)" } ?? row.displayAmount)
                                 .foregroundStyle(Palette.sage).multilineTextAlignment(.trailing)
                         }.font(.system(size: 13, weight: .medium))
                     } else {
@@ -961,7 +970,7 @@ struct StepAmountsList: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 8)
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text(row.amount).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.sage)
+                                Text(row.displayAmount).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.sage)
                                 if let hint = row.hint {
                                     Text(hint).font(.system(size: 12)).foregroundStyle(Palette.muted)
                                 }

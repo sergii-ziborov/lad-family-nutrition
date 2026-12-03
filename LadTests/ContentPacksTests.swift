@@ -17,8 +17,8 @@ final class ContentPacksTests: XCTestCase {
         XCTAssertNil(pack.file("c"))
     }
 
-    /// Every cuisine published from packs/ converts in the app, has calories
-    /// for each dish and a translation for every ingredient name.
+    /// Published recipes open at their authored yield, have calories and
+    /// provide a translation for every ingredient name.
     func testPublishedCuisinesConvertWithCaloriesAndTranslations() throws {
         let packs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("packs")
@@ -31,6 +31,8 @@ final class ContentPacksTests: XCTestCase {
             XCTAssertFalse(file.recipes.isEmpty, folder)
             for payload in file.recipes {
                 let recipe = try XCTUnwrap(payload.recipe(privateAccess: false, remoteImage: false), payload.id)
+                let authoredYield = payload.estimatedServings ?? 1
+                XCTAssertEqual(CookingGuide.cookingPortions(recipe, planned: nil), authoredYield, recipe.id)
                 XCTAssertEqual(recipe.energyEstimate?.unresolvedNames ?? [], [], recipe.id)
                 XCTAssertNotNil(recipe.kcal, recipe.id)
                 for ingredient in recipe.ingredients {
@@ -42,6 +44,43 @@ final class ContentPacksTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testSyrnykyUseTheFullRecipeInTheCatalogueAndScaleForMeals() throws {
+        let original = UserDefaults.standard.string(forKey: L10n.languageKey)
+        defer { UserDefaults.standard.set(original, forKey: L10n.languageKey) }
+        UserDefaults.standard.set("ru", forKey: L10n.languageKey)
+
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("packs/ua-home/recipes.json")
+        struct File: Decodable { let recipes: [PrivateRecipePayload] }
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: path))
+        let recipe = try XCTUnwrap(file.recipes.first { $0.id == "ua-syrniki" }?.recipe(privateAccess: false))
+
+        let cottageCheese = try XCTUnwrap(recipe.ingredients.first { $0.name == "Творог" })
+        let egg = try XCTUnwrap(recipe.ingredients.first { $0.name == "Яйцо" })
+        let price = IngredientPrice(productName: cottageCheese.name, packagePrice: 10, packageQuantity: 500,
+                                    packageUnit: "г", currency: "ILS")
+        let portions = CookingGuide.cookingPortions(recipe, planned: nil)
+        let multiplier = portions / recipe.baseServings
+        XCTAssertEqual(portions, 4)
+        XCTAssertEqual(CookingGuide.servingsLabel(portions, isPlanned: false), "На 4 порц.")
+        XCTAssertEqual(IngredientAmountText.scaled(cottageCheese, normalized: IngredientMeasures.normalized(cottageCheese),
+                                                   multiplier: multiplier), "500 г")
+        XCTAssertEqual(IngredientAmountText.scaled(egg, normalized: IngredientMeasures.normalized(egg),
+                                                   multiplier: multiplier), "1 шт.")
+        XCTAssertEqual(FoodCost.recipe(recipe, prices: [price], servings: portions).totals["ILS"], 10)
+        let firstStep = CookingGuide.stepAmounts(recipe: recipe, index: 0, portions: portions)
+        XCTAssertEqual(firstStep.first { $0.source == cottageCheese.name }?.amount, "500 г")
+        XCTAssertEqual(firstStep.first { $0.source == "Мука" }?.displayAmount, "всего 70 г")
+
+        let planned = CookingGuide.cookingPortions(recipe, planned: 1)
+        let scaledStep = CookingGuide.stepAmounts(recipe: recipe, index: 0, portions: planned)
+        XCTAssertEqual(scaledStep.first { $0.source == cottageCheese.name }?.amount, "125 г")
+        XCTAssertEqual(FoodCost.recipe(recipe, prices: [price], servings: planned).totals["ILS"], 2.5)
+        XCTAssertEqual(CookingGuide.servingsLabel(planned, isPlanned: true), "На всех · 1 порц.")
+        XCTAssertEqual(CookingGuide.cookingPortions(recipe, planned: 2.25), 2.25)
+        XCTAssertEqual(CookingGuide.metricText(0.3 / recipe.baseServings, liquid: false), "0,075 г")
     }
 
     func testDamagedPackIsRejected() throws {

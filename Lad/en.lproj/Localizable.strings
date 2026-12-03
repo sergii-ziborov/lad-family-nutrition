@@ -2062,8 +2062,9 @@
 "Доля суточной нормы в среднем за день" = "Share of the daily norm, daily average";
 "Нет данных для расчёта." = "Not enough data to calculate.";
 "Графики, витамины и нехватка за неделю" = "Charts, vitamins and shortfalls for the week";
-"Рецепт рассчитан на %@ порц." = "Servings in the recipe: %@";
-"Готовим на %d чел. — количества ниже уже умножены ×%@" = "Cooking for %d people: the amounts below are already ×%@";
+"На %@ порц." = "For %@ serv.";
+"На всех · %@ порц." = "For everyone · %@ serv.";
+"всего %@" = "%@ total";
 "%@ порц. · ~%d ккал" = "%@ serv. · ~%d kcal";
 "%@ порц. · ккал неизвестны" = "%@ serv. · kcal unknown";
 "Порция следует за возрастом и целью каждого. Под лёгкое меню она растёт не больше чем на четверть, остальное дадут перекус или фрукты. Ручной размер задаётся в профиле." = "Each plate follows the person's age and goal. A light menu raises it by a quarter at most; a snack or fruit covers the rest. A fixed size can be set in the profile.";

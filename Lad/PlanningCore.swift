@@ -696,6 +696,17 @@ enum DietCautions {
 }
 
 enum CookingGuide {
+    /// The catalogue starts at the recipe's authored yield. Meals supply the
+    /// portions calculated for their participants.
+    static func cookingPortions(_ recipe: Recipe, planned: Double?) -> Double {
+        planned ?? recipe.baseServings
+    }
+
+    static func servingsLabel(_ portions: Double, isPlanned: Bool) -> String {
+        let count = portions.formatted(.number.locale(Locale(identifier: L10n.languageCode)).precision(.fractionLength(0...2)))
+        return L10n.format(isPlanned ? "На всех · %@ порц." : "На %@ порц.", count)
+    }
+
     /// Heat-cooked dishes name salt and pepper when the recipe left them unmeasured.
     /// The lines stay off the shopping list and do not invent a gram amount or a price.
     static func unmeasuredTaste(_ recipe: Recipe) -> [String] {
@@ -766,6 +777,11 @@ enum CookingGuide {
         let hint: String?
         /// Catalogue name in Russian, for the product photo and matching.
         var source: String = ""
+        var isRecipeTotal = false
+
+        var displayAmount: String {
+            isRecipeTotal ? L10n.format("всего %@", amount) : amount
+        }
     }
 
     /// Salt and pepper the recipe left unmeasured, «по вкусу», on the step that
@@ -790,7 +806,7 @@ enum CookingGuide {
         return L10n.text(recipe.steps[index])
     }
 
-    /// Scaled amounts for the ingredients a step names first. Ingredients that no
+    /// Scaled recipe totals for the ingredients a step names first. Ingredients that no
     /// step names are listed with the first step, so every amount is visible while
     /// cooking. A grain boiled in this step gets its water when the recipe lists no
     /// liquid, and its salt when the step says to salt and salt is not listed.
@@ -806,7 +822,12 @@ enum CookingGuide {
         for item in measured {
             let first = steps.firstIndex { mentions(item.name, in: $0, among: names) }
             guard first == index || (first == nil && index == 0) else { continue }
-            if let row = amountRow(item, scale: scale) { rows.append(row) }
+            if var row = amountRow(item, scale: scale) {
+                // A step can use just part of an ingredient, such as the flour
+                // in the syrnyky dough that is also needed for coating.
+                row.isRecipeTotal = steps.dropFirst(index + 1).contains { mentions(item.name, in: $0, among: names) }
+                rows.append(row)
+            }
         }
         guard isBoil(step),
               let grain = measured.first(where: { boilProfile(for: $0.name) != nil && mentions($0.name, in: step) }),
@@ -868,22 +889,29 @@ enum CookingGuide {
             let count = value / piece
             if count >= 0.4 && count <= 8 { hint = "≈ \(fraction(count, marks: halves)) \(pieceWord(count))" }
         }
-        return StepAmount(name: name, amount: metricText(liquid ? roundedML(value) : value, liquid: liquid), hint: hint, source: ingredient.name)
+        return StepAmount(name: name, amount: metricText(value, liquid: liquid), hint: hint, source: ingredient.name)
     }
 
-    /// Kitchen-scale rounding: halves under 10, whole numbers under 100, fives
-    /// under a kilo, then kilos or liters with one decimal.
+    /// Keep sub-gram quantities legible. For larger amounts use half-grams,
+    /// whole grams, then multiples of five and kilos or liters.
     static func metricText(_ value: Double, liquid: Bool) -> String {
         let english = L10n.languageCode == "en"
         if value >= 1000 {
             let unit = liquid ? (english ? "L" : "л") : (english ? "kg" : "кг")
             return "\(decimal(value / 1000)) \(unit)"
         }
+        let unit = liquid ? mlUnit() : gramUnit()
+        if value > 0, value < 1 {
+            let format = FloatingPointFormatStyle<Double>.number
+                .locale(Locale(identifier: L10n.languageCode)).precision(.fractionLength(0...3))
+            let amount = value < 0.001 ? "< " + 0.001.formatted(format) : value.formatted(format)
+            return "\(amount) \(unit)"
+        }
         let shown: Double
         if value < 10 { shown = max(0.5, (value * 2).rounded() / 2) }
         else if value < 100 { shown = value.rounded() }
         else { shown = (value / 5).rounded() * 5 }
-        return "\(decimal(shown)) \(liquid ? mlUnit() : gramUnit())"
+        return "\(decimal(shown)) \(unit)"
     }
 
     private static let quarters: [(Double, String)] = [(0, ""), (0.25, "¼"), (1.0 / 3, "⅓"), (0.5, "½"), (2.0 / 3, "⅔"), (0.75, "¾"), (1, "")]

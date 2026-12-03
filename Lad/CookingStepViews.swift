@@ -178,7 +178,7 @@ private struct ActionAmounts: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(row.amount).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.sage)
+                        Text(row.displayAmount).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.sage)
                         if let hint = row.hint {
                             Text(hint).font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
