@@ -1,8 +1,16 @@
 {
   "id": "ua-home",
-  "version": 1,
-  "title": {"ru": "Украинская домашняя кухня", "en": "Ukrainian home cooking", "uk": "Українська домашня кухня"},
-  "summary": {"ru": "20 домашних блюд по рецептам Викиучебника.", "en": "20 home dishes from Wikibooks recipes.", "uk": "20 домашніх страв за рецептами Вікіпідручника."},
+  "version": 2,
+  "title": {
+    "ru": "Украинская домашняя кухня",
+    "en": "Ukrainian Home Cooking",
+    "uk": "Українська домашня кухня"
+  },
+  "summary": {
+    "ru": "40 домашних блюд по рецептам Викиучебника.",
+    "en": "40 home-style dishes based on Wikibooks recipes.",
+    "uk": "40 домашніх страв за рецептами Вікіпідручника."
+  },
   "credit": {
     "ru": "Рецепты по материалам Викиучебника, авторы Викиучебника, лицензия CC BY-SA 4.0. Тексты адаптированы и переведены, фото — Ladlekin.",
     "en": "Recipes based on Wikibooks, by Wikibooks contributors, licensed CC BY-SA 4.0. Texts adapted and translated; photos by Ladlekin.",

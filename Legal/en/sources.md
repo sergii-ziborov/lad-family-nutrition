@@ -22,7 +22,7 @@ Selected statistical food-price categories come from [Israel CBS](https://www.cb
 
 ## Optional cuisines
 
-"Ukrainian home cooking" contains recipes based on [Wikibooks](https://ru.wikibooks.org/) by Wikibooks contributors, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The texts are adapted and translated; each recipe names its source page. The adapted texts are shared under the same licence and are openly available in the [app repository](https://github.com/sergii-ziborov/lad-family-nutrition/tree/main/packs). Dish photos are Ladlekin illustrations. The cuisine is downloaded on request and never joins your menu unless you select it.
+The Ukrainian, Moldovan, Georgian, Belarusian and Romanian home cooking packs contain recipes based on [Wikibooks](https://ru.wikibooks.org/) by Wikibooks contributors, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The texts are adapted and translated; each recipe names its source page. The adapted texts are shared under the same licence and are openly available in the [app repository](https://github.com/sergii-ziborov/lad-family-nutrition/tree/main/packs). Dish photos are Ladlekin illustrations. In the Georgian and Romanian cuisines some recipes are written by Ladlekin; they have no outside source and carry no link. Each cuisine is downloaded on request and never joins your menu unless you select it.
 
 ## Shop search in the diary
 

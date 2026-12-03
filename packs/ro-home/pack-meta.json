@@ -1,0 +1,20 @@
+{
+  "id": "ro-home",
+  "version": 1,
+  "title": {
+    "ru": "Румынская домашняя кухня",
+    "en": "Romanian Home Cooking",
+    "uk": "Румунська домашня кухня"
+  },
+  "summary": {
+    "ru": "13 домашних блюд: часть по рецептам Викиучебника.",
+    "en": "13 home-style dishes, some based on Wikibooks recipes.",
+    "uk": "13 домашніх страв, частина за рецептами Вікіпідручника."
+  },
+  "credit": {
+    "ru": "Часть рецептов — по материалам Викиучебника, авторы Викиучебника, лицензия CC BY-SA 4.0; источник указан под рецептом. Остальные рецепты и фото — Ladlekin.",
+    "en": "Some recipes are based on Wikibooks, by Wikibooks contributors, licensed CC BY-SA 4.0; the source is named under each such recipe. Other recipes and photos by Ladlekin.",
+    "uk": "Частина рецептів — за матеріалами Вікіпідручника, автори Вікіпідручника, ліцензія CC BY-SA 4.0; джерело вказано під рецептом. Інші рецепти й фото — Ladlekin."
+  },
+  "creditURL": "https://creativecommons.org/licenses/by-sa/4.0/"
+}

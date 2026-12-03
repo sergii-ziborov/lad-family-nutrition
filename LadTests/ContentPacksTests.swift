@@ -17,6 +17,33 @@ final class ContentPacksTests: XCTestCase {
         XCTAssertNil(pack.file("c"))
     }
 
+    /// Every cuisine published from packs/ converts in the app, has calories
+    /// for each dish and a translation for every ingredient name.
+    func testPublishedCuisinesConvertWithCaloriesAndTranslations() throws {
+        let packs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("packs")
+        let folders = try FileManager.default.contentsOfDirectory(atPath: packs.path).filter { !$0.hasPrefix(".") && !$0.hasSuffix(".md") }
+        XCTAssertGreaterThanOrEqual(folders.count, 5)
+        struct File: Decodable { let recipes: [PrivateRecipePayload]; let strings: [String: [String: String]] }
+        for folder in folders {
+            let data = try Data(contentsOf: packs.appendingPathComponent(folder).appendingPathComponent("recipes.json"))
+            let file = try JSONDecoder().decode(File.self, from: data)
+            XCTAssertFalse(file.recipes.isEmpty, folder)
+            for payload in file.recipes {
+                let recipe = try XCTUnwrap(payload.recipe(privateAccess: false, remoteImage: false), payload.id)
+                XCTAssertEqual(recipe.energyEstimate?.unresolvedNames ?? [], [], recipe.id)
+                XCTAssertNotNil(recipe.kcal, recipe.id)
+                for ingredient in recipe.ingredients {
+                    for language in ["en", "uk"] {
+                        let bundle = Bundle(path: Bundle.main.path(forResource: language, ofType: "lproj") ?? "")
+                        let known = bundle?.localizedString(forKey: ingredient.name, value: "\u{0}", table: nil) != "\u{0}"
+                        XCTAssertTrue(known || file.strings[language]?[ingredient.name] != nil, "\(language): \(ingredient.name)")
+                    }
+                }
+            }
+        }
+    }
+
     func testDamagedPackIsRejected() throws {
         var data = Data("LPK1".utf8)
         withUnsafeBytes(of: UInt32(500).littleEndian) { data.append(contentsOf: $0) }

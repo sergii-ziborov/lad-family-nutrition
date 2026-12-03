@@ -1,0 +1,20 @@
+{
+  "id": "by-home",
+  "version": 1,
+  "title": {
+    "ru": "Белорусская домашняя кухня",
+    "en": "Belarusian Home Cooking",
+    "uk": "Білоруська домашня кухня"
+  },
+  "summary": {
+    "ru": "14 домашних блюд по рецептам Викиучебника.",
+    "en": "14 home-style dishes based on Wikibooks recipes.",
+    "uk": "14 домашніх страв за рецептами Вікіпідручника."
+  },
+  "credit": {
+    "ru": "Рецепты по материалам Викиучебника, авторы Викиучебника, лицензия CC BY-SA 4.0. Тексты адаптированы и переведены, фото — Ladlekin.",
+    "en": "Recipes based on Wikibooks, by Wikibooks contributors, licensed CC BY-SA 4.0. Texts adapted and translated; photos by Ladlekin.",
+    "uk": "Рецепти за матеріалами Вікіпідручника, автори Вікіпідручника, ліцензія CC BY-SA 4.0. Тексти адаптовано й перекладено, фото — Ladlekin."
+  },
+  "creditURL": "https://creativecommons.org/licenses/by-sa/4.0/"
+}

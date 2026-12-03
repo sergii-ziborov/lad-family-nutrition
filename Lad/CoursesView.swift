@@ -204,7 +204,8 @@ struct CourseCatalogueCard: View {
                     Image(systemName: "chevron.right").foregroundStyle(Palette.sage).padding(.top, 5)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if !course.isCombinedDefaultMenu {
+            // A cuisine's summary only repeats its dish count shown just below.
+            if !course.isCombinedDefaultMenu, course.category != "cuisine" {
                 Text(course.summary)
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -260,7 +261,6 @@ struct CourseDetailView: View {
                             .background(Palette.sage, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain)
                     CoursePackControl(course: course, allowsRemoval: true)
-                    CuisinePackFooter(courseID: course.id)
                     Text(course.isCombinedDefaultMenu
                          ? L10n.text("Одна кухня на всю семью. Порции у каждого свои.")
                          : course.summary)
@@ -311,6 +311,8 @@ struct CourseDetailView: View {
                         Text("В курсе пока нет доступных блюд.")
                             .font(.system(size: 13)).foregroundStyle(Palette.muted)
                     }
+                    // Credit and removal of a downloaded cuisine: below the dishes, out of the way.
+                    CuisinePackFooter(courseID: course.id).padding(.top, 10)
                 } else {
                     Text("Программа больше не доступна в текущем каталоге.")
                         .foregroundStyle(Palette.muted)

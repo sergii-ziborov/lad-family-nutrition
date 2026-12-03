@@ -48,7 +48,8 @@ def main():
         assert r["minutes"] > 0 and 1 <= (r.get("estimatedServings") or 1) <= 12, r["id"]
         assert all(1 <= m <= 600 for m in r.get("stepMinutes") or []), r["id"]
         assert all(i["unit"] and (i.get("amount") or 0) >= 0 for i in r["ingredients"]), r["id"]
-        assert isinstance(r["source"].get("revision"), int) and r["source"]["url"].startswith("https://"), r["id"]
+        # A recipe without "source" is our own text; an adapted one names its page.
+        assert "source" not in r or (isinstance(r["source"].get("revision"), int) and r["source"]["url"].startswith("https://")), r["id"]
         assert len(r["steps"]) == len(r.get("stepMinutes") or r["steps"]), r["id"]
         for text in [r["title"], r["caption"], *r["steps"]]:
             for lang in ("en", "uk"):
