@@ -23,3 +23,7 @@
 ## Подключаемые кухни
 
 «Украинская домашняя кухня» — рецепты по материалам [Викиучебника](https://ru.wikibooks.org/) (авторы Викиучебника), лицензия [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Тексты адаптированы и переведены; под каждым рецептом указана исходная страница. Адаптированные тексты распространяются на тех же условиях и открыто лежат в [репозитории приложения](https://github.com/sergii-ziborov/lad-family-nutrition/tree/main/packs). Фото блюд — иллюстрации Ladlekin. Кухня скачивается по желанию и не попадает в меню, пока вы её не выберете.
+
+## Поиск товаров в дневнике
+
+Товары магазина ищутся в каталоге Novus на [zakaz.ua](https://novus.zakaz.ua/) (Украина), в ценах Shufersal на нашем сервере (Израиль) и в [Open Food Facts](https://world.openfoodfacts.org/) (данные © участники Open Food Facts, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), фото упаковок — CC BY-SA). Состав и калорийность — с упаковки по данным источника; проверяйте этикетку.

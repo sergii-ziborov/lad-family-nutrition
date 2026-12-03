@@ -23,3 +23,7 @@ Selected statistical food-price categories come from [Israel CBS](https://www.cb
 ## Optional cuisines
 
 "Ukrainian home cooking" contains recipes based on [Wikibooks](https://ru.wikibooks.org/) by Wikibooks contributors, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The texts are adapted and translated; each recipe names its source page. The adapted texts are shared under the same licence and are openly available in the [app repository](https://github.com/sergii-ziborov/lad-family-nutrition/tree/main/packs). Dish photos are Ladlekin illustrations. The cuisine is downloaded on request and never joins your menu unless you select it.
+
+## Shop search in the diary
+
+Shop products are searched in the Novus catalogue on [zakaz.ua](https://novus.zakaz.ua/) (Ukraine), in Shufersal prices on our server (Israel) and in [Open Food Facts](https://world.openfoodfacts.org/) (data © Open Food Facts contributors, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); package photos CC BY-SA). Nutrition comes from the label as given by the source; check the package.

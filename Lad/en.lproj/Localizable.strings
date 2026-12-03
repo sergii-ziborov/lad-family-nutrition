@@ -2957,3 +2957,12 @@
 "Файл скачался с ошибкой. Попробуйте ещё раз." = "The download was damaged. Please try again.";
 "из ~%d ккал" = "of ~%d kcal";
 "пропущен" = "skipped";
+
+/* Shop search in the diary */
+"%@ г" = "%@ g";
+"%d ккал/100 г" = "%d kcal/100 g";
+"Блюдо из каталога" = "Dish from the catalogue";
+"Добавляется вся упаковка; долю можно поменять в порции. Состав и цена — из магазина или Open Food Facts (ODbL)." = "The whole package is added; change the share in the portion. Nutrition and price come from the shop or Open Food Facts (ODbL).";
+"Найти: чипсы, шоколад, йогурт…" = "Search: crisps, chocolate, yoghurt…";
+"Ничего не нашли. Попробуйте другое слово или запишите свою еду." = "Nothing found. Try another word or log your own food.";
+"Очистить" = "Clear";

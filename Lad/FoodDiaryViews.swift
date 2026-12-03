@@ -49,9 +49,15 @@ struct DiaryEntryEditor: View {
     @State private var showFoods = false
     @State private var showManual = false
     @State private var warning = false
+    @State private var searchQuery = ""
     var body: some View {
         NavigationStack {
             Form {
+                DiaryQuickSearch(query: $searchQuery,
+                                 addRecipe: { recipe in
+                                     entry.foods.append(DiaryFood(recipe: recipe, servings: store.state.members.first(where: { $0.id == entry.memberID })?.portion ?? 1))
+                                 },
+                                 addFood: { entry.foods.append($0) })
                 Section {
                     Text(entry.memberName).font(.headline)
                     DatePicker("Когда съел", selection: $entry.eatenAt, in: ...Date.now)
@@ -126,6 +132,12 @@ struct DiaryEntryEditor: View {
                 }
             }
             .navigationTitle("Что я съел").navigationBarTitleDisplayMode(.inline)
+            #if DEBUG
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                if let index = args.firstIndex(of: "--diary-search"), args.indices.contains(index + 1) { searchQuery = args[index + 1] }
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

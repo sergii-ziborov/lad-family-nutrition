@@ -23,3 +23,7 @@
 ## Додаткові кухні
 
 «Українська домашня кухня» — рецепти за матеріалами [Вікіпідручника](https://uk.wikibooks.org/) (автори Вікіпідручника), ліцензія [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Тексти адаптовано й перекладено; під кожним рецептом указано вихідну сторінку. Адаптовані тексти поширюються на тих самих умовах і відкрито лежать у [репозиторії застосунку](https://github.com/sergii-ziborov/lad-family-nutrition/tree/main/packs). Фото страв — ілюстрації Ladlekin. Кухня завантажується за бажанням і не потрапляє до меню, доки ви її не оберете.
+
+## Пошук товарів у щоденнику
+
+Товари магазину шукаються в каталозі Novus на [zakaz.ua](https://novus.zakaz.ua/) (Україна), у цінах Shufersal на нашому сервері (Ізраїль) та в [Open Food Facts](https://world.openfoodfacts.org/) (дані © учасники Open Food Facts, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), фото упаковок — CC BY-SA). Склад і калорійність — з упаковки за даними джерела; перевіряйте етикетку.
