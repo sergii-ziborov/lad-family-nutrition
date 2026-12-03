@@ -48,6 +48,7 @@ extension EnvironmentValues {
                 store.startPersonalServices()
                 await purchases.start()
                 await store.refreshCourseCatalog()
+                await store.installCoursePhotosIfNeeded()
                 await store.refreshReferencePrices(announce: false)
             }
             .onChange(of: purchases.catalogProof) { _, proof in
@@ -119,8 +120,8 @@ struct AppShell: View {
                 else if screenshotPage == "meal" { RecipeDetailView(recipe: store.recipe(store.slot(store.currentDay, 2)), slot: store.slot(store.currentDay, 2)) }
                 else if let screenshotRecipe { RecipeDetailView(recipe: screenshotRecipe) }
                 else { TodayView() }
-            }.tabItem { Label("Сегодня", systemImage: "sun.max") }.tag(0)
-            NavigationStack { WeekView() }.tabItem { Label("Неделя", systemImage: "calendar") }.tag(1)
+            }.tabItem { Label("Дневник", systemImage: "book.closed") }.tag(0)
+            NavigationStack { WeekView() }.tabItem { Label("Меню", systemImage: "calendar") }.tag(1)
             NavigationStack {
                 if let screenshotCourseID { CourseDetailView(courseID: screenshotCourseID) }
                 else { CatalogHubView() }
@@ -244,128 +245,80 @@ struct DayPicker: View {
     }
 }
 
+/// The day as a food diary: what was planned, a single tap to log it, anything
+/// else eaten, and water. Everything that changes the plan sits in each meal's
+/// «…» menu, so the page itself stays a calm list.
 struct TodayView: View {
     @EnvironmentObject var store: LadStore
     @State private var showPersonPicker = false
     @State private var showMealTimes = false
+    @State private var showLeftovers = false
     @State private var editingSlot: MealSlot?
     @State private var warning: String?
     @State private var confirmClearOutside = false
-    private var featuredSlot: MealSlot { store.suggestedSlot(on: store.currentDay) }
+    @State private var newEntry: DiaryEntry?
+
+    private var today: Date { Calendar.current.date(byAdding: .day, value: store.currentDay, to: store.state.startDate) ?? store.now }
+    private var daySlots: [MealSlot] {
+        store.mealKinds(on: store.currentDay, forMember: store.currentMember.id).map { store.slot(store.currentDay, $0) }
+    }
+    private var offMenuEntries: [DiaryEntry] {
+        store.diary.filter { $0.memberID == store.currentMember.id && $0.planKey == nil &&
+            Calendar.current.isDate($0.eatenAt, inSameDayAs: today) }
+            .sorted { $0.eatenAt < $1.eatenAt }
+    }
+
     var body: some View {
-        GeometryReader { screen in
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("LADLEKIN").font(.system(size: 11, weight: .bold, design: .rounded))
-                        .tracking(2.1).foregroundStyle(Palette.terracotta)
-                    Spacer(minLength: 8)
-                    NavigationLink { NutritionStatsView() } label: {
-                        Label(L10n.text("Статистика"), systemImage: "chart.bar.xaxis")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Palette.sage)
-                            .padding(.horizontal, 12).frame(height: 36)
-                            .background(Palette.paleSage, in: Capsule())
-                    }.accessibilityHint(L10n.text("Графики, витамины и нехватка за неделю"))
-                    Button { showPersonPicker = true } label: {
-                        Text(store.currentMember.initials).font(.system(size: 16, weight: .bold, design: .serif))
-                            .foregroundStyle(Palette.sage).frame(width: 36, height: 36)
-                            .background(Palette.paleSage, in: Circle())
-                    }.accessibilityLabel(L10n.text("Выбрать человека"))
-                }
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                header
                 if store.hasSelectedCourses {
-                OptionalSnackControl(day: store.currentDay)
-
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(title: "Следующее на кухне", trailing: featuredSlot.day == store.currentDay ? store.kinds[featuredSlot.kind].uppercased() : "СЛЕДУЮЩИЙ ДЕНЬ")
-                    if store.recipe(featuredSlot).isUnplanned {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Image(systemName: "calendar.badge.plus").font(.system(size: 30)).foregroundStyle(Palette.sage)
-                            Text("Блюдо пока не выбрано").font(.system(size: 22, weight: .semibold, design: .serif))
-                            Text("Подходящих блюд для этого приёма пока нет.")
-                                .font(.system(size: 13)).foregroundStyle(Palette.muted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(23).background(.white, in: RoundedRectangle(cornerRadius: 22))
-                    } else {
-                    NavigationLink { RecipeDetailView(recipe: store.recipe(featuredSlot), slot: featuredSlot) } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            RecipePicture(recipe: store.recipe(featuredSlot))
-                                .frame(width: max(0, screen.size.width - 42), height: 196).clipped()
-                            LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 6) { Image(systemName: "clock"); Text(L10n.format("%d минут", store.recipe(featuredSlot).minutes)) }
-                                    .font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(.ultraThinMaterial, in: Capsule()).environment(\.colorScheme, .dark)
-                                Text(L10n.text(store.recipe(featuredSlot).title)).font(.system(size: 22, weight: .semibold, design: .serif))
-                                    .lineLimit(2).minimumScaleFactor(0.85)
-                                if let notice = store.mealCardNotice(for: featuredSlot) {
-                                    Text(notice).font(.system(size: 12, weight: .medium)).lineLimit(2)
-                                }
-                                HStack {
-                                    Text(L10n.format("%d за столом · %@", store.participating(featuredSlot).count,
-                                                     L10n.text(DishVoice.cuisine(for: store.recipe(featuredSlot))))).font(.system(size: 13))
-                                    Spacer()
-                                    Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold))
-                                }
-                            }.foregroundStyle(.white).padding(14)
-                        }.frame(width: max(0, screen.size.width - 42), height: 196)
-                            .clipShape(RoundedRectangle(cornerRadius: 25))
-                    }.buttonStyle(.plain)
+                    DaySummaryCard(day: store.currentDay)
+                    ForEach(daySlots) { slot in
+                        MealRow(slot: slot) { editingSlot = $0 }
                     }
-                }
-
-                VStack(alignment: .leading, spacing: 11) {
-                    MenuActionButton(title: "Время еды", icon: "clock") {
-                        showMealTimes = true
-                    }
-                    if store.outsideFutureSlotCount > 0 {
-                        Button { confirmClearOutside = true } label: {
-                            Label(L10n.format("Убрать блюда вне курсов: %d", store.outsideFutureSlotCount),
-                                  systemImage: "xmark.circle")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .foregroundStyle(Palette.terracotta)
-                    }
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Palette.sage)
-                .padding(10)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
-
-                VStack(alignment: .leading, spacing: 13) {
-                    let daySlots = store.mealKinds(on: store.currentDay, forMember: store.currentMember.id).map { store.slot(store.currentDay, $0) }
-                    let upcoming = daySlots.filter { !store.isPastWindow($0) }
-                    let finished = daySlots.filter { store.isPastWindow($0) }
-                    if !upcoming.isEmpty {
-                        SectionHeading(title: "Ваш день", trailing: store.currentMember.name.uppercased())
-                        ForEach(upcoming) { slot in
-                            MealRow(slot: slot) { editingSlot = $0 }
-                        }
-                    }
-                    if !finished.isEmpty {
-                        SectionHeading(title: "Съедено за день", trailing: store.mealCutoffText(for: finished[0].kind))
-                        ForEach(finished) { slot in
-                            MealRow(slot: slot) { editingSlot = $0 }
-                        }
-                    }
-                    WaterCard(day: store.currentDay)
-                    DayNutrientSummary(day: store.currentDay)
-                        .padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
-                }
+                    OptionalSnackControl(day: store.currentDay)
                 } else {
                     MenuSourceEmptyState()
                 }
-                TodayDiaryCard()
+                ForEach(offMenuEntries) { entry in
+                    Button { newEntry = entry } label: { OffMenuEntryRow(entry: entry) }.buttonStyle(.plain)
                 }
-                .frame(width: max(0, screen.size.width - 42), alignment: .leading)
-                .padding(.horizontal, 21).padding(.top, 12).padding(.bottom, 24)
+                Button {
+                    newEntry = DiaryEntry(memberID: store.currentMember.id, memberName: store.currentMember.name,
+                                          eatenAt: store.now, mealKind: 3, foods: [])
+                } label: {
+                    Label(L10n.text("Записать, что съел"), systemImage: "plus")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(maxWidth: .infinity).frame(height: 48)
+                        .foregroundStyle(Palette.sage)
+                        .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
+                }.buttonStyle(.plain)
+                WaterCard(day: store.currentDay, compact: true)
+                if store.outsideFutureSlotCount > 0 {
+                    Button { confirmClearOutside = true } label: {
+                        Label(L10n.format("Убрать блюда вне курсов: %d", store.outsideFutureSlotCount), systemImage: "xmark.circle")
+                            .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.terracotta)
+                    }.buttonStyle(.plain)
+                }
+                NavigationLink { FoodDiaryReport(initialDate: today) } label: {
+                    HStack {
+                        Label(L10n.text("Весь дневник и отчёты"), systemImage: "book.closed")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                    }
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.sage)
+                    .padding(.horizontal, 4).padding(.vertical, 8)
+                }.buttonStyle(.plain)
             }
+            .padding(.horizontal, 21).padding(.top, 8).padding(.bottom, 24)
         }
         .background(Palette.canvas.ignoresSafeArea())
         .onAppear { store.maintainsDayMenu = true; store.scheduleDayMenuFill() }
+        .navigationDestination(isPresented: $showLeftovers) { PreparedFoodView() }
         .sheet(isPresented: $showPersonPicker) { PersonPickerSheet() .presentationDetents([.medium]) }
         .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
+        .sheet(item: $newEntry) { DiaryEntryEditor(entry: $0) }
         .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
         .sheet(item: $editingSlot) { slot in
             RecipeChooser(slot: slot) { recipe, allowDraft in
@@ -383,111 +336,285 @@ struct TodayView: View {
             Text("Отмеченные съеденными блюда останутся в истории. Пустые приёмы можно заполнить после выбора курса и пересчёта меню.")
         }
     }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.text("Сегодня"))
+                    .font(.system(size: 30, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide)
+                    .locale(Locale(identifier: L10n.languageCode))))
+                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 8)
+            Menu {
+                Button { showMealTimes = true } label: { Label(L10n.text("Время еды"), systemImage: "clock") }
+                Button { showLeftovers = true } label: {
+                    Label(L10n.format("Готовая еда и остатки: %d", store.preparedDishes.count), systemImage: "takeoutbag.and.cup.and.straw")
+                }
+            } label: {
+                HeaderCircle(systemImage: "ellipsis")
+            }.accessibilityLabel(L10n.text("Ещё"))
+            NavigationLink { NutritionStatsView() } label: {
+                HeaderCircle(systemImage: "chart.bar.xaxis")
+            }.accessibilityLabel(L10n.text("Статистика"))
+            Button { showPersonPicker = true } label: {
+                Text(store.currentMember.initials).font(.system(size: 16, weight: .bold, design: .serif))
+                    .foregroundStyle(Palette.sage).frame(width: 38, height: 38)
+                    .background(Palette.paleSage, in: Circle())
+            }.accessibilityLabel(L10n.text("Выбрать человека"))
+        }
+    }
 }
 
+private struct HeaderCircle: View {
+    let systemImage: String
+    var body: some View {
+        Image(systemName: systemImage).font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Palette.sage).frame(width: 38, height: 38)
+            .background(Palette.paleSage, in: Circle())
+    }
+}
+
+/// One glance at the day: how much is eaten against the person's guide.
+struct DaySummaryCard: View {
+    @EnvironmentObject var store: LadStore
+    let day: Int
+    private var member: FamilyMember { store.currentMember }
+    private var date: Date { Calendar.current.date(byAdding: .day, value: day, to: store.state.startDate) ?? store.now }
+
+    var body: some View {
+        let entries = store.diary.filter { $0.memberID == member.id && Calendar.current.isDate($0.eatenAt, inSameDayAs: date) }
+        let eaten = entries.flatMap(\.foods).compactMap(\.kcal).reduce(0, +)
+        let slots = store.mealKinds(on: day, forMember: member.id).map { store.slot(day, $0) }
+        let planned = slots.flatMap { slot in store.recipes(slot).map { Double($0.kcal ?? 0) * store.portion(for: member, recipe: $0, slot: slot) } }
+            .reduce(0, +)
+        let guide = PersonalPortions.energyTarget(member) ?? planned
+        let logged = slots.filter { store.hasEaten($0, member: member) }.count
+        let share = guide > 0 ? min(1, eaten / guide) : 0
+        NavigationLink { FoodDiaryReport(initialDate: date) } label: {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.text("Съедено сегодня")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                    if member.hidesEnergyNumbers {
+                        Text(L10n.format("Приёмов: %d из %d", logged, slots.count))
+                            .font(.system(size: 24, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                    } else {
+                        Text(L10n.format("%d ккал", Int(eaten.rounded())))
+                            .font(.system(size: 26, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                            .contentTransition(.numericText())
+                        if guide > 0 {
+                            Text(L10n.format("из ~%d ккал", Int(guide.rounded())))
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        }
+                    }
+                }
+                Spacer(minLength: 8)
+                ZStack {
+                    Circle().stroke(Palette.paleSage, lineWidth: 7)
+                    Circle().trim(from: 0, to: member.hidesEnergyNumbers ? (slots.isEmpty ? 0 : Double(logged) / Double(slots.count)) : share)
+                        .stroke(Palette.sage, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "fork.knife").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.sage)
+                }
+                .frame(width: 58, height: 58)
+                .animation(.spring(response: 0.5, dampingFraction: 0.8), value: share)
+            }
+            .padding(16)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        }.buttonStyle(.plain)
+    }
+}
+
+/// Something eaten that was not on the menu.
+struct OffMenuEntryRow: View {
+    @EnvironmentObject var store: LadStore
+    let entry: DiaryEntry
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(Palette.sage)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.foods.map(\.displayTitle).joined(separator: ", "))
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                Text([entry.eatenAt.formatted(date: .omitted, time: .shortened),
+                      store.currentMember.hidesEnergyNumbers ? nil : entry.kcal.map { L10n.format("~%d ккал", Int($0.rounded())) }]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// A planned meal as a diary line: photo, dish, one round button to log it.
+/// Changing the plan (portion, another dish, drinks, skipping) is in «…».
 struct MealRow: View {
     @EnvironmentObject var store: LadStore
     let slot: MealSlot
     let onEdit: (MealSlot) -> Void
     @State private var diaryDraft: DiaryEntry?
+    @State private var showDrinks = false
+
+    private var canLog: Bool { slot.day <= store.currentDay }
+
     var body: some View {
         let recipe = store.recipe(slot)
         let dishes = store.recipes(slot)
         let foodDishes = dishes.filter { !$0.isBeverage }
         let mealKcal = dishes.reduce(0.0) { $0 + Double($1.kcal ?? 0) * store.portion(for: store.currentMember, recipe: $1, slot: slot) }
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
+        let eaten = store.hasEaten(slot, member: store.currentMember)
+        let skipped = store.isSkipped(slot)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(store.kinds[slot.kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.3)
+                    .foregroundStyle(eaten ? Palette.sage : Palette.terracotta)
+                if skipped {
+                    Text(L10n.text("пропущен")).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                }
+                Spacer(minLength: 4)
+                MealPlanMenu(slot: slot, onEdit: onEdit,
+                             onPortion: { diaryDraft = store.diaryDraft(for: slot) },
+                             onDrinks: { showDrinks = true })
+            }
+            HStack(alignment: .center, spacing: 12) {
                 NavigationLink { RecipeDetailView(recipe: recipe, slot: slot) } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        RecipePicture(recipe: recipe, thumbnail: true).frame(width: 66, height: 66).clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(store.kinds[slot.kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.3)
-                                .foregroundStyle(Palette.terracotta)
-                            let chevron = Text(Image(systemName: "chevron.right"))
-                                .font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.sage.opacity(0.75))
-                            (recipe.isUnavailable ? Text(L10n.text(recipe.title)) : Text("\(L10n.text(recipe.title)) \(chevron)"))
+                    HStack(spacing: 12) {
+                        RecipePicture(recipe: recipe, thumbnail: true).frame(width: 58, height: 58).clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 13))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L10n.text(recipe.title))
                                 .font(.system(size: 17, weight: .semibold, design: .serif))
                                 .foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if recipe.isUnplanned {
-                                Text("Выберите курс и составьте меню").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                            } else if recipe.isUnavailable {
-                                Text("Подключите закрытый каталог").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                            } else {
-                                Text(mealSummary(dishes: dishes, foodDishes: foodDishes, kcal: mealKcal, minutes: recipe.minutes))
-                                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                            }
-                            if foodDishes.count > 1 {
-                                Text("+ " + foodDishes.dropFirst().map { L10n.text($0.title) }.joined(separator: ", "))
-                                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
-                                    .multilineTextAlignment(.leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                                .lineLimit(2)
+                            Text(subtitle(recipe: recipe, dishes: dishes, foodDishes: foodDishes, kcal: mealKcal))
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                .lineLimit(2).multilineTextAlignment(.leading)
                         }
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(recipe.isUnavailable)
+                }.buttonStyle(.plain).disabled(recipe.isUnavailable || recipe.isUnplanned)
                     .accessibilityLabel(L10n.format("Открыть рецепт: %@", L10n.text(recipe.title)))
-                Button { diaryDraft = store.diaryDraft(for: slot) } label: {
-                    Image(systemName: store.isEaten(slot) ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 28, weight: .light)).foregroundStyle(store.isEaten(slot) ? Palette.sage : Palette.line)
-                        .frame(width: 40, height: 40)
-                }.accessibilityLabel(store.isEaten(slot) ? "Изменить запись о съеденном" : "Отметить как съеденное")
-                    .disabled(recipe.isUnplanned)
-                    .disabled(slot.day > store.currentDay)
-                    .disabled(!slot.memberIDs.contains(store.currentMember.id))
+                Button {
+                    if eaten { diaryDraft = store.diaryDraft(for: slot) }
+                    else {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { store.toggleEaten(slot, member: store.currentMember) }
+                    }
+                } label: {
+                    Image(systemName: eaten ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(eaten ? Palette.sage : Palette.line)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .disabled(recipe.isUnplanned || recipe.isUnavailable || !canLog)
+                .opacity(canLog ? 1 : 0.4)
+                .accessibilityLabel(L10n.text(eaten ? "Изменить запись о съеденном" : "Отметить как съеденное"))
             }
-            let outside = !recipe.isUnplanned && store.isOutsideSelectedCourses(slot.recipeID, for: slot)
-            let notice = store.mealCardNotice(for: slot)
-            let entry = store.diaryEntry(for: slot)
-            let cautions = recipe.isUnplanned ? [] : store.dietCautions(slot)
-            let showsEaters = !recipe.isUnplanned && slot.day <= store.currentDay &&
-                (store.isPastWindow(slot) || store.state.members.contains { store.hasEaten(slot, member: $0) })
-            if (store.hasSelectedCourses && !recipe.isUnplanned) || outside || notice != nil || entry != nil || !cautions.isEmpty || showsEaters {
-                VStack(alignment: .leading, spacing: 6) {
-                    if store.hasSelectedCourses, !recipe.isUnplanned {
-                        MealBeveragesView(slot: slot)
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
-                    }
-                    DietCautionLines(cautions: cautions)
-                    if outside {
-                        Label("Вне выбранных курсов", systemImage: "exclamationmark.circle")
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.terracotta)
-                    }
-                    if let notice {
-                        Label(notice, systemImage: "cart")
-                            .font(.system(size: 12)).foregroundStyle(Palette.terracotta)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let entry {
-                        Label(L10n.format("Съел: %@", entry.foods.map(\.displayTitle).joined(separator: ", ")), systemImage: "checkmark")
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if showsEaters {
-                        MealEatersRow(slot: slot)
-                    }
-                }.padding(.leading, 78)
-            }
-            MealActions(slot: slot, onEdit: onEdit) {
-                diaryDraft = store.diaryDraft(for: slot)
-            }
-        }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 20))
-            .sheet(item: $diaryDraft) { DiaryEntryEditor(entry: $0) }
+            notes(recipe: recipe, eaten: eaten)
+        }
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .opacity(skipped ? 0.65 : 1)
+        .sheet(item: $diaryDraft) { DiaryEntryEditor(entry: $0) }
+        .sheet(isPresented: $showDrinks) { BeveragePicker(slot: slot) }
     }
 
-    private func mealSummary(dishes: [Recipe], foodDishes: [Recipe], kcal: Double, minutes: Int) -> String {
-        var parts: [String] = []
-        if foodDishes.count > 1 && store.currentMember.hidesEnergyNumbers {
-            parts.append(L10n.format("Блюд: %d", foodDishes.count))
-        } else if dishes.allSatisfy({ $0.kcal != nil }) && !store.currentMember.hidesEnergyNumbers {
-            parts.append(foodDishes.count > 1
-                         ? L10n.format("Блюд: %d · ~%d ккал", foodDishes.count, Int(kcal.rounded()))
-                         : L10n.format("~%d ккал", Int(kcal.rounded())))
+    @ViewBuilder
+    private func notes(recipe: Recipe, eaten: Bool) -> some View {
+        let outside = !recipe.isUnplanned && store.isOutsideSelectedCourses(slot.recipeID, for: slot)
+        let notice = store.mealCardNotice(for: slot)
+        let cautions = recipe.isUnplanned ? [] : store.dietCautions(slot)
+        let family = store.state.members.count > 1 && !recipe.isUnplanned && slot.day <= store.currentDay &&
+            (eaten || store.isPastWindow(slot) || store.state.members.contains { store.hasEaten(slot, member: $0) })
+        if outside || notice != nil || !cautions.isEmpty || family {
+            VStack(alignment: .leading, spacing: 6) {
+                DietCautionLines(cautions: cautions)
+                if outside {
+                    Label("Вне выбранных курсов", systemImage: "exclamationmark.circle")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.terracotta)
+                }
+                if let notice {
+                    Label(notice, systemImage: "cart")
+                        .font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if family { MealEatersRow(slot: slot) }
+            }
         }
-        if minutes > 0 { parts.append(L10n.format("%d мин", minutes)) }
-        return parts.joined(separator: " · ")
+    }
+
+    private func subtitle(recipe: Recipe, dishes: [Recipe], foodDishes: [Recipe], kcal: Double) -> String {
+        if recipe.isUnplanned { return L10n.text("Выберите курс и составьте меню") }
+        if recipe.isUnavailable { return L10n.text("Подключите закрытый каталог") }
+        var parts: [String] = []
+        if let entry = store.diaryEntry(for: slot), entry.foods.compactMap(\.recipeID) != dishes.map(\.id) {
+            return L10n.format("Съел: %@", entry.foods.map(\.displayTitle).joined(separator: ", "))
+        }
+        if dishes.allSatisfy({ $0.kcal != nil }) && !store.currentMember.hidesEnergyNumbers {
+            parts.append(L10n.format("~%d ккал", Int(kcal.rounded())))
+        }
+        if recipe.minutes > 0 { parts.append(L10n.format("%d мин", recipe.minutes)) }
+        var line = parts.joined(separator: " · ")
+        let extras = foodDishes.dropFirst().map { L10n.text($0.title) } +
+            dishes.filter(\.isBeverage).map { L10n.text($0.title) }
+        if !extras.isEmpty { line += (line.isEmpty ? "" : "\n") + "+ " + extras.joined(separator: ", ") }
+        return line
+    }
+}
+
+/// Everything that changes a planned meal, in one «…» menu.
+struct MealPlanMenu: View {
+    @EnvironmentObject var store: LadStore
+    let slot: MealSlot
+    let onEdit: (MealSlot) -> Void
+    var onAdd: ((MealSlot) -> Void)? = nil
+    let onPortion: () -> Void
+    let onDrinks: () -> Void
+
+    private var hasLoggedMeal: Bool { store.state.eatenIDs.contains { $0.hasPrefix("\(slot.id)-") } }
+    private var canChange: Bool { slot.day >= store.currentDay && !hasLoggedMeal }
+
+    var body: some View {
+        let recipe = store.recipe(slot)
+        let skipped = store.isSkipped(slot)
+        Menu {
+            if slot.day <= store.currentDay && !recipe.isUnplanned && slot.memberIDs.contains(store.currentMember.id) {
+                Button(action: onPortion) { Label(L10n.text("Порция или другое блюдо"), systemImage: "fork.knife") }
+            }
+            if canChange && !skipped {
+                Button { onEdit(slot) } label: { Label(L10n.text("Заменить блюдо"), systemImage: "arrow.left.arrow.right") }
+                if !recipe.isUnplanned {
+                    Button { store.proposeNotToday(slot) } label: {
+                        Label(L10n.text("Предложить другое"), systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    if let onAdd {
+                        Button { onAdd(slot) } label: { Label(L10n.text("Добавить ещё блюдо"), systemImage: "plus") }
+                    }
+                }
+            }
+            if store.hasSelectedCourses && !recipe.isUnplanned {
+                Button(action: onDrinks) { Label(L10n.text("Напитки"), systemImage: "cup.and.saucer") }
+            }
+            if canChange && !slot.memberIDs.isEmpty {
+                Divider()
+                if skipped {
+                    Button { store.toggleSkipped(slot) } label: { Label(L10n.text("Вернуть в план"), systemImage: "arrow.uturn.backward") }
+                } else {
+                    Button(role: .destructive) { store.toggleSkipped(slot) } label: {
+                        Label(L10n.text("Пропустить приём"), systemImage: "forward.end")
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.muted).frame(width: 40, height: 26).contentShape(Rectangle())
+        }
+        .accessibilityLabel(L10n.format("Действия: %@", store.kinds[slot.kind]))
     }
 }
 
@@ -543,7 +670,6 @@ struct MealBeveragesView: View {
     @EnvironmentObject var store: LadStore
     let slot: MealSlot
     @State private var showPicker = false
-    @State private var warning: String?
     private var currentSlot: MealSlot { store.state.slots.first { $0.id == slot.id } ?? slot }
     private var names: String {
         let titles = currentSlot.selectedBeverageIDs.compactMap { id in
@@ -562,39 +688,7 @@ struct MealBeveragesView: View {
                     .font(.system(size: 10)).foregroundStyle(Palette.terracotta)
             }
         }
-        .sheet(isPresented: $showPicker) {
-            NavigationStack {
-                List {
-                    Section {
-                        ForEach(CourseBeverages.all) { drink in
-                            Button { warning = store.toggleBeverage(drink.id, for: currentSlot) } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: currentSlot.selectedBeverageIDs.contains(drink.id) ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(Palette.sage)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(L10n.text(drink.title)).foregroundStyle(Palette.ink)
-                                        Text(drink.ingredients.map { ingredient in
-                                            "\(L10n.text(ingredient.name)) \((ingredient.amount ?? 0).formatted(.number.precision(.fractionLength(0...1)))) \(L10n.text(ingredient.unit))"
-                                        }.joined(separator: ", "))
-                                            .font(.caption).foregroundStyle(Palette.muted)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Button(L10n.text("Убрать все напитки")) { warning = store.setBeverages([], for: currentSlot) }
-                }
-                .font(.body)
-                .navigationTitle(L10n.text("Напитки к приёму"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.text("Готово")) { showPicker = false }
-                } }
-                .alert(L10n.text("Проверьте ограничения"), isPresented: Binding(get: { warning != nil }, set: { if !$0 { warning = nil } })) {
-                    Button(L10n.text("Понятно"), role: .cancel) { warning = nil }
-                } message: { Text(warning ?? "") }
-            }
-        }
+        .sheet(isPresented: $showPicker) { BeveragePicker(slot: slot) }
         #if DEBUG
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("--screenshot-drinks"), slot.day == store.currentDay, slot.kind == 0 {
@@ -602,6 +696,54 @@ struct MealBeveragesView: View {
             }
         }
         #endif
+    }
+}
+
+/// Drinks served with a meal; they also count towards the day's water.
+struct BeveragePicker: View {
+    @EnvironmentObject var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+    let slot: MealSlot
+    @State private var warning: String?
+    private var currentSlot: MealSlot { store.state.slots.first { $0.id == slot.id } ?? slot }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(CourseBeverages.all) { drink in
+                        Button { warning = store.toggleBeverage(drink.id, for: currentSlot) } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: currentSlot.selectedBeverageIDs.contains(drink.id) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(Palette.sage)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(L10n.text(drink.title)).foregroundStyle(Palette.ink)
+                                    Text(drink.ingredients.map { ingredient in
+                                        "\(L10n.text(ingredient.name)) \((ingredient.amount ?? 0).formatted(.number.precision(.fractionLength(0...1)))) \(L10n.text(ingredient.unit))"
+                                    }.joined(separator: ", "))
+                                        .font(.caption).foregroundStyle(Palette.muted)
+                                }
+                            }
+                        }
+                    }
+                } footer: {
+                    if currentSlot.selectedBeverageIDs.contains("course-drink-red-wine") {
+                        Text(L10n.text("Алкоголь выбран вручную; при беременности его следует избегать. Проверьте индивидуальные противопоказания."))
+                            .foregroundStyle(Palette.terracotta)
+                    }
+                }
+                Button(L10n.text("Убрать все напитки")) { warning = store.setBeverages([], for: currentSlot) }
+            }
+            .font(.body)
+            .navigationTitle(L10n.text("Напитки к приёму"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) {
+                Button(L10n.text("Готово")) { dismiss() }
+            } }
+            .alert(L10n.text("Проверьте ограничения"), isPresented: Binding(get: { warning != nil }, set: { if !$0 { warning = nil } })) {
+                Button(L10n.text("Понятно"), role: .cancel) { warning = nil }
+            } message: { Text(warning ?? "") }
+        }
     }
 }
 

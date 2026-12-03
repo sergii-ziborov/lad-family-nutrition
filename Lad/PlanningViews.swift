@@ -8,10 +8,33 @@ struct WeekView: View {
     @State private var confirmClearOutside = false
     @State private var showMealTimes = false
     @State private var diaryDraft: DiaryEntry?
+    @State private var drinksSlot: MealSlot?
+
+    private func weekSubtitle(slot: MealSlot, recipe: Recipe) -> String {
+        guard !recipe.isUnplanned else { return L10n.text("Выберите курс и составьте меню") }
+        var parts: [String] = []
+        if recipe.minutes > 0 { parts.append(L10n.format("%d мин", recipe.minutes)) }
+        let drinks = slot.selectedBeverageIDs.compactMap { id in CourseBeverages.all.first { $0.id == id }.map { L10n.text($0.title) } }
+        if !drinks.isEmpty { parts.append(drinks.joined(separator: ", ")) }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                PageTitle(eyebrow: "МЕНЮ ДЛЯ ВСЕХ", title: "Неделя")
+                HStack(alignment: .center) {
+                    PageTitle(eyebrow: "МЕНЮ ДЛЯ ВСЕХ", title: "Меню")
+                    Menu {
+                        Button { showMealTimes = true } label: { Label(L10n.text("Время еды"), systemImage: "clock") }
+                        if store.canUndoReplan {
+                            Button { store.undoReplan() } label: { Label(L10n.text("Отменить подбор"), systemImage: "arrow.uturn.backward") }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.sage).frame(width: 38, height: 38)
+                            .background(Palette.paleSage, in: Circle())
+                    }.accessibilityLabel(L10n.text("Ещё"))
+                }
                 if store.hasSelectedCourses {
                 DayPicker()
                 VStack(alignment: .leading, spacing: 9) {
@@ -21,22 +44,19 @@ struct WeekView: View {
                     let protein = Int(portions.reduce(0.0) {
                         $0 + ($1.recipe.nutrients["protein"]?.amount ?? Double($1.recipe.protein ?? 0)) * $1.portion
                     }.rounded())
-                    Text(dayRecipes.isEmpty ? L10n.format("В этот день %@ не участвует в плане", store.currentMember.name) :
-                         store.currentMember.hidesEnergyNumbers ? L10n.format("План для %@", store.currentMember.name) :
-                         dayRecipes.allSatisfy { $0.kcal != nil && ($0.nutrients["protein"] != nil || $0.protein != nil) } ?
-                         L10n.format("План для %@: ~%d ккал · белок ~%d г", store.currentMember.name, energy, protein) :
-                         dayRecipes.allSatisfy { $0.kcal != nil } ?
-                         L10n.format("План для %@: ~%d ккал", store.currentMember.name, energy) :
-                         L10n.format("План для %@", store.currentMember.name))
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
-                    DayNutrientSummary(day: store.selectedDay)
-                    MenuActionButton(title: "Время еды", icon: "clock") {
-                        showMealTimes = true
-                    }
-                    if store.canUndoReplan {
-                        Button("Отменить подбор") { store.undoReplan() }
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
-                    }
+                    DisclosureGroup {
+                        DayNutrientSummary(day: store.selectedDay).padding(.top, 8)
+                    } label: {
+                        Text(dayRecipes.isEmpty ? L10n.format("В этот день %@ не участвует в плане", store.currentMember.name) :
+                             store.currentMember.hidesEnergyNumbers ? L10n.format("План для %@", store.currentMember.name) :
+                             dayRecipes.allSatisfy { $0.kcal != nil && ($0.nutrients["protein"] != nil || $0.protein != nil) } ?
+                             L10n.format("План для %@: ~%d ккал · белок ~%d г", store.currentMember.name, energy, protein) :
+                             dayRecipes.allSatisfy { $0.kcal != nil } ?
+                             L10n.format("План для %@: ~%d ккал", store.currentMember.name, energy) :
+                             L10n.format("План для %@", store.currentMember.name))
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
+                            .multilineTextAlignment(.leading)
+                    }.tint(Palette.sage)
                     if store.outsideFutureSlotCount > 0 {
                         Button { confirmClearOutside = true } label: {
                             Label(L10n.format("Убрать блюда вне курсов: %d", store.outsideFutureSlotCount),
@@ -45,26 +65,31 @@ struct WeekView: View {
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.terracotta)
                     }
                 }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
-                SectionHeading(title: store.dateLabel(store.selectedDay).capitalized,
-                               trailing: L10n.format("%d ПРИЁМА ПИЩИ",
-                                                     store.mealKinds(on: store.selectedDay, forMember: store.currentMember.id).filter {
-                                                         let slot = store.slot(store.selectedDay, $0)
-                                                         return !slot.memberIDs.isEmpty && !store.isSkipped(slot) &&
-                                                             !store.recipe(slot).isUnplanned
-                                                     }.count))
-                OptionalSnackControl(day: store.selectedDay)
+                SectionHeading(title: store.dateLabel(store.selectedDay).capitalized)
                 ForEach(store.mealKinds(on: store.selectedDay, forMember: store.currentMember.id), id: \.self) { kind in
                     let slot = store.slot(store.selectedDay, kind)
                     let recipe = store.recipe(slot)
                     VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            Text(store.kinds[kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.2)
+                                .foregroundStyle(Palette.terracotta)
+                            if store.isSkipped(slot) {
+                                Text(L10n.text("пропущен")).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                            }
+                            Spacer()
+                            MealPlanMenu(slot: slot, onEdit: { editingSlot = $0 }, onAdd: { addingSlot = $0 },
+                                         onPortion: { diaryDraft = store.diaryDraft(for: slot) },
+                                         onDrinks: { drinksSlot = slot })
+                        }.padding(.bottom, 6)
                         NavigationLink { RecipeDetailView(recipe: recipe, slot: slot) } label: {
                             HStack(spacing: 14) {
-                                RecipePicture(recipe: recipe, thumbnail: true).frame(width: 72, height: 72).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
+                                RecipePicture(recipe: recipe, thumbnail: true).frame(width: 64, height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(store.kinds[kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.2).foregroundStyle(Palette.terracotta)
-                                    Text(L10n.text(recipe.title)).font(.system(size: 16, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
-                                    Text(L10n.format("%d мин · %d за столом", recipe.minutes, store.participating(slot).count))
+                                    Text(L10n.text(recipe.title)).font(.system(size: 16, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                    Text(weekSubtitle(slot: slot, recipe: recipe))
                                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                        .multilineTextAlignment(.leading)
                                     if !recipe.isUnplanned && store.isOutsideSelectedCourses(slot.recipeID, for: slot) {
                                         Text("Вне выбранных курсов")
                                             .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.terracotta)
@@ -76,8 +101,6 @@ struct WeekView: View {
                                     }
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -85,48 +108,38 @@ struct WeekView: View {
                         ForEach(slot.extraRecipeIDs ?? [], id: \.self) { extraID in
                             if let extra = store.allRecipes.first(where: { $0.id == extraID }) {
                                 HStack(spacing: 8) {
-                                    Image(systemName: "plus.circle.fill").foregroundStyle(Palette.sage)
+                                    Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.sage)
                                     NavigationLink { RecipeDetailView(recipe: extra, slot: slot) } label: {
                                         Text(L10n.text(extra.title)).font(.system(size: 13, weight: .medium))
+                                            .multilineTextAlignment(.leading)
                                     }
                                     Spacer()
                                     if slot.day >= store.currentDay && !store.state.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") }) {
                                         Button { store.removeExtraDish(extraID, from: slot) } label: {
-                                            Image(systemName: "xmark.circle").accessibilityLabel(L10n.text("Убрать дополнительное блюдо"))
-                                        }
+                                            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(Palette.muted).frame(width: 30, height: 26)
+                                                .accessibilityLabel(L10n.text("Убрать дополнительное блюдо"))
+                                        }.buttonStyle(.plain)
                                     }
-                                }.foregroundStyle(Palette.ink).padding(.top, 7)
+                                }.foregroundStyle(Palette.ink).padding(.top, 8).padding(.leading, 78)
                             }
                         }
-                        if store.hasSelectedCourses && !recipe.isUnplanned {
-                            MealBeveragesView(slot: slot)
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
-                            .padding(.top, 8)
+                        if store.state.members.count > 1 {
+                            ChipFlow(spacing: 6) {
+                                ForEach(store.state.members) { person in
+                                    let eats = slot.memberIDs.contains(person.id)
+                                    Button { warning = store.toggleParticipant(person.id, in: slot) } label: {
+                                        Text(person.name).lineLimit(1)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .padding(.horizontal, 9).padding(.vertical, 5)
+                                            .foregroundStyle(eats ? Palette.sage : Palette.muted)
+                                            .background(eats ? Palette.paleSage : Color.clear, in: Capsule())
+                                            .overlay(Capsule().stroke(eats ? Color.clear : Palette.line, lineWidth: 1))
+                                    }.buttonStyle(.plain)
+                                    .accessibilityValue(L10n.text(eats ? "ест" : "не ест"))
+                                }
+                            }.padding(.top, 12)
                         }
-                        Rectangle().fill(Palette.line).frame(height: 1).padding(.vertical, 15)
-                        PersonDots(members: store.participating(slot))
-                        MealActions(slot: slot, onEdit: { editingSlot = $0 }) {
-                            diaryDraft = store.diaryDraft(for: slot)
-                        }
-                        if slot.day >= store.currentDay && !store.isSkipped(slot) &&
-                           !recipe.isUnplanned && !store.state.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") }) {
-                            Button { addingSlot = slot } label: {
-                                Label("Добавить ещё блюдо к приёму", systemImage: "plus.circle")
-                            }
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
-                            .padding(.top, 8)
-                        }
-                        HStack(spacing: 8) {
-                            ForEach(store.state.members) { person in
-                                Button { warning = store.toggleParticipant(person.id, in: slot) } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: slot.memberIDs.contains(person.id) ? "checkmark.circle.fill" : "circle")
-                                        Text(person.name)
-                                    }.font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(slot.memberIDs.contains(person.id) ? Palette.sage : Palette.muted)
-                                }.buttonStyle(.plain)
-                            }
-                        }.padding(.top, 15)
                         if let issue = store.incompatibility(slot) {
                             Label(issue, systemImage: "exclamationmark.triangle.fill")
                                 .font(.system(size: 11)).foregroundStyle(Palette.terracotta).padding(.top, 9)
@@ -135,7 +148,9 @@ struct WeekView: View {
                             DietCautionLines(cautions: store.dietCautions(slot)).padding(.top, 6)
                         }
                     }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 22))
+                    .opacity(store.isSkipped(slot) ? 0.65 : 1)
                 }
+                OptionalSnackControl(day: store.selectedDay)
                 } else {
                     MenuSourceEmptyState()
                 }
@@ -149,6 +164,7 @@ struct WeekView: View {
                 if warning == nil { editingSlot = nil }
             }}
             .sheet(item: $diaryDraft) { DiaryEntryEditor(entry: $0) }
+            .sheet(item: $drinksSlot) { BeveragePicker(slot: $0) }
             .sheet(item: $addingSlot) { slot in RecipeChooser(slot: slot, adding: true) { recipe, allowDraft in
                 warning = store.addDish(recipe, to: slot, allowUnverifiedCourseDraft: allowDraft)
                 if warning == nil { addingSlot = nil }
@@ -524,6 +540,10 @@ struct RecipesView: View {
                 }.contentMargins(.trailing, 21)
                 SectionHeading(title: "Блюда курса",
                                trailing: L10n.format("%d БЛЮДА", results.count))
+                if let starter = store.courses.first(where: \.isStarterEdition) {
+                    CoursePackControl(course: starter)
+                        .padding(14).background(.white, in: RoundedRectangle(cornerRadius: 18))
+                }
                 ForEach(Array(results.prefix(visibleCount))) { recipe in
                     ZStack(alignment: .bottomTrailing) {
                         NavigationLink { RecipeDetailView(recipe: recipe) } label: {
@@ -704,6 +724,7 @@ struct RecipeDetailView: View {
                         .background(Palette.sage, in: RoundedRectangle(cornerRadius: 17))
                 }.buttonStyle(.plain).disabled(recipe.isUnavailable || (slot.map { store.incompatibility($0) != nil } ?? false))
                     .opacity(recipe.isUnavailable || (slot.map { store.incompatibility($0) != nil } ?? false) ? 0.5 : 1)
+                if let source = recipe.source { RecipeSourceCredit(source: source) }
             }.padding(.horizontal, 21).padding(.top, 12).padding(.bottom, 120)
         }.background(Palette.canvas.ignoresSafeArea()).navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showCooking, onDismiss: { if justCooked { showReady = true } }) {
@@ -1009,5 +1030,23 @@ struct PrivateCatalogSheet: View {
                 .navigationTitle("Каталог").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { dismiss() } } }
         }.onAppear { serverURL = store.privateCatalogURL }
+    }
+}
+
+/// Credit for an openly licensed recipe: source page, its authors, licence.
+struct RecipeSourceCredit: View {
+    let source: RecipeSource
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.format("Рецепт по материалам «%@» — Викиучебник, авторы Викиучебника. Лицензия %@. Текст адаптирован и переведён.",
+                             source.title, source.license))
+                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if let link = source.link {
+                Link(L10n.text("Открыть источник"), destination: link)
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sage)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

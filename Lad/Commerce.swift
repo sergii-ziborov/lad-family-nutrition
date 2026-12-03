@@ -142,13 +142,14 @@ enum LaunchCatalogAccess {
         let proof = await AppPurchases.shared.catalogProof
         // The shipped course is already the full menu. An anonymous server
         // response is the old 50-dish preview and must not replace it.
-        if let course = CourseCatalogAccess.bundledCourses.first(where: \.isCombinedDefaultMenu),
+        if let course = CourseCatalogAccess.bundledFullCourses.first(where: \.isCombinedDefaultMenu),
            let total = course.totalRecipeCount,
            course.recipeIDs.count == total,
            Recipe.launchRecipes.count == course.recipeIDs.count,
            Set(course.recipeIDs) == Set(Recipe.launchRecipes.map(\.id)) {
-            return CourseCatalogue(revision: "bundled-launch", courses: CourseCatalogAccess.bundledCourses,
-                                   recipes: Recipe.launchRecipes)
+            let cuisines = CuisinePacks.installed()
+            return CourseCatalogue(revision: "bundled-launch", courses: CourseCatalogAccess.bundledCourses + cuisines.courses,
+                                   recipes: Recipe.launchRecipes + cuisines.recipes)
         }
         guard let base = await AppPurchases.shared.catalogBaseURL, let url = URL(string: base + "/v3/catalog") else {
             throw PrivateCatalogError.invalidURL

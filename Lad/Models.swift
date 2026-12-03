@@ -13,7 +13,10 @@ enum L10n {
     static func text(_ source: String) -> String {
         guard languageCode != "ru", let path = Bundle.main.path(forResource: languageCode, ofType: "lproj"),
               let bundle = Bundle(path: path) else { return source }
-        return NSLocalizedString(source, tableName: "Localizable", bundle: bundle, value: source, comment: "")
+        let value = NSLocalizedString(source, tableName: "Localizable", bundle: bundle, value: source, comment: "")
+        // Downloaded cuisines bring translations of their own dishes.
+        if value == source, let packed = PackStrings.lookup(source, language: languageCode) { return packed }
+        return value
     }
     static func format(_ source: String, _ arguments: CVarArg...) -> String {
         String(format: text(source), locale: Locale(identifier: languageCode), arguments: arguments)
@@ -330,6 +333,7 @@ struct Recipe: Identifiable {
     var baseServings: Double = 1
     var servingsEstimated: Bool = false
     var kcalEstimated: Bool = false
+    var source: RecipeSource? = nil
     var isPrivate: Bool { id.hasPrefix("private:") }
     var isBeverage: Bool { CourseBeverages.isBeverage(self) }
     var containsAlcoholIngredient: Bool {
@@ -706,11 +710,14 @@ struct DemoState: Codable {
     /// walked with a stride that shares no factor with their count, so a week mixes
     /// different parts of the list and the whole course comes round in a few weeks.
     static func launchMenu(week: Int, memberIDs: [String]) -> [MealSlot] {
-        let mains = Recipe.launchRecipes.filter { !$0.isCourseSide }
+        let course = CourseCatalogAccess.bundledCourses.first
+        // Only dishes the app can show: without the photo pack, the starter menu.
+        let offered = Set(course?.recipeIDs ?? Recipe.launchRecipes.map(\.id))
+        let mains = Recipe.launchRecipes.filter { !$0.isCourseSide && offered.contains($0.id) }
         let breakfast = mains.filter { $0.mealKinds.contains(0) }.map(\.id)
         let lunch = mains.filter { $0.mealKinds.contains(1) }.map(\.id)
         let dinner = mains.filter { $0.mealKinds.contains(2) }.map(\.id)
-        let pairs = (CourseCatalogAccess.bundledCourses.first?.suggestedPairs ?? []).filter {
+        let pairs = (course?.suggestedPairs ?? []).filter {
             lunch.contains($0.lunchRecipeID) && $0.dinnerRecipeID.map(dinner.contains) == true
         }
         func pick<T>(_ items: [T], day: Int) -> T? {
@@ -1221,6 +1228,8 @@ struct AvoidedRecipe: Equatable {
             (isFreeChoiceBreakfast(slot) && visibleRecipes.contains { $0.id == recipeID })
     }
     func isOutsideSelectedCourses(_ recipeID: String, for slot: MealSlot? = nil) -> Bool {
+        // A course dish waiting for its photos is still part of the course.
+        if selectedCourses.contains(where: { $0.lockedRecipeIDs?.contains(recipeID) == true }) { return false }
         if let slot { return !isAllowedBySelectedCourses(recipeID, for: slot) }
         return !isSelectedCourseRecipe(recipeID)
     }

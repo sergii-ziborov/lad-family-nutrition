@@ -19,13 +19,40 @@ struct LadCourse: Identifiable, Codable {
     let category: String
     let access: String
     let status: String
-    let recipeIDs: [String]
+    var recipeIDs: [String]
     let days: [CourseDay]?
-    let suggestedPairs: [CourseSuggestion]?
+    var suggestedPairs: [CourseSuggestion]?
     var rules: [CourseRule]? = nil
     var planningStyle: String? = nil
     var breakfastRecipeIDs: [String]? = nil
     var totalRecipeCount: Int? = nil
+    /// Dishes whose photos ship with the app; the rest come with the photo pack.
+    var starterRecipeIDs: [String]? = nil
+    /// Course dishes waiting for the photo pack: they stay valid in an existing
+    /// plan, but are not offered until the pack is downloaded.
+    var lockedRecipeIDs: [String]? = nil
+
+    var isStarterEdition: Bool { !(lockedRecipeIDs ?? []).isEmpty }
+    var fullRecipeCount: Int { recipeIDs.count + (lockedRecipeIDs ?? []).count }
+
+    /// The course limited to the dishes whose photos are in the app.
+    func starterEdition() -> LadCourse {
+        guard let starter = starterRecipeIDs, !starter.isEmpty else { return self }
+        let keep = Set(starter)
+        var copy = self
+        copy.recipeIDs = recipeIDs.filter(keep.contains)
+        copy.lockedRecipeIDs = recipeIDs.filter { !keep.contains($0) }
+        copy.breakfastRecipeIDs = breakfastRecipeIDs?.filter(keep.contains)
+        copy.suggestedPairs = suggestedPairs?.compactMap { pair in
+            guard keep.contains(pair.lunchRecipeID), pair.dinnerRecipeID.map(keep.contains) ?? true else { return nil }
+            var kept = pair
+            kept.breakfastRecipeIDs = pair.breakfastRecipeIDs?.filter(keep.contains)
+            kept.lunchExtraRecipeIDs = pair.lunchExtraRecipeIDs?.filter(keep.contains)
+            kept.dinnerExtraRecipeIDs = pair.dinnerExtraRecipeIDs?.filter(keep.contains)
+            return kept
+        }
+        return copy
+    }
 
     var isCombinedDefaultMenu: Bool { planningStyle == "mediterranean-breakfast-weight-menu" }
     var usesWeightMenuRules: Bool { id == "weight-week-pilot" || isCombinedDefaultMenu }
@@ -48,6 +75,9 @@ struct LadCourse: Identifiable, Codable {
     var isFree: Bool { access == "free" }
     // Courses returned by the catalogue already passed its access filter.
     var availabilityLabel: String {
+        if isStarterEdition {
+            return L10n.format("В приложении %d из %d блюд", recipeIDs.count, fullRecipeCount)
+        }
         if isCombinedDefaultMenu, let totalRecipeCount {
             return recipeIDs.count < totalRecipeCount ? L10n.format("Бесплатно: %d блюд", recipeIDs.count) : L10n.text("Полный курс")
         }
@@ -359,7 +389,12 @@ enum CourseCatalogAccess {
     private static let urlKey = "lad.catalogURL"
     static let defaultURL = "https://116.203.99.11"
     private struct BundledCourses: Decodable { let programs: [LadCourse] }
+    /// Shipped courses as offered right now: until the photo pack is installed,
+    /// only the starter dishes are picked for menus.
     static var bundledCourses: [LadCourse] {
+        ContentPacks.isInstalled(ContentPacks.coursePhotos) ? bundledFullCourses : bundledFullCourses.map { $0.starterEdition() }
+    }
+    static var bundledFullCourses: [LadCourse] {
         guard let url = Bundle.main.url(forResource: "public-recipes", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let bundle = try? JSONDecoder().decode(BundledCourses.self, from: data) else { return [] }

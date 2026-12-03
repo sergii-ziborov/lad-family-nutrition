@@ -165,6 +165,7 @@ struct CoursesView: View {
                 } else {
                     ForEach(store.courses) { course in CourseCatalogueCard(course: course) }
                 }
+                CuisineOffers()
             }
             .padding(.horizontal, 21)
             .padding(.top, 18)
@@ -208,8 +209,9 @@ struct CourseCatalogueCard: View {
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(L10n.format("Блюд в программе: %d", course.recipeIDs.count))
+            Text(L10n.format("Блюд в программе: %d", course.fullRecipeCount))
                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            CoursePackControl(course: course)
         }.padding(19).frame(maxWidth: .infinity, alignment: .leading)
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(isSelected ? Palette.sage : .clear, lineWidth: 1.5))
@@ -249,6 +251,8 @@ struct CourseDetailView: View {
                             .foregroundStyle(.white)
                             .background(Palette.sage, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain)
+                    CoursePackControl(course: course, allowsRemoval: true)
+                    CuisinePackFooter(courseID: course.id)
                     Text(course.isCombinedDefaultMenu
                          ? L10n.text("Одна кухня на всю семью. Порции у каждого свои.")
                          : course.summary)
@@ -355,6 +359,156 @@ struct CourseServerSheet: View {
             .navigationTitle("Каталог программ")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { dismiss() } } }
+        }
+    }
+}
+
+/// The rest of the course (its dishes with photos) is a download: one button,
+/// a progress bar while it loads, and it works offline afterwards.
+struct CoursePackControl: View {
+    @EnvironmentObject var store: LadStore
+    @ObservedObject private var packs = ContentPacks.shared
+    let course: LadCourse
+    var allowsRemoval = false
+    @State private var confirmRemoval = false
+    private let packID = ContentPacks.coursePhotos
+
+    var body: some View {
+        Group {
+            if course.isStarterEdition {
+                if case .downloading(let progress) = packs.phase(packID) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        ProgressView(value: progress).tint(Palette.sage)
+                        Text(L10n.format("Скачиваем курс… %d%%", Int((progress * 100).rounded())))
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Button { Task { await store.installPack(packID) } } label: {
+                            Label(packs.available[packID].map { L10n.format("Скачать весь курс · %@", $0.sizeLabel) }
+                                  ?? L10n.text("Скачать весь курс"), systemImage: "arrow.down.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .frame(maxWidth: .infinity).padding(13)
+                                .foregroundStyle(.white)
+                                .background(Palette.sage, in: RoundedRectangle(cornerRadius: 14))
+                        }.buttonStyle(.plain)
+                        if case .failed(let message) = packs.phase(packID) {
+                            Text(message).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text(L10n.format("Ещё блюд с фото: %d. После загрузки всё работает без интернета.",
+                                             (course.lockedRecipeIDs ?? []).count))
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            } else if allowsRemoval, course.isCombinedDefaultMenu, ContentPacks.isInstalled(packID) {
+                Button { confirmRemoval = true } label: {
+                    Label(L10n.text("Удалить скачанный курс"), systemImage: "trash")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
+                }.buttonStyle(.plain)
+            }
+        }
+        .task(id: course.isStarterEdition) {
+            if course.isStarterEdition, packs.available[packID] == nil { await packs.refreshIndex() }
+        }
+        .confirmationDialog(L10n.text("Удалить скачанный курс?"), isPresented: $confirmRemoval) {
+            Button(L10n.text("Удалить"), role: .destructive) { Task { await store.removePack(packID) } }
+            Button(L10n.text("Отмена"), role: .cancel) { }
+        } message: {
+            Text(L10n.text("В меню останутся блюда, которые есть в приложении. Скачать курс снова можно в любой момент."))
+        }
+    }
+}
+
+/// Optional cuisines from the server that are not downloaded yet. A download
+/// adds the cuisine to the catalogue, but never to menus by itself.
+struct CuisineOffers: View {
+    @EnvironmentObject var store: LadStore
+    @ObservedObject private var packs = ContentPacks.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !packs.offeredCuisines.isEmpty {
+                Text(L10n.text("Другие кухни"))
+                    .font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                    .padding(.top, 6)
+                ForEach(packs.offeredCuisines) { info in CuisineOfferCard(info: info) }
+            }
+        }
+        .task { await packs.refreshIndex() }
+    }
+}
+
+struct CuisineOfferCard: View {
+    @EnvironmentObject var store: LadStore
+    @ObservedObject private var packs = ContentPacks.shared
+    let info: ContentPackInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label(L10n.text("Можно скачать"), systemImage: "arrow.down.circle")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+            Text(ContentPackInfo.localized(info.title) ?? info.id)
+                .font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let summary = ContentPackInfo.localized(info.summary) {
+                Text(summary).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if case .downloading(let progress) = packs.phase(info.id) {
+                ProgressView(value: progress).tint(Palette.sage)
+            } else {
+                Button { Task { await store.installPack(info.id) } } label: {
+                    Label(L10n.format("Скачать · %@", info.sizeLabel), systemImage: "arrow.down")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity).padding(12)
+                        .foregroundStyle(Palette.sage)
+                        .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 13))
+                }.buttonStyle(.plain)
+                if case .failed(let message) = packs.phase(info.id) {
+                    Text(message).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+                }
+            }
+            if let credit = ContentPackInfo.localized(info.credit) {
+                Text(credit).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(19).frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+/// Credit and removal for a downloaded cuisine.
+struct CuisinePackFooter: View {
+    @EnvironmentObject var store: LadStore
+    let courseID: String
+    @State private var confirmRemoval = false
+
+    var body: some View {
+        if courseID != ContentPacks.coursePhotos, let info = ContentPacks.installedInfo(courseID), info.isCuisine {
+            VStack(alignment: .leading, spacing: 8) {
+                if let credit = ContentPackInfo.localized(info.credit) {
+                    Text(credit).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let raw = info.creditURL, let url = URL(string: raw) {
+                    Link(L10n.text("Открыть источник"), destination: url)
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sage)
+                }
+                Button { confirmRemoval = true } label: {
+                    Label(L10n.text("Удалить кухню с телефона"), systemImage: "trash")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
+                }.buttonStyle(.plain)
+            }
+            .confirmationDialog(L10n.text("Удалить кухню?"), isPresented: $confirmRemoval) {
+                Button(L10n.text("Удалить"), role: .destructive) { Task { await store.removePack(courseID) } }
+                Button(L10n.text("Отмена"), role: .cancel) { }
+            } message: {
+                Text(L10n.text("Её блюда уйдут из каталога и из будущего меню. Съеденное останется в дневнике."))
+            }
         }
     }
 }

@@ -94,17 +94,61 @@ extension LadStore {
 struct WaterCard: View {
     @EnvironmentObject var store: LadStore
     let day: Int
+    var compact = false
     @State private var shownLevel: Double = 0
 
     private var member: FamilyMember { store.currentMember }
 
     var body: some View {
         let drunk = store.water(day: day, memberID: member.id)
-        let withMeals = store.drinksWater(day: day, memberID: member.id)
-        let glasses = store.glassesOfWater(day: day, memberID: member.id)
         let goal = WaterBalance.goal(for: member)
         let level = goal > 0 ? min(1, Double(drunk) / Double(goal)) : 0
-        HStack(alignment: .center, spacing: 18) {
+        Group {
+            if compact { compactBody(drunk: drunk, goal: goal) } else { fullBody(drunk: drunk, goal: goal) }
+        }
+        .onAppear { withAnimation(.easeOut(duration: 0.9)) { shownLevel = level } }
+        .onChange(of: level) { _, value in withAnimation(.spring(response: 0.6, dampingFraction: 0.75)) { shownLevel = value } }
+    }
+
+    /// One line in the diary: the glass, how much, and the two buttons.
+    private func compactBody(drunk: Int, goal: Int) -> some View {
+        let glasses = store.glassesOfWater(day: day, memberID: member.id)
+        return HStack(spacing: 14) {
+            WaterGlass(level: shownLevel)
+                .frame(width: 34, height: 48)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.text("Вода")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                Text(L10n.format("%@ из %@", litres(drunk), litres(goal)))
+                    .font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                    .contentTransition(.numericText())
+            }
+            Spacer(minLength: 6)
+            Button { change(-WaterBalance.glass) } label: {
+                Image(systemName: "minus").frame(width: 40, height: 40)
+                    .background(Palette.paleSage, in: Circle())
+            }
+            .disabled(glasses == 0)
+            .accessibilityLabel(L10n.text("Убрать стакан"))
+            Button { change(WaterBalance.glass) } label: {
+                Image(systemName: "plus").frame(width: 40, height: 40)
+                    .foregroundStyle(.white)
+                    .background(Palette.sage, in: Circle())
+            }
+            .accessibilityLabel(L10n.text("Добавить стакан воды"))
+        }
+        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.sage)
+        .buttonStyle(.plain)
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .contain)
+        .accessibilityValue(L10n.format("%@ из %@", litres(drunk), litres(goal)))
+    }
+
+    private func fullBody(drunk: Int, goal: Int) -> some View {
+        let withMeals = store.drinksWater(day: day, memberID: member.id)
+        let glasses = store.glassesOfWater(day: day, memberID: member.id)
+        return HStack(alignment: .center, spacing: 18) {
             WaterGlass(level: shownLevel)
                 .frame(width: 74, height: 104)
                 .accessibilityHidden(true)
@@ -150,8 +194,6 @@ struct WaterCard: View {
         .background(.white, in: RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .contain)
         .accessibilityValue(L10n.format("%@ из %@", litres(drunk), litres(goal)))
-        .onAppear { withAnimation(.easeOut(duration: 0.9)) { shownLevel = level } }
-        .onChange(of: level) { _, value in withAnimation(.spring(response: 0.6, dampingFraction: 0.75)) { shownLevel = value } }
     }
 
     private func change(_ millilitres: Int) {

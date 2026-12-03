@@ -19227,7 +19227,44 @@
         "bf-green-shakshuka"
       ],
       "totalRecipeCount": 199,
-      "titleUk": "Меню на щодень"
+      "titleUk": "Меню на щодень",
+      "starterRecipeIDs": [
+        "bf-savory-bulgur-egg",
+        "bf-mozzarella-egg-toast",
+        "bf-buckwheat-egg-mushrooms",
+        "bf-buckwheat-apple-yogurt",
+        "bf-baked-curd-oats",
+        "med-yogurt-walnuts",
+        "med-bulgur-breakfast",
+        "bf-overnight-apple-oats",
+        "lunch-beef-bulgur-pepper-pot",
+        "dinner-hake-spinach-lemon",
+        "photo7_plum_cheese_salad",
+        "lunch-beef-zucchini-stew",
+        "photo3_baked_rice_vegetables",
+        "photo7_radish_cucumber_salad",
+        "lunch-turkey-cabbage-rolls",
+        "photo4_apple_orange_kiwi_yogurt",
+        "photo7_lightly_salted_cucumbers",
+        "lunch-chicken-carrot-braise",
+        "photo5_beef_liver_chops",
+        "photo4_split_peas_onion",
+        "photo3_cauliflower_puree",
+        "photo6_buckwheat_meatball_soup",
+        "photo3_oilless_goulash",
+        "photo7_asian_cabbage_salad",
+        "photo_beef_paprika_goulash",
+        "photo_cheese_cookies",
+        "photo8_potato_zucchini_fritters",
+        "photo5_crispbreads_cottage_cheese",
+        "photo3_cabbage_pie",
+        "photo2_boiled_shrimp",
+        "photo4_baked_beef_millet",
+        "photo4_cabbage_carrot_buckwheat",
+        "photo7_baked_vegetables",
+        "photo3_country_potatoes",
+        "dinner-pollock-herbs-lemon"
+      ]
     }
   ]
 }

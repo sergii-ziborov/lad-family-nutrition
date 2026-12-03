@@ -35,6 +35,8 @@ struct PrivateRecipePayload: Codable {
     let estimatedServings: Double?
     /// Minutes for each step, in step order. Optional; older catalogs omit it.
     var stepMinutes: [Int]? = nil
+    /// Where an openly licensed recipe came from (shown under the recipe).
+    var source: RecipeSource? = nil
 
     func recipe(privateAccess: Bool = true, remoteImage: Bool? = nil) -> Recipe? {
         guard id.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil,
@@ -79,6 +81,7 @@ struct PrivateRecipePayload: Codable {
             recipe.stepMinutes = stepMinutes
         }
         recipe.isCourseSide = courseRole == "side"
+        if let source, source.isValid { recipe.source = source }
         recipe.nutrientPreparationByIngredient = nutrientPreparations ?? [:]
         recipe.nutritionEdibleYield = nutritionEdibleYield ?? [:]
         recipe.servingsEstimated = estimatedServings != nil
@@ -322,6 +325,7 @@ enum PrivateRecipeAccess {
 struct RecipePicture: View {
     let recipe: Recipe
     var thumbnail = false
+    @ObservedObject private var packs = ContentPacks.shared
     @State private var remoteImage: UIImage?
     @State private var loadFailed = false
     @State private var retry = 0
@@ -331,9 +335,13 @@ struct RecipePicture: View {
     var body: some View {
         GeometryReader { bounds in
             Group {
+                let local = recipe.remoteImage || recipe.isUnavailable ? nil :
+                    DishPhotos.image(recipe.image, maxPixels: thumbnail ? 300 : 1080)
                 if let remoteImage {
                     Image(uiImage: remoteImage).resizable().scaledToFill()
-                } else if recipe.image.isEmpty || recipe.remoteImage || recipe.isUnavailable {
+                } else if let local {
+                    Image(uiImage: local).resizable().scaledToFill()
+                } else {
                     ZStack {
                         LinearGradient(colors: [Palette.paleSage, Palette.peach], startPoint: .topLeading, endPoint: .bottomTrailing)
                         Image(systemName: recipe.isUnavailable ? "lock.slash" :
@@ -356,8 +364,6 @@ struct RecipePicture: View {
                             .padding(8)
                         }
                     }
-                } else {
-                    Image(recipe.image).resizable().scaledToFill()
                 }
             }
             .frame(width: bounds.size.width, height: bounds.size.height)
@@ -388,12 +394,13 @@ struct RecipePicture: View {
 struct RecipeStepPicture: View {
     let imageID: String
     let privateAccess: Bool
+    @ObservedObject private var packs = ContentPacks.shared
     @State private var image: UIImage?
     @State private var loadFailed = false
     @State private var retry = 0
 
     private var imageContext: String {
-        "\(imageID)|\(privateAccess)|\(CourseCatalogAccess.savedURL ?? "")|\(PrivateRecipeAccess.catalogGeneration)|\(retry)"
+        "\(imageID)|\(privateAccess)|\(CourseCatalogAccess.savedURL ?? "")|\(PrivateRecipeAccess.catalogGeneration)|\(retry)|\(packs.revision)"
     }
 
     var body: some View {
@@ -407,7 +414,7 @@ struct RecipeStepPicture: View {
                         Image(systemName: "photo")
                             .font(.system(size: 32, weight: .ultraLight))
                             .foregroundStyle(Palette.sage)
-                        if loadFailed {
+                        if loadFailed && privateAccess {
                             Button { retry += 1 } label: {
                                 Label(L10n.text("Повторить загрузку фото"), systemImage: "arrow.clockwise")
                                     .font(.system(size: 11, weight: .semibold))
@@ -415,7 +422,7 @@ struct RecipeStepPicture: View {
                             .padding(8)
                             .background(.regularMaterial, in: Capsule())
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        } else {
+                        } else if !loadFailed {
                             ProgressView().tint(Palette.sage)
                         }
                     }
@@ -427,10 +434,13 @@ struct RecipeStepPicture: View {
         .task(id: imageContext) {
             image = nil
             loadFailed = false
-            if let bundled = UIImage(named: imageID) {
-                image = bundled
+            if let local = DishPhotos.image(imageID) {
+                image = local
                 return
             }
+            // Public photos come with the app or the course pack; only the
+            // private catalogue is fetched from its server.
+            guard privateAccess else { loadFailed = true; return }
             do {
                 let result = try await (privateAccess
                     ? PrivateRecipeAccess.fetchImage(id: imageID)

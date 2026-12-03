@@ -33,22 +33,6 @@ struct FamilyView: View {
                         .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
                 }.buttonStyle(.plain).foregroundStyle(Palette.sage)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Одна кухня — разные порции")
-                        .font(.system(size: 16, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) {
-                        Text(L10n.format("Сегодня готовим для %d человек", store.state.members.count))
-                            .font(.system(size: 13)).foregroundStyle(Palette.muted)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                        Spacer(minLength: 8)
-                        PersonDots(members: store.state.members, size: 22)
-                    }
-                }
-                .foregroundStyle(Palette.ink)
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
                 SectionHeading(title: "Люди", trailing: L10n.format("%d ПРОФИЛЯ", store.state.members.count))
                 NavigationLink { WeightHistoryView() } label: {
                     Label("Вес и динамика", systemImage: "chart.xyaxis.line")

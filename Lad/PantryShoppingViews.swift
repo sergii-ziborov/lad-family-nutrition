@@ -102,15 +102,6 @@ struct ShoppingView: View {
 
     private var pantryContent: some View {
         VStack(alignment: .leading, spacing: 17) {
-            HStack(spacing: 12) {
-                Image(systemName: "refrigerator.fill").font(.system(size: 25)).foregroundStyle(Palette.sage)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Что есть дома").font(.system(size: 17, weight: .semibold, design: .serif))
-                    Text("Количество можно указать позже — неизвестный остаток не вычитаем из покупок.")
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                }
-            }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 18))
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
                 TextField(L10n.text("Поиск продукта"), text: $search)
@@ -147,10 +138,6 @@ struct ShoppingView: View {
                 }
             }
             if !suggestions.isEmpty {
-                Text(L10n.format("Ингредиенты из %d открытых и %d загруженных закрытых рецептов.%@",
-                                 Recipe.all.count, store.privateRecipes.count,
-                                 store.privateRecipes.isEmpty ? L10n.text(" Закрытый каталог пока не загружен.") : ""))
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
                 SectionHeading(title: "Добавить из рецептов", trailing: L10n.format("%d ПОЗ.", suggestions.count))
                 ForEach(Array(Set(visibleSuggestions.map(\.category))).sorted(), id: \.self) { category in
                     Text(L10n.text(category).uppercased())

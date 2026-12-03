@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02511F9B419963D58F0D2844 /* nutrient-reference.json in Resources */ = {isa = PBXBuildFile; fileRef = 988633A586A6A7F59615775A /* nutrient-reference.json */; };
 		06F3105AEAF77D2C08683C4F /* DishVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECED4D806305B96F8CAA4D56 /* DishVoice.swift */; };
+		08FA513A6BAB9CFF94A491AD /* ContentPacksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C2404FFDF70A6599807DC5 /* ContentPacksTests.swift */; };
 		094B0556466CE826B895AA77 /* FoodDiaryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4473FB7A9B8ABCD1663F56 /* FoodDiaryViews.swift */; };
 		1BB4AEEB4068248D1A499186 /* CourseExpansionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA916D17F8E7246FEE8B8C6 /* CourseExpansionTests.swift */; };
 		1D685EA7F0217D8CBD3636B2 /* CommerceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37892FD6C1AF2D2F099BAF27 /* CommerceTests.swift */; };
@@ -42,6 +43,7 @@
 		9B1906B5B67673182496FEF0 /* LadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFC94D7A6F19A46FE100887 /* LadApp.swift */; };
 		A8F29440ABE7BDC0310448AF /* CookingSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2319B61F84FF6001AF38B22 /* CookingSteps.swift */; };
 		AAA484D9FE5342A2CB6E5177 /* LiveShelfPrices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD55781EDF689BD5AB9D3687 /* LiveShelfPrices.swift */; };
+		ABDEB0A96C96495D2DD88909 /* ContentPacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1863A58CF1729F79EB8D5BC9 /* ContentPacks.swift */; };
 		B140BFF7ADA22FD2FD875C5E /* LaunchSplash.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B510EDD02B63386AE572CA5 /* LaunchSplash.swift */; };
 		B776F278AB74EF322F38636C /* CookingTimersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 245F88EED09A0C0CD765AF55 /* CookingTimersTests.swift */; };
 		B8810B799DE851BCF3299150 /* CoursesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95D663E9AA4C07946640D84 /* CoursesView.swift */; };
@@ -79,6 +81,7 @@
 		108D0040AEA1E0F698040F85 /* CookingStepsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingStepsTests.swift; sourceTree = "<group>"; };
 		1476C97C7129FAD7AADA4D91 /* EditorialCourseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialCourseTests.swift; sourceTree = "<group>"; };
 		1781618B8D2C648D0C027B20 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1863A58CF1729F79EB8D5BC9 /* ContentPacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPacks.swift; sourceTree = "<group>"; };
 		245F88EED09A0C0CD765AF55 /* CookingTimersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingTimersTests.swift; sourceTree = "<group>"; };
 		2B6D9C7BD4E2D5B345F2BC1D /* NutritionStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStats.swift; sourceTree = "<group>"; };
 		2E76DE52A0AA7239F4510F82 /* ingredient-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ingredient-catalog.json"; sourceTree = "<group>"; };
@@ -127,6 +130,7 @@
 		DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuVarietyTests.swift; sourceTree = "<group>"; };
 		E2319B61F84FF6001AF38B22 /* CookingSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingSteps.swift; sourceTree = "<group>"; };
 		E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commerce.swift; sourceTree = "<group>"; };
+		E9C2404FFDF70A6599807DC5 /* ContentPacksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPacksTests.swift; sourceTree = "<group>"; };
 		ECED4D806305B96F8CAA4D56 /* DishVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DishVoice.swift; sourceTree = "<group>"; };
 		F93FD8121B0022D8285CA6D1 /* legacy-recipes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "legacy-recipes.json"; sourceTree = "<group>"; };
 		F991702CECE230C6ECE76827 /* FoodDiary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodDiary.swift; sourceTree = "<group>"; };
@@ -158,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				37892FD6C1AF2D2F099BAF27 /* CommerceTests.swift */,
+				E9C2404FFDF70A6599807DC5 /* ContentPacksTests.swift */,
 				108D0040AEA1E0F698040F85 /* CookingStepsTests.swift */,
 				245F88EED09A0C0CD765AF55 /* CookingTimersTests.swift */,
 				8CA916D17F8E7246FEE8B8C6 /* CourseExpansionTests.swift */,
@@ -191,6 +196,7 @@
 				87DFF771723B5CA0622F309D /* AppServices.swift */,
 				610256C05D06A5C77672CF5A /* AppStore.entitlements */,
 				E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */,
+				1863A58CF1729F79EB8D5BC9 /* ContentPacks.swift */,
 				E2319B61F84FF6001AF38B22 /* CookingSteps.swift */,
 				4CA7FDB345BECE189CBF9B51 /* CookingStepViews.swift */,
 				6A08240CB014CF6367312AA5 /* CookingTimers.swift */,
@@ -353,6 +359,7 @@
 				1F2A0EFC37F48CB393EB7AEA /* Advertising.swift in Sources */,
 				E247B536367EB9F5019D8F1D /* AppServices.swift in Sources */,
 				45BEB34B158971F4D9D5792D /* Commerce.swift in Sources */,
+				ABDEB0A96C96495D2DD88909 /* ContentPacks.swift in Sources */,
 				932564B69CF223E8E3DDCAED /* CookingStepViews.swift in Sources */,
 				A8F29440ABE7BDC0310448AF /* CookingSteps.swift in Sources */,
 				ECB0A3B74CE50E57CA99272E /* CookingTimers.swift in Sources */,
@@ -385,6 +392,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1D685EA7F0217D8CBD3636B2 /* CommerceTests.swift in Sources */,
+				08FA513A6BAB9CFF94A491AD /* ContentPacksTests.swift in Sources */,
 				66008C0E3A772DAFF0BECB40 /* CookingStepsTests.swift in Sources */,
 				B776F278AB74EF322F38636C /* CookingTimersTests.swift in Sources */,
 				1BB4AEEB4068248D1A499186 /* CourseExpansionTests.swift in Sources */,

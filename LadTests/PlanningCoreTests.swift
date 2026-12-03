@@ -423,7 +423,7 @@ final class PlanningCoreTests: XCTestCase {
         }
         for recipe in Recipe.all where recipe.id.hasPrefix("med-") {
             XCTAssertEqual(recipe.steps.count, recipe.stepImageIDs.count)
-            for image in recipe.stepImageIDs { XCTAssertNotNil(image.flatMap { UIImage(named: $0) }) }
+            for image in recipe.stepImageIDs { XCTAssertTrue(image.map(coursePhotoExists) ?? false) }
         }
         XCTAssertGreaterThan(NutrientEstimator.ingredientComposition(name: "Нут")["folate"]?.amount ?? 0, 0)
         XCTAssertGreaterThan(NutrientEstimator.ingredientComposition(name: "Шпинат")["vitamin_k"]?.amount ?? 0, 0)
@@ -790,7 +790,7 @@ final class PlanningCoreTests: XCTestCase {
             XCTAssertTrue(course.recipeIDs.contains(recipe.id), recipe.id)
             XCTAssertTrue(recipe.isPlanEligible, recipe.id)
             XCTAssertFalse(recipe.isCourseSide, recipe.id)
-            XCTAssertNotNil(UIImage(named: recipe.image), recipe.id)
+            XCTAssertTrue(coursePhotoExists(recipe.image), recipe.id)
             XCTAssertTrue(try XCTUnwrap(recipe.energyEstimate).unresolvedNames.isEmpty, recipe.id)
             let energy = try XCTUnwrap(recipe.kcal, recipe.id)
             XCTAssertTrue((170...700).contains(energy), "\(recipe.id): \(energy)")
@@ -1757,7 +1757,7 @@ final class PlanningCoreTests: XCTestCase {
         for recipe in Recipe.launchRecipes {
             let energy = try XCTUnwrap(recipe.energyEstimate)
             XCTAssertEqual(recipe.kcal, Int((Double(energy.knownBatchKcal) / recipe.baseServings).rounded()), recipe.id)
-            XCTAssertNotNil(UIImage(named: recipe.image), recipe.id)
+            XCTAssertTrue(coursePhotoExists(recipe.image), recipe.id)
         }
     }
 
@@ -2248,7 +2248,7 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertEqual(CourseCatalogAccess.bundledCourses.count, 1)
         XCTAssertEqual(Recipe.launchRecipes.count, 199)
         XCTAssertFalse(Recipe.all.first { $0.id == "salmon" }?.remoteImage ?? true)
-        XCTAssertTrue(Recipe.all.allSatisfy { UIImage(named: $0.image) != nil })
+        XCTAssertTrue(Recipe.all.allSatisfy { coursePhotoExists($0.image) })
         let available = Set(Recipe.all.map(\.id))
         XCTAssertTrue(CourseCatalogAccess.bundledCourses.allSatisfy { course in
             course.recipeIDs.allSatisfy { available.contains($0) }
@@ -2881,10 +2881,16 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertEqual(unresolved[0].required, 0)
     }
 
-    func testEveryPublicRecipeHasABundledPhoto() {
+    func testEveryPublicRecipeHasAPhotoInTheAppOrTheCoursePack() {
         for recipe in Recipe.all {
             XCTAssertFalse(recipe.image.isEmpty, "Missing image name for \(recipe.id)")
-            XCTAssertNotNil(UIImage(named: recipe.image), "Missing bundled photo for \(recipe.id)")
+            XCTAssertTrue(coursePhotoExists(recipe.image), "Missing photo for \(recipe.id)")
+        }
+        // The starter menu works before anything is downloaded.
+        let course = try? XCTUnwrap(CourseCatalogAccess.bundledFullCourses.first)
+        for id in course?.starterRecipeIDs ?? [] {
+            let recipe = Recipe.launchRecipes.first { $0.id == id }
+            XCTAssertNotNil(recipe.flatMap { UIImage(named: $0.image) }, "Starter dish without a bundled photo: \(id)")
         }
     }
 
@@ -3229,7 +3235,7 @@ extension PlanningCoreTests {
             XCTAssertTrue(recipe.energyEstimate?.unresolvedNames.isEmpty == true, recipe.id)
             XCTAssertTrue((300...650).contains(try XCTUnwrap(recipe.kcal)), recipe.id)
             XCTAssertGreaterThan(try XCTUnwrap(recipe.nutrients["protein"]).amount, 15, recipe.id)
-            XCTAssertNotNil(UIImage(named: recipe.image), recipe.id)
+            XCTAssertTrue(coursePhotoExists(recipe.image), recipe.id)
             XCTAssertTrue(recipe.ingredients.allSatisfy { $0.amount != nil && $0.amount! > 0 }, recipe.id)
         }
     }
@@ -3500,4 +3506,12 @@ extension PlanningCoreTests {
         duplicate.slots.append(snack)
         XCTAssertFalse(duplicate.hasValidMealSlots)
     }
+}
+
+/// A dish photo ships with the app (starter menu) or goes into the course
+/// pack, whose sources live in CoursePhotos/ next to the project.
+func coursePhotoExists(_ name: String) -> Bool {
+    if UIImage(named: name) != nil { return true }
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    return ["jpg", "jpeg", "png"].contains { FileManager.default.fileExists(atPath: root.appendingPathComponent("CoursePhotos/\(name).\($0)").path) }
 }
