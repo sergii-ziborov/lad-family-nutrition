@@ -4,12 +4,17 @@ struct IngredientPhoto: View {
     let name: String
     var body: some View {
         Group {
-            if let product = IngredientCatalog.product(name), let photo = DishPhotos.image(product.image, maxPixels: 400) {
-                Image(uiImage: photo).resizable().scaledToFill()
+            if let product = IngredientCatalog.product(name), !product.image.isEmpty {
+                PackPhoto(name: product.image, maxPixels: 400) { loading in
+                    if loading { Palette.paleSage } else { leaf }
+                }
             } else {
-                ZStack { Palette.paleSage; Image(systemName: "leaf").foregroundStyle(Palette.sage) }
+                leaf
             }
         }.clipped().accessibilityLabel(L10n.text(name))
+    }
+    private var leaf: some View {
+        ZStack { Palette.paleSage; Image(systemName: "leaf").foregroundStyle(Palette.sage) }
     }
 }
 

@@ -499,9 +499,11 @@ struct RecipesView: View {
         ["Все", "Завтрак", "Обед", "Ужин", "Перекус", "Есть дома", "Не хватает", "Нравится"]
     }
     private var results: [Recipe] {
-        store.visibleRecipes.filter { recipe in
+        let combined = store.courses.contains(where: \.isCombinedDefaultMenu)
+        let inCourses = Set(store.courses.flatMap(\.recipeIDs))
+        return store.visibleRecipes.filter { recipe in
             guard !recipe.isBeverage,
-                  (!store.courses.contains(where: \.isCombinedDefaultMenu) || store.courses.contains { $0.recipeIDs.contains(recipe.id) } ||
+                  (!combined || inCourses.contains(recipe.id) ||
                    (filter == "Перекус" && store.offersPreLunchSnack && recipe.mealKinds == [3])),
                   (query.isEmpty || recipe.title.localizedCaseInsensitiveContains(query) ||
                    L10n.text(recipe.title).localizedCaseInsensitiveContains(query)) else { return false }
@@ -519,6 +521,7 @@ struct RecipesView: View {
         }
     }
     var body: some View {
+        let results = results
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 20) {
                 PageTitle(eyebrow: "ИДЕИ ДЛЯ СТОЛА", title: "Каталог")

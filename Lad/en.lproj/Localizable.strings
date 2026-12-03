@@ -2966,3 +2966,18 @@
 "Найти: чипсы, шоколад, йогурт…" = "Search: crisps, chocolate, yoghurt…";
 "Ничего не нашли. Попробуйте другое слово или запишите свою еду." = "Nothing found. Try another word or log your own food.";
 "Очистить" = "Clear";
+
+/* Cuisine pack ingredients */
+"Кукурузная мука" = "Cornmeal";
+"Сливочное масло" = "Butter";
+"Кинза" = "Coriander leaves";
+"Сулугуни" = "Sulguni cheese";
+"Фасоль" = "Dried beans";
+"Баранина" = "Lamb";
+"Хмели-сунели" = "Khmeli suneli";
+"Гранат" = "Pomegranate";
+"Щавель" = "Sorrel";
+"Острый перец" = "Chilli pepper";
+"Дрожжи" = "Dry yeast";
+"Тархун" = "Tarragon";
+"Скачать" = "Download";

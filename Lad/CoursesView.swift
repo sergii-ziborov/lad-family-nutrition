@@ -226,13 +226,21 @@ struct CourseDetailView: View {
     private var course: LadCourse? { store.courses.first { $0.id == courseID } }
     private var recipes: [Recipe] {
         guard let course else { return [] }
-        return course.recipeIDs.compactMap { id in
-            store.allRecipes.first { $0.id == id || $0.id == "private:\(id)" }
-        }
+        let byID = store.recipesByID
+        return course.recipeIDs.compactMap { id in byID[id] ?? byID["private:\(id)"] }
+    }
+    /// Breakfast, lunch, dinner, then plain sides and salads: they are served
+    /// next to a main dish, so «Гречка на гарнир» never reads as a lunch.
+    private var groups: [(kind: Int, recipes: [Recipe])] {
+        let all = recipes
+        return (0..<4).map { kind in
+            (kind, kind == 3 ? all.filter(\.isCourseSide) : all.filter { $0.mealKinds.contains(kind) && !$0.isCourseSide })
+        }.filter { !$0.recipes.isEmpty }
     }
     var body: some View {
+        let groups = groups
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 17) {
+            LazyVStack(alignment: .leading, spacing: 17) {
                 if let course {
                     Label(course.availabilityLabel, systemImage: course.isFree ? "gift" : "checkmark.shield")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
@@ -259,12 +267,9 @@ struct CourseDetailView: View {
                         .font(.system(size: 14)).foregroundStyle(Palette.muted)
                     Text("Блюда программы")
                         .font(.system(size: 23, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
-                    ForEach(0..<4, id: \.self) { kind in
-                        // Plain sides and salads go to their own group: they are served
-                        // next to a main dish, so «Гречка на гарнир» never reads as a lunch.
-                        let tagged = kind == 3 ? recipes.filter(\.isCourseSide)
-                            : recipes.filter { $0.mealKinds.contains(kind) && !$0.isCourseSide }
-                        if !tagged.isEmpty {
+                    ForEach(groups, id: \.kind) { group in
+                        let kind = group.kind
+                        Group {
                             Text(kind == 3 ? L10n.text("Гарниры и салаты") : store.kinds[kind])
                                 .font(.system(size: 19, weight: .semibold, design: .serif))
                                 .foregroundStyle(Palette.ink)
@@ -273,7 +278,7 @@ struct CourseDetailView: View {
                                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            ForEach(tagged) { recipe in
+                            ForEach(group.recipes, id: \.id) { recipe in
                                 NavigationLink { RecipeDetailView(recipe: recipe) } label: {
                                     HStack(spacing: 13) {
                                         RecipePicture(recipe: recipe, thumbnail: true).frame(width: 78, height: 78)
@@ -302,7 +307,7 @@ struct CourseDetailView: View {
                             }
                         }
                     }
-                    if recipes.isEmpty {
+                    if groups.isEmpty {
                         Text("В курсе пока нет доступных блюд.")
                             .font(.system(size: 13)).foregroundStyle(Palette.muted)
                     }
@@ -429,55 +434,66 @@ struct CuisineOffers: View {
     @ObservedObject private var packs = ContentPacks.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !packs.offeredCuisines.isEmpty {
+        let offers = packs.offeredCuisines
+        VStack(alignment: .leading, spacing: 10) {
+            if !offers.isEmpty {
                 Text(L10n.text("Другие кухни"))
                     .font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                     .padding(.top, 6)
-                ForEach(packs.offeredCuisines) { info in CuisineOfferCard(info: info) }
+                VStack(spacing: 0) {
+                    ForEach(Array(offers.enumerated()), id: \.element.id) { index, info in
+                        if index > 0 { Divider().padding(.leading, 16) }
+                        CuisineOfferRow(info: info)
+                    }
+                }
+                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                // Every cuisine so far shares one licence: say it once, under the list.
+                let credits = Set(offers.compactMap { ContentPackInfo.localized($0.credit) })
+                ForEach(credits.sorted(), id: \.self) { credit in
+                    Text(credit).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .task { await packs.refreshIndex() }
     }
 }
 
-struct CuisineOfferCard: View {
+struct CuisineOfferRow: View {
     @EnvironmentObject var store: LadStore
     @ObservedObject private var packs = ContentPacks.shared
     let info: ContentPackInfo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label(L10n.text("Можно скачать"), systemImage: "arrow.down.circle")
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
-            Text(ContentPackInfo.localized(info.title) ?? info.id)
-                .font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            if let summary = ContentPackInfo.localized(info.summary) {
-                Text(summary).font(.system(size: 13)).foregroundStyle(Palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if case .downloading(let progress) = packs.phase(info.id) {
-                ProgressView(value: progress).tint(Palette.sage)
-            } else {
-                Button { Task { await store.installPack(info.id) } } label: {
-                    Label(L10n.format("Скачать · %@", info.sizeLabel), systemImage: "arrow.down")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(maxWidth: .infinity).padding(12)
-                        .foregroundStyle(Palette.sage)
-                        .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 13))
-                }.buttonStyle(.plain)
-                if case .failed(let message) = packs.phase(info.id) {
-                    Text(message).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ContentPackInfo.localized(info.title) ?? info.id)
+                        .font(.system(size: 17, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text([info.recipes.map { L10n.format("Блюд в программе: %d", $0) }, info.sizeLabel]
+                            .compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+                Spacer(minLength: 8)
+                if case .downloading(let progress) = packs.phase(info.id) {
+                    ProgressView(value: progress).tint(Palette.sage).frame(width: 64)
+                } else {
+                    Button { Task { await store.installPack(info.id) } } label: {
+                        Label(L10n.text("Скачать"), systemImage: "arrow.down")
+                            .font(.system(size: 13, weight: .semibold))
+                            .padding(.horizontal, 13).padding(.vertical, 8)
+                            .foregroundStyle(Palette.sage)
+                            .background(Palette.paleSage, in: Capsule())
+                    }.buttonStyle(.plain)
                 }
             }
-            if let credit = ContentPackInfo.localized(info.credit) {
-                Text(credit).font(.system(size: 11)).foregroundStyle(Palette.muted)
+            if case .failed(let message) = packs.phase(info.id) {
+                Text(message).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(19).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .padding(.horizontal, 16).padding(.vertical, 13)
     }
 }
 

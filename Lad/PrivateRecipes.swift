@@ -325,7 +325,6 @@ enum PrivateRecipeAccess {
 struct RecipePicture: View {
     let recipe: Recipe
     var thumbnail = false
-    @ObservedObject private var packs = ContentPacks.shared
     @State private var remoteImage: UIImage?
     @State private var loadFailed = false
     @State private var retry = 0
@@ -335,35 +334,14 @@ struct RecipePicture: View {
     var body: some View {
         GeometryReader { bounds in
             Group {
-                let local = recipe.remoteImage || recipe.isUnavailable ? nil :
-                    DishPhotos.image(recipe.image, maxPixels: thumbnail ? 300 : 1080)
                 if let remoteImage {
                     Image(uiImage: remoteImage).resizable().scaledToFill()
-                } else if let local {
-                    Image(uiImage: local).resizable().scaledToFill()
-                } else {
-                    ZStack {
-                        LinearGradient(colors: [Palette.paleSage, Palette.peach], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Image(systemName: recipe.isUnavailable ? "lock.slash" :
-                              (recipe.isBeverage ? "cup.and.saucer" : "fork.knife"))
-                            .font(.system(size: 38, weight: .ultraLight)).foregroundStyle(Palette.sage)
-                        if !loadFailed && !recipe.image.isEmpty && recipe.remoteImage {
-                            ProgressView().tint(Palette.sage)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                                .padding(8)
-                        }
-                        if loadFailed {
-                            Button { retry += 1 } label: {
-                                Label("Повторить загрузку фото", systemImage: "arrow.clockwise")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .padding(7)
-                                    .background(.regularMaterial, in: Capsule())
-                            }
-                            .foregroundStyle(Palette.ink)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                            .padding(8)
-                        }
+                } else if !recipe.remoteImage, !recipe.isUnavailable, !recipe.image.isEmpty {
+                    PackPhoto(name: recipe.image, maxPixels: thumbnail ? 300 : 1080) { loading in
+                        if loading { Palette.paleSage } else { placeholder }
                     }
+                } else {
+                    placeholder
                 }
             }
             .frame(width: bounds.size.width, height: bounds.size.height)
@@ -386,6 +364,31 @@ struct RecipePicture: View {
                     #endif
                     loadFailed = true
                 }
+            }
+        }
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            LinearGradient(colors: [Palette.paleSage, Palette.peach], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: recipe.isUnavailable ? "lock.slash" :
+                  (recipe.isBeverage ? "cup.and.saucer" : "fork.knife"))
+                .font(.system(size: 38, weight: .ultraLight)).foregroundStyle(Palette.sage)
+            if !loadFailed && !recipe.image.isEmpty && recipe.remoteImage {
+                ProgressView().tint(Palette.sage)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(8)
+            }
+            if loadFailed {
+                Button { retry += 1 } label: {
+                    Label("Повторить загрузку фото", systemImage: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(7)
+                        .background(.regularMaterial, in: Capsule())
+                }
+                .foregroundStyle(Palette.ink)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(8)
             }
         }
     }
@@ -434,7 +437,7 @@ struct RecipeStepPicture: View {
         .task(id: imageContext) {
             image = nil
             loadFailed = false
-            if let local = DishPhotos.image(imageID) {
+            if let local = await DishPhotos.load(imageID) {
                 image = local
                 return
             }

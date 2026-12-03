@@ -1,5 +1,7 @@
 import Foundation
 import UIKit
+import SwiftUI
+import Combine
 import CryptoKit
 import ImageIO
 
@@ -153,18 +155,36 @@ enum DishPhotos {
     }
 
     static func has(_ name: String) -> Bool {
-        !name.isEmpty && (UIImage(named: name) != nil || packs().contains { $0.entries[name] != nil })
+        !name.isEmpty && (packs().contains { $0.entries[name] != nil } || UIImage(named: name) != nil)
     }
 
+    /// Only what is already decoded: views show it in the same frame and
+    /// otherwise call `load` off the main thread.
+    static func cached(_ name: String, maxPixels: Int = 1080) -> UIImage? {
+        guard !name.isEmpty else { return nil }
+        return cache.object(forKey: "\(name)|\(maxPixels)" as NSString)
+    }
+
+    /// Decodes on a background queue, so long lists scroll without stalls.
+    static func load(_ name: String, maxPixels: Int = 1080) async -> UIImage? {
+        if let cached = cached(name, maxPixels: maxPixels) { return cached }
+        return await withCheckedContinuation { continuation in
+            decoder.async { continuation.resume(returning: image(name, maxPixels: maxPixels)) }
+        }
+    }
+    private static let decoder = DispatchQueue(label: "dish-photos", qos: .userInitiated, attributes: .concurrent)
+
     /// A photo by its image name; pack photos are decoded at `maxPixels`
-    /// (thumbnails stay small in memory).
+    /// (thumbnails stay small in memory). Prefer `load` in views.
     static func image(_ name: String, maxPixels: Int = 1080) -> UIImage? {
         guard !name.isEmpty else { return nil }
-        if let bundled = UIImage(named: name) { return bundled }
         let key = "\(name)|\(maxPixels)" as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        guard let data = packs().lazy.compactMap({ $0.file(name) }).first,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
+        guard let data = packs().lazy.compactMap({ $0.file(name) }).first else {
+            // Only the launch artwork still lives in the asset catalog.
+            return UIImage(named: name)
+        }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -174,6 +194,35 @@ enum DishPhotos {
         let result = UIImage(cgImage: image)
         cache.setObject(result, forKey: key, cost: image.bytesPerRow * image.height)
         return result
+    }
+}
+
+/// A photo from the app's packs: shows the decoded copy at once when it is
+/// cached, otherwise a placeholder while it decodes in the background.
+struct PackPhoto<Placeholder: View>: View {
+    let name: String
+    var maxPixels = 1080
+    @ViewBuilder var placeholder: (_ loading: Bool) -> Placeholder
+    @State private var loaded: (key: String, image: UIImage?)?
+    @State private var revision = 0
+
+    private var key: String { "\(name)|\(maxPixels)|\(revision)" }
+
+    var body: some View {
+        let image = loaded?.key == key ? loaded?.image : DishPhotos.cached(name, maxPixels: maxPixels)
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                placeholder(loaded?.key != key)
+            }
+        }
+        .task(id: key) {
+            guard loaded?.key != key else { return }
+            let image = await DishPhotos.load(name, maxPixels: maxPixels)
+            if !Task.isCancelled { loaded = (key, image) }
+        }
+        .onReceive(ContentPacks.shared.$revision.dropFirst()) { revision = $0 }
     }
 }
 
@@ -357,6 +406,20 @@ extension LadStore {
         await refreshCourseCatalog()
     }
 
+    /// A downloaded pack gets its newer version (more dishes, fixed texts) on
+    /// the next launch; a failed update keeps the installed copy.
+    func updateInstalledPacks() async {
+        let installed = ContentPacks.installedIDs().compactMap(ContentPacks.installedInfo)
+        guard !installed.isEmpty else { return }
+        await ContentPacks.shared.refreshIndex()
+        var updated = false
+        for info in installed {
+            guard let latest = ContentPacks.shared.available[info.id], latest.version > info.version else { continue }
+            if await ContentPacks.shared.install(info.id) { updated = true }
+        }
+        if updated { await refreshCourseCatalog() }
+    }
+
     /// Menus planned before photos became a download keep their pictures: the
     /// pack is fetched for them as soon as the app starts.
     func installCoursePhotosIfNeeded() async {
@@ -372,6 +435,7 @@ extension LadStore {
         }
         if ProcessInfo.processInfo.arguments.contains("--screenshots") { return }
         #endif
+        await updateInstalledPacks()
         guard !ContentPacks.isInstalled(ContentPacks.coursePhotos) else { return }
         let locked = Set(courses.flatMap { $0.lockedRecipeIDs ?? [] })
         guard !locked.isEmpty, state.slots.contains(where: { $0.allRecipeIDs.contains(where: locked.contains) }) else { return }
