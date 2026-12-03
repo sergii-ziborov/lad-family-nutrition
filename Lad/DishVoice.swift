@@ -8,6 +8,8 @@ enum DishVoice {
         if recipe.isBeverage { return recipe.cuisine.isEmpty ? "Напитки" : recipe.cuisine }
         let id = recipe.id.replacingOccurrences(of: "private:", with: "")
         if let known = cuisines[id] { return known }
+        // Downloaded cuisines name their own dishes' cuisine.
+        if recipe.source != nil, !recipe.cuisine.isEmpty { return recipe.cuisine }
         return inferredCuisine(title: recipe.title, ingredients: recipe.ingredients.map(\.name))
     }
 

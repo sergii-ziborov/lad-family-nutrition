@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.expanduser("~/dev/Lad-private/packs")
+OUT = os.environ.get("LAD_PACK_OUT") or os.path.expanduser("~/dev/Lad-private/packs")
 ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
@@ -91,9 +91,10 @@ def main():
         "title": meta["title"], "summary": meta["summary"], "credit": meta["credit"], "creditURL": meta["creditURL"]}]
     json.dump(index, open(index_path, "w"), ensure_ascii=False, indent=2)
 
-    public = os.path.join(ROOT, "packs", pack_id)
-    os.makedirs(public, exist_ok=True)
-    shutil.copy(os.path.join(work, "recipes.json"), os.path.join(public, "recipes.json"))
+    if "--no-public" not in sys.argv:
+        public = os.path.join(ROOT, "packs", pack_id)
+        os.makedirs(public, exist_ok=True)
+        shutil.copy(os.path.join(work, "recipes.json"), os.path.join(public, "recipes.json"))
     print(f"{pack_path}: {os.path.getsize(pack_path) / 1e6:.1f} MB, {len(recipes)} recipes")
 
 

@@ -314,7 +314,17 @@ struct TodayView: View {
             .padding(.horizontal, 21).padding(.top, 8).padding(.bottom, 24)
         }
         .background(Palette.canvas.ignoresSafeArea())
-        .onAppear { store.maintainsDayMenu = true; store.scheduleDayMenuFill() }
+        .onAppear {
+            store.maintainsDayMenu = true; store.scheduleDayMenuFill()
+            #if DEBUG
+            // Store screenshots: a day that has already started.
+            if ProcessInfo.processInfo.arguments.contains("--screenshot-eaten"), let first = daySlots.first,
+               !store.hasEaten(first, member: store.currentMember) {
+                store.toggleEaten(first, member: store.currentMember)
+                store.addWater(750, day: store.currentDay, memberID: store.currentMember.id)
+            }
+            #endif
+        }
         .navigationDestination(isPresented: $showLeftovers) { PreparedFoodView() }
         .sheet(isPresented: $showPersonPicker) { PersonPickerSheet() .presentationDetents([.medium]) }
         .sheet(isPresented: $showMealTimes) { MealTimesSheet() }

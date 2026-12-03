@@ -19,3 +19,7 @@
 ## Довідкові ціни
 
 Середні ціни окремих категорій продуктів: [CBS Ізраїлю](https://www.cbs.gov.il/he/publications/Madad/DocLib/2026/price10a/a5_6_h.xlsx), [Держстат України](https://stat.gov.ua/uk/datasets/zminy-tsin-taryfiv-na-spozhyvchi-tovary-posluhy), [BLS США](https://www.bls.gov/cpi/factsheets/average-prices.htm). Для CBS діє [ліцензія повторного використання](https://www.cbs.gov.il/he/cbsNewBrand/Pages/רישיון-שימוש.aspx), для Держстату — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), дані BLS — [суспільне надбання](https://www.bls.gov/opub/copyright-information.htm). Період і категорію джерела вказано в картці ціни. Одиниці паковання стандартизовані для вартості порцій; валюта не конвертується. Марки, сорти й жирність можуть відрізнятися. Власні ціни мають пріоритет. Відсутня ціна не замінюється нулем. Постачальники даних не є партнерами й не схвалювали застосунок.
+
+## Додаткові кухні
+
+«Українська домашня кухня» — рецепти за матеріалами [Вікіпідручника](https://uk.wikibooks.org/) (автори Вікіпідручника), ліцензія [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Тексти адаптовано й перекладено; під кожним рецептом указано вихідну сторінку. Адаптовані тексти поширюються на тих самих умовах і відкрито лежать у [репозиторії застосунку](https://github.com/sergii-ziborov/lad-family-nutrition/tree/main/packs). Фото страв — ілюстрації Ladlekin. Кухня завантажується за бажанням і не потрапляє до меню, доки ви її не оберете.

@@ -1302,7 +1302,8 @@ struct AvoidedRecipe: Equatable {
     }
     private func clearUnselectedMeals(in next: inout DemoState, selected: Set<String>) {
         let existing = Set(allRecipes.map(\.id))
-        var allowed = Set(courses.filter { selected.contains($0.id) }.flatMap(\.recipeIDs).map { recipeID in
+        // Dishes waiting for the photo pack stay in the plan as well.
+        var allowed = Set(courses.filter { selected.contains($0.id) }.flatMap { $0.recipeIDs + ($0.lockedRecipeIDs ?? []) }.map { recipeID in
             existing.contains(recipeID) ? recipeID : "private:\(recipeID)"
         })
         if !selected.isEmpty { allowed.formUnion(CourseBeverages.all.map(\.id)) }
