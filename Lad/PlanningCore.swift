@@ -28,6 +28,28 @@ enum EnergyContext: String, Codable, CaseIterable {
     }
 }
 
+enum MealPlanningGoal: String, Codable, CaseIterable {
+    case energy, focus, recovery, economy
+
+    var label: String {
+        switch self {
+        case .energy: "Энергия на день"
+        case .focus: "Умственная нагрузка"
+        case .recovery: "Восстановление после болезни"
+        case .economy: "Экономия"
+        }
+    }
+
+    var nutrientKeys: Set<String> {
+        switch self {
+        case .energy: ["vitamin_b1", "vitamin_b2", "vitamin_b3", "magnesium"]
+        case .focus: ["iron", "vitamin_b12", "choline", "folate"]
+        case .recovery: ["vitamin_c", "vitamin_d", "zinc", "protein"]
+        case .economy: []
+        }
+    }
+}
+
 enum PersonalPortions {
     // National Academies, Dietary Reference Intakes for Energy (2023).
     // Table 5-16 is the adult maintenance EER. Table 5-15 is the child and
@@ -591,6 +613,21 @@ enum ProductNames {
             let token = String(word)
             return canonicalNames[token] ?? token
         }.joined(separator: " ")
+    }
+
+    static func matchesExcludedIngredient(_ name: String, restriction: String) -> Bool {
+        func words(_ value: String) -> [String] {
+            canonical(value).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        }
+        let labels = [name, L10n.translated(name, in: "en"), L10n.translated(name, in: "uk")].map(words)
+        let needle = words(restriction)
+        guard !needle.isEmpty else { return false }
+        return labels.contains { label in
+            guard label.count >= needle.count else { return false }
+            return (0...(label.count - needle.count)).contains { index in
+                label[index..<(index + needle.count)].elementsEqual(needle)
+            }
+        }
     }
 
     static func matches(_ name: String, query: String) -> Bool {

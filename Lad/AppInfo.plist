@@ -8,6 +8,7 @@
         <key>UIImageRespectsSafeAreaInsets</key><false/>
     </dict>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>NSCameraUsageDescription</key><string>Take progress photos for your personal measurement journal.</string>
     <key>LSSupportsOpeningDocumentsInPlace</key><false/>
     <key>CFBundleDocumentTypes</key>
     <array><dict>

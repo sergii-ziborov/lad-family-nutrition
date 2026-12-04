@@ -10,6 +10,8 @@ Family names or nicknames, age, height, weight, body circumferences, allergies, 
 
 The App Store build stores personal records in an iOS-protected local file and excludes that file and week archives from device backup. It does not upload health profiles, food diaries or body measurement history through CloudKit or the catalogue API. HealthKit is not connected. The pilot iCloud switch is unavailable in this release. Historical pilot cloud records or backups are not automatically deleted; manage existing copies using your Apple Account controls. Export important local records before removing the app or changing devices.
 
+The camera and system photo picker are used for the iPhone owner’s measurement gallery. Photo copies are saved in a protected app folder on this phone. The gallery is excluded from backups. You can delete the copy from the Ladlekin gallery.
+
 ## Catalogue requests
 
 Opening and refreshing the public catalogue downloads course text and illustrations over HTTPS. The hosting provider and service necessarily receive an IP address and technical connection information. Routine access logging is disabled in the current server configuration; security or error diagnostics may contain technical request details. Do not enter private health information in catalogue addresses. Final privacy-label answers must match the deployed logging configuration. Body measurements, height, allergies and diary entries are not part of these catalogue requests.

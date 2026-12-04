@@ -32,6 +32,7 @@ struct StoreProduct: Identifiable, Hashable {
         }
         let size = grams == nil ? " · 100 г" : ""
         var food = DiaryFood(title: String(title.prefix(280)) + size, kcal: kcal100.map { $0 * factor }, nutrients: nutrients)
+        food.referenceWeightGrams = portion
         food.actualWeightGrams = portion
         return food
     }
@@ -51,23 +52,71 @@ enum StoreProductSearch {
     private static let agent = "Ladlekin/1.0 (iOS; food diary)"
     static let novus = "48201070"
 
-    static func search(_ raw: String, country: String) async -> [StoreProduct] {
+    enum Term {
+        case chips, chocolate, yogurt
+
+        init?(query: String) {
+            let words = ProductNames.normalized(query).split(whereSeparator: { !$0.isLetter })
+            if words.contains(where: { $0.hasPrefix("чип") || $0 == "chips" || $0 == "crisps" }) { self = .chips }
+            else if words.contains(where: { ($0 == "шок" || $0.hasPrefix("шоко")) || $0.hasPrefix("chocol") }) { self = .chocolate }
+            else if words.contains(where: { $0.hasPrefix("иогур") || $0.hasPrefix("йогур") || $0.hasPrefix("yogur") || $0.hasPrefix("yoghu") }) { self = .yogurt }
+            else { return nil }
+        }
+
+        func query(for country: String) -> String {
+            switch (self, country) {
+            case (.chips, "IL"): "תפוציפס"
+            case (.chocolate, "IL"): "שוקולד"
+            case (.yogurt, "IL"): "יוגורט"
+            case (.chips, "UA"): "чипси"
+            case (.chocolate, "UA"): "шоколад"
+            case (.yogurt, "UA"): "йогурт"
+            case (.chips, _): "chips"
+            case (.chocolate, _): "chocolate"
+            case (.yogurt, _): "yogurt"
+            }
+        }
+    }
+
+    static func shopProducts(_ raw: String, country: String) async -> [StoreProduct] {
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.count >= 2 else { return [] }
-        async let world = openFoodFacts(query)
-        var shop: [StoreProduct] = []
-        switch country {
-        case "UA": shop = await zakaz(query)
-        case "IL": shop = await shufersal(query)
-        default: break
+        let fallback = Term(query: query)?.query(for: country)
+        let terms = query.split(whereSeparator: \.isWhitespace).count == 1 ? [fallback, query] : [query, fallback]
+        var seen = Set<String>()
+        for term in terms.compactMap({ $0 }) where seen.insert(term).inserted {
+            guard !Task.isCancelled else { break }
+            let found: [StoreProduct]
+            switch country {
+            case "UA": found = await zakaz(term)
+            case "IL": found = await shufersal(term)
+            default: return []
+            }
+            if !found.isEmpty { return found }
         }
+        return []
+    }
+
+    static func countrylessProducts(_ raw: String) async -> [StoreProduct] {
+        let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 2 else { return [] }
+        let fallback = Term(query: query)?.query(for: "")
+        let first = query.split(whereSeparator: \.isWhitespace).count == 1 ? (fallback ?? query) : query
+        let exact = await openFoodFacts(first)
+        if !exact.isEmpty || Task.isCancelled { return exact }
+        if let second = (first == query ? fallback : query), second != first { return await openFoodFacts(second) }
+        return []
+    }
+
+    static func merged(shop: [StoreProduct], world: [StoreProduct]) -> [StoreProduct] {
         let seen = Set(shop.compactMap(\.barcode).map(normalized))
-        let others = await world
-        // Labels with nutrition first; one row per name and size.
-        var names = Set(shop.map { $0.title.lowercased() + "|" + ($0.grams.map { String(Int($0)) } ?? "") })
-        let extra = others
+        func signature(_ product: StoreProduct) -> String {
+            product.title.lowercased() + "|" + (product.grams.map { String($0.rounded()) } ?? "")
+        }
+        var names = Set(shop.map(signature))
+        let extra = world
             .filter { product in product.barcode.map { !seen.contains(normalized($0)) } ?? true }
-            .filter { names.insert($0.title.lowercased() + "|" + ($0.grams.map { String(Int($0)) } ?? "")).inserted }
+            .filter { names.insert(signature($0)).inserted }
             .enumerated().sorted { ($0.element.hasNutrition ? 0 : 1, $0.offset) < ($1.element.hasNutrition ? 0 : 1, $1.offset) }
             .map(\.element)
         return Array((shop + extra).prefix(30))
@@ -167,8 +216,9 @@ enum StoreProductSearch {
     static func number(_ value: Any?) -> Double? {
         if let value = value as? Double { return value.isFinite ? value : nil }
         if let value = value as? Int { return Double(value) }
-        if let value = value as? NSNumber { return value.doubleValue }
-        if let value = value as? String { return Double(value.replacingOccurrences(of: ",", with: ".")) }
+        if let value = value as? NSNumber { return value.doubleValue.isFinite ? value.doubleValue : nil }
+        if let value = value as? String,
+           let parsed = Double(value.replacingOccurrences(of: ",", with: ".")), parsed.isFinite { return parsed }
         return nil
     }
 
@@ -182,8 +232,8 @@ enum StoreProductSearch {
     static func grams(_ quantity: Double?, unit: String?) -> Double? {
         guard let quantity, quantity > 0, let unit else { return nil }
         let lowered = unit.lowercased()
-        if ["ק\"ג", "קג", "קילו", "ליטר", "ליטרים", "kg", "l"].contains(where: { lowered.contains($0) }) { return quantity * 1000 }
-        if ["גרם", "גר", "מ\"ל", "מל", "g", "ml"].contains(where: { lowered.contains($0) }) { return quantity }
+        if ["ק\"ג", "קג", "קילו", "ליטר", "ליטרים", "kg", "l"].contains(lowered) { return quantity * 1000 }
+        if ["גרם", "גר", "מ\"ל", "מל", "g", "ml"].contains(lowered) { return quantity }
         return nil
     }
 
@@ -199,14 +249,19 @@ struct DiaryQuickSearch: View {
     @Binding var query: String
     let addRecipe: (Recipe) -> Void
     let addFood: (DiaryFood) -> Void
+    let enrichFood: (String, StoreProduct) -> Void
+    var showCatalogue = false
     @State private var products: [StoreProduct] = []
     @State private var searching = false
-    @State private var adding: String?
+    @FocusState private var searchFocused: Bool
 
     private var dishes: [Recipe] {
-        guard query.trimmingCharacters(in: .whitespaces).count >= 2 else { return [] }
-        return Array(store.visibleRecipes.filter { !$0.isUnavailable && !$0.isUnplanned &&
-            (L10n.text($0.title).localizedCaseInsensitiveContains(query) || $0.title.localizedCaseInsensitiveContains(query)) }.prefix(4))
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let browse = showCatalogue && term.isEmpty
+        guard browse || term.count >= 2 else { return [] }
+        return Array(store.visibleRecipes.lazy.filter { !$0.isUnavailable && !$0.isUnplanned &&
+            (browse || L10n.text($0.title).localizedStandardContains(term) || $0.title.localizedStandardContains(term)) }
+            .prefix(browse ? 80 : 8))
     }
 
     var body: some View {
@@ -215,14 +270,29 @@ struct DiaryQuickSearch: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
                 TextField(L10n.text("Найти: чипсы, шоколад, йогурт…"), text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                    .focused($searchFocused)
                 if searching { ProgressView() }
                 else if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
                         .buttonStyle(.plain).accessibilityLabel(L10n.text("Очистить"))
                 }
             }
+            if showCatalogue && query.isEmpty {
+                ChipFlow(spacing: 6) {
+                    ForEach(["Чипсы", "Шоколад", "Йогурт"], id: \.self) { title in
+                        Button { query = title } label: {
+                            Text(L10n.text(title)).font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(Palette.paleSage, in: Capsule())
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            ForEach(products) { product in
+                Button { add(product) } label: { StoreProductRow(product: product) }
+            }
             ForEach(dishes) { recipe in
-                Button { addRecipe(recipe); query = "" } label: {
+                Button { addRecipe(recipe); query = ""; searchFocused = false } label: {
                     HStack(spacing: 12) {
                         RecipePicture(recipe: recipe, thumbnail: true).frame(width: 44, height: 44)
                             .clipShape(RoundedRectangle(cornerRadius: 9))
@@ -232,10 +302,6 @@ struct DiaryQuickSearch: View {
                         }
                     }
                 }
-            }
-            ForEach(products) { product in
-                Button { add(product) } label: { StoreProductRow(product: product, busy: adding == product.id) }
-                    .disabled(adding != nil)
             }
             if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 && products.isEmpty && dishes.isEmpty {
                 Text(L10n.text("Ничего не нашли. Попробуйте другое слово или запишите свою еду."))
@@ -248,31 +314,40 @@ struct DiaryQuickSearch: View {
         }
         .task(id: query) {
             let current = query
-            guard current.trimmingCharacters(in: .whitespaces).count >= 2 else { products = []; searching = false; return }
-            try? await Task.sleep(for: .milliseconds(450))
+            products = []
+            searching = current.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
+            guard searching else { return }
+            defer { if current == query && !Task.isCancelled { searching = false } }
+            try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            searching = true
-            defer { if current == query { searching = false } }
-            let found = await StoreProductSearch.search(current, country: store.referencePriceCountry)
+            async let world = StoreProductSearch.countrylessProducts(current)
+            let shop = await StoreProductSearch.shopProducts(current, country: store.referencePriceCountry)
             guard !Task.isCancelled, current == query else { return }
-            products = found
+            products = shop
+            let global = await world
+            guard !Task.isCancelled, current == query else { return }
+            products = StoreProductSearch.merged(shop: shop, world: global)
         }
     }
 
     private func add(_ product: StoreProduct) {
-        adding = product.id
-        Task {
-            let complete = await StoreProductSearch.withNutrition(product)
-            addFood(complete.diaryFood())
-            adding = nil
-            query = ""
+        // Save the selected pack immediately. Price-only results are valid
+        // diary foods even when the nutrition service is unavailable.
+        let food = product.diaryFood()
+        addFood(food)
+        query = ""
+        searchFocused = false
+        if !product.hasNutrition && product.barcode != nil {
+            Task {
+                let details = await StoreProductSearch.withNutrition(product)
+                if details.hasNutrition { enrichFood(food.id, details) }
+            }
         }
     }
 }
 
 struct StoreProductRow: View {
     let product: StoreProduct
-    var busy = false
     var body: some View {
         HStack(spacing: 12) {
             AsyncImage(url: product.imageURL) { image in
@@ -290,7 +365,7 @@ struct StoreProductRow: View {
                     .font(.caption).foregroundStyle(Palette.muted).lineLimit(2)
             }
             Spacer(minLength: 4)
-            if busy { ProgressView() } else { Image(systemName: "plus.circle.fill").foregroundStyle(Palette.sage) }
+            Image(systemName: "plus.circle.fill").foregroundStyle(Palette.sage)
         }
     }
 }

@@ -27,6 +27,7 @@ enum MeasurementGroup: String, CaseIterable, Identifiable {
 struct MeasurementDiagram: View {
     let selected: BodyMetric
     let metrics: [BodyMetric]
+    var directions: [BodyMetric: BodyChange] = [:]
 
     var body: some View {
         Canvas { context, size in
@@ -99,12 +100,16 @@ struct MeasurementDiagram: View {
             var path = Path()
             path.move(to: from)
             path.addQuadCurve(to: to, control: CGPoint(x: (from.x + to.x) / 2, y: from.y + (selected ? 6 : 4)))
-            context.stroke(path, with: .color(selected ? Palette.terracotta : Palette.sage.opacity(0.45)),
-                           style: StrokeStyle(lineWidth: selected ? 3 : 1.2, lineCap: .round, dash: selected ? [] : [2.6, 3]))
+            let direction = directions[metric] ?? .stable
+            let hasChange = direction != .stable
+            let color = direction == .decreased ? Palette.sage : (selected || hasChange ? Palette.terracotta : Palette.sage.opacity(0.45))
+            context.stroke(path, with: .color(color),
+                           style: StrokeStyle(lineWidth: selected ? 3 : hasChange ? 2 : 1.2,
+                                              lineCap: .round, dash: selected || hasChange ? [] : [2.6, 3]))
             if selected {
                 for end in [from, to] {
                     context.fill(Path(ellipseIn: CGRect(x: end.x - 2.5, y: end.y - 2.5, width: 5, height: 5)),
-                                 with: .color(Palette.terracotta))
+                                 with: .color(color))
                 }
             }
         }

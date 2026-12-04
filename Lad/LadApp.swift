@@ -304,15 +304,6 @@ struct TodayView: View {
                 header
                 if store.hasSelectedCourses {
                     DaySummaryCard(day: store.currentDay)
-                    ForEach(daySlots) { slot in
-                        MealRow(slot: slot) { editingSlot = $0 }
-                    }
-                    OptionalSnackControl(day: store.currentDay)
-                } else {
-                    MenuSourceEmptyState()
-                }
-                ForEach(offMenuEntries) { entry in
-                    Button { newEntry = entry } label: { OffMenuEntryRow(entry: entry) }.buttonStyle(.plain)
                 }
                 Button {
                     newEntry = DiaryEntry(memberID: store.currentMember.id, memberName: store.currentMember.name,
@@ -324,6 +315,16 @@ struct TodayView: View {
                         .foregroundStyle(Palette.sage)
                         .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
                 }.buttonStyle(.plain)
+                if store.hasSelectedCourses {
+                    ForEach(daySlots) { slot in
+                        MealRow(slot: slot) { editingSlot = $0 }
+                    }
+                } else {
+                    MenuSourceEmptyState()
+                }
+                ForEach(offMenuEntries) { entry in
+                    Button { newEntry = entry } label: { OffMenuEntryRow(entry: entry) }.buttonStyle(.plain)
+                }
                 WaterCard(day: store.currentDay, compact: true)
                 if store.outsideFutureSlotCount > 0 {
                     Button { confirmClearOutside = true } label: {
@@ -540,11 +541,7 @@ struct MealRow: View {
                 }.buttonStyle(.plain).disabled(recipe.isUnavailable || recipe.isUnplanned)
                     .accessibilityLabel(L10n.format("Открыть рецепт: %@", L10n.text(recipe.title)))
                 Button {
-                    if eaten { diaryDraft = store.diaryDraft(for: slot) }
-                    else {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { store.toggleEaten(slot, member: store.currentMember) }
-                    }
+                    diaryDraft = store.diaryDraft(for: slot)
                 } label: {
                     Image(systemName: eaten ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 30, weight: .light))
@@ -557,7 +554,7 @@ struct MealRow: View {
                 .opacity(canLog ? 1 : 0.4)
                 .accessibilityLabel(L10n.text(eaten ? "Изменить запись о съеденном" : "Отметить как съеденное"))
             }
-            notes(recipe: recipe, eaten: eaten)
+            notes(recipe: recipe)
         }
         .padding(14)
         .background(.white, in: RoundedRectangle(cornerRadius: 20))
@@ -567,13 +564,11 @@ struct MealRow: View {
     }
 
     @ViewBuilder
-    private func notes(recipe: Recipe, eaten: Bool) -> some View {
+    private func notes(recipe: Recipe) -> some View {
         let outside = !recipe.isUnplanned && store.isOutsideSelectedCourses(slot.recipeID, for: slot)
         let notice = store.mealCardNotice(for: slot)
         let cautions = recipe.isUnplanned ? [] : store.dietCautions(slot)
-        let family = store.state.members.count > 1 && !recipe.isUnplanned && slot.day <= store.currentDay &&
-            (eaten || store.isPastWindow(slot) || store.state.members.contains { store.hasEaten(slot, member: $0) })
-        if outside || notice != nil || !cautions.isEmpty || family {
+        if outside || notice != nil || !cautions.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 DietCautionLines(cautions: cautions)
                 if outside {
@@ -585,7 +580,6 @@ struct MealRow: View {
                         .font(.system(size: 12)).foregroundStyle(Palette.terracotta)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if family { MealEatersRow(slot: slot) }
             }
         }
     }
@@ -657,42 +651,6 @@ struct MealPlanMenu: View {
                 .foregroundStyle(Palette.muted).frame(width: 40, height: 26).contentShape(Rectangle())
         }
         .accessibilityLabel(L10n.format("Действия: %@", store.kinds[slot.kind]))
-    }
-}
-
-/// Who ate this meal: one tap per person adds or removes their record, so a
-/// family meal is ticked off for everyone without opening the diary.
-struct MealEatersRow: View {
-    @EnvironmentObject var store: LadStore
-    let slot: MealSlot
-    private var current: MealSlot { store.state.slots.first { $0.id == slot.id } ?? slot }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.text("Кто ел")).font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundStyle(Palette.muted)
-            ChipFlow(spacing: 6) {
-                    ForEach(store.state.members) { member in
-                        let ate = store.hasEaten(current, member: member)
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { store.toggleEaten(current, member: member) }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: ate ? "checkmark.circle.fill" : "plus.circle")
-                                    .contentTransition(.symbolEffect(.replace))
-                                Text(member.name).lineLimit(1)
-                            }
-                            .font(.system(size: 12, weight: .semibold))
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .foregroundStyle(ate ? .white : Palette.sage)
-                            .background(ate ? Palette.sage : Palette.paleSage, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(member.name)
-                        .accessibilityValue(L10n.text(ate ? "ел" : "не ел"))
-                        .accessibilityHint(L10n.text(ate ? "Убрать запись о съеденном" : "Отметить, что ел"))
-                    }
-            }
-        }
     }
 }
 

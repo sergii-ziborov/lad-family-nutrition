@@ -150,7 +150,6 @@ struct WeekView: View {
                     }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 22))
                     .opacity(store.isSkipped(slot) ? 0.65 : 1)
                 }
-                OptionalSnackControl(day: store.selectedDay)
                 } else {
                     MenuSourceEmptyState()
                 }
@@ -648,6 +647,14 @@ struct RecipeDetailView: View {
                         Label(L10n.format("Аллергены: %@", recipe.knownAllergens.map(L10n.text).joined(separator: ", ")),
                               systemImage: "leaf")
                             .font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+                    }
+                    if slot == nil, let issue = store.restrictionIssue(recipe, for: [store.currentMember]) {
+                        Label(issue, systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(Palette.terracotta)
+                    }
+                    if recipe.hasUnspecifiedAllergenComposition || recipe.requiresCompositionCheck(for: store.currentMember) {
+                        Label("Проверьте состав и следы аллергенов на упаковке.", systemImage: "list.bullet.rectangle")
+                            .font(.caption).foregroundStyle(Palette.muted)
                     }
                     if let slot, let notice = store.mealCardNotice(for: slot) {
                         Text(notice)

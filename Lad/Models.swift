@@ -10,7 +10,9 @@ enum L10n {
         if preferred.hasPrefix("uk") { return "uk" }
         return preferred.hasPrefix("ru") ? "ru" : "en"
     }
-    static func text(_ source: String) -> String {
+    static func text(_ source: String) -> String { translated(source, in: languageCode) }
+
+    static func translated(_ source: String, in languageCode: String) -> String {
         guard languageCode != "ru", let path = Bundle.main.path(forResource: languageCode, ofType: "lproj"),
               let bundle = Bundle(path: path) else { return source }
         let value = NSLocalizedString(source, tableName: "Localizable", bundle: bundle, value: source, comment: "")
@@ -46,6 +48,10 @@ enum Palette {
 
 enum AllergenMatching {
     private static let glutenCereals: Set<String> = ["Пшеница", "Рожь", "Ячмень", "Овёс"]
+
+    static func matching(selected: [String], recipe: [String]) -> [String] {
+        recipe.filter { conflicts(selected: selected, recipe: [$0]) }
+    }
 
     static func conflicts(selected: [String], recipe: [String]) -> Bool {
         let restrictions = Set(selected)
@@ -131,16 +137,20 @@ enum IngredientAllergens {
     private static let groups: [String: Set<String>] = [
         "Молоко": ["Молоко", "Творог", "Сыр", "Творожный сыр", "Сметана", "Йогурт натуральный", "Йогурт греческий", "Кефир", "Ряженка", "Моцарелла", "Фета", "Брынза", "Сыр с белой плесенью", "Сулугуни", "Сливочное масло"],
         "Яйцо": ["Яйцо", "Майонез"],
-        "Рыба": ["Лосось", "Минтай", "Хек", "Скумбрия"],
-        "Ракообразные": ["Креветки"],
+        "Рыба": ["Лосось", "Минтай", "Хек", "Скумбрия", "Тунец", "Треска", "Сардина", "Сардины", "Анчоус", "Анчоусы", "Рыбный соус", "anchovies", "fish sauce"],
+        "Ракообразные": ["Креветки", "Краб", "Крабовое мясо", "Омар", "Лобстер", "Раки", "shrimp", "crab", "lobster"],
+        "Моллюски": ["Мидии", "Устрицы", "Кальмар", "Кальмары", "Осьминог", "Гребешок", "mussels", "oysters", "squid"],
         "Пшеница": ["Мука", "Хлеб", "Макароны", "Соевый соус", "Булгур"],
         "Рожь": ["Ржаная мука", "Ржаные криспы"],
-        "Овёс": ["Овсяные хлопья"],
-        "Соя": ["Соевый соус"],
+        "Овёс": ["Овёс", "Овсяные хлопья", "Овсяная мука", "oats", "oat flour"],
+        "Ячмень": ["Ячмень", "Перловка", "Перловая крупа", "Ячменный солод", "barley", "barley malt"],
+        "Соя": ["Соя", "Соевый соус", "Тофу", "Эдамаме", "Мисо", "Соевое молоко", "soy sauce", "tofu", "edamame", "miso", "soy milk"],
         "Горчица": ["Горчица"],
         "Сельдерей": ["Сельдерей"],
-        "Кунжут": ["Кунжутное масло"],
-        "Орехи": ["Ореховое масло", "Грецкие орехи"],
+        "Кунжут": ["Кунжут", "Кунжутное масло", "Тахини", "Тахина", "sesame", "sesame oil", "tahini"],
+        "Арахис": ["Арахис", "Арахисовая паста", "Арахисовое масло", "peanuts", "peanut butter", "peanut oil"],
+        "Орехи": ["Ореховое масло", "Грецкие орехи", "Миндаль", "Фундук", "Кешью", "Фисташки", "Пекан", "Бразильский орех", "Макадамия", "Миндальная мука", "almonds", "hazelnuts", "cashews", "pistachios", "almond flour"],
+        "Люпин": ["Люпин", "Люпиновая мука", "lupin", "lupin flour"],
         "Диоксид серы и сульфиты": ["Красное сухое вино", "Белое сухое вино"]
     ]
     private static let plainFoods: Set<String> = [
@@ -163,6 +173,11 @@ enum IngredientAllergens {
         "Кукурузная мука", "Кинза", "Фасоль", "Баранина", "Хмели-сунели", "Гранат", "Щавель", "Острый перец",
         "Дрожжи", "Тархун"
     ]
+    private static let labelRequired: Set<String> = [
+        "Аджика", "Хмели-сунели", "Ореховое масло", "Томатная паста", "Рисовые хлебцы",
+        "Гречневые хлебцы", "Растительное масло", "Майонез", "Рыбный соус", "fish sauce"
+    ]
+    private static let labelRequiredKeys = Set(labelRequired.map(ProductNames.canonical))
     private static let canonicalGroups = groups.mapValues { Set($0.map(ProductNames.canonical)) }
     private static let recognisedFoods = Set(plainFoods.map(ProductNames.canonical))
         .union(canonicalGroups.values.reduce(into: Set<String>()) { $0.formUnion($1) })
@@ -172,7 +187,8 @@ enum IngredientAllergens {
     }
     static func containsUnspecifiedComposition(_ ingredients: [Ingredient]) -> Bool {
         ingredients.flatMap { [$0.name] + ($0.alternatives ?? []) }.contains { name in
-            !recognisedFoods.contains(ProductNames.canonical(name))
+            let key = ProductNames.canonical(name)
+            return labelRequiredKeys.contains(key) || !recognisedFoods.contains(key)
         }
     }
 }
@@ -352,6 +368,21 @@ struct Recipe: Identifiable {
     var hasUnspecifiedAllergenComposition: Bool {
         !allergensVerified && IngredientAllergens.containsUnspecifiedComposition(ingredients)
     }
+    func restrictionMatches(for member: FamilyMember) -> [String] {
+        let allergens = member.allergies.isEmpty ? [] : AllergenMatching.matching(selected: member.allergies, recipe: knownAllergens)
+        let names = ingredients.flatMap { [$0.name] + ($0.alternatives ?? []) }
+        let exclusions = (member.excludedIngredients ?? []).filter { excluded in
+            names.contains { ProductNames.matchesExcludedIngredient($0, restriction: excluded) }
+        }
+        return Array(Set(allergens + exclusions)).sorted()
+    }
+
+    func requiresCompositionCheck(for member: FamilyMember) -> Bool {
+        let checksAllergens = !member.allergies.isEmpty && !allergensVerified
+        let checksIngredients = !(member.excludedIngredients ?? []).isEmpty
+        return (checksAllergens || checksIngredients) && IngredientAllergens.containsUnspecifiedComposition(ingredients)
+    }
+
     var isPlanEligible: Bool {
         !isUnavailable && !ingredients.isEmpty && ingredients.allSatisfy { ($0.amount ?? 0) > 0 }
     }
@@ -480,6 +511,8 @@ struct FamilyMember: Identifiable, Codable, Equatable {
     var portion: Double
     var allergies: [String]
     var ageYears: Int? = nil
+    var planningGoal: MealPlanningGoal? = nil
+    var excludedIngredients: [String]? = nil
     var dailyEnergyTarget: Int? = nil
     var preferredVitaminKeys: Set<String>? = nil
     var heightCm: Double? = nil
@@ -1243,11 +1276,11 @@ struct AvoidedRecipe: Equatable {
         }
         let people = participating(slot)
         guard !people.isEmpty else { return L10n.text("В этом приёме никто не участвует.") }
-        let incompatible = people.filter { AllergenMatching.conflicts(selected: $0.allergies, recipe: recipe.knownAllergens) }
+        let incompatible = people.filter { !recipe.restrictionMatches(for: $0).isEmpty }
         if !incompatible.isEmpty {
             return L10n.text("Блюдо противоречит ограничениям участников.")
         }
-        if recipe.hasUnspecifiedAllergenComposition && people.contains(where: { !$0.allergies.isEmpty }) {
+        if people.contains(where: { recipe.requiresCompositionCheck(for: $0) }) {
             return L10n.text("Для этих ограничений выберите блюдо с полным составом.")
         }
         return nil
@@ -1685,6 +1718,8 @@ struct AvoidedRecipe: Equatable {
         let byID: [String: Recipe]
         let people: [FamilyMember]
         let ruleWarningsBefore: [String: Int]?
+        let nutrientShares: [String: [String: Double]]
+        let budgetPrices: [IngredientPrice]
     }
     private func rankingContext(slot: MealSlot, plannedSlots: [MealSlot]) -> RankingContext {
         let rules: [String: Int]? = selectedCourses.contains(where: { !($0.rules ?? []).isEmpty })
@@ -1692,9 +1727,37 @@ struct AvoidedRecipe: Equatable {
                                                    schedule: mealSchedule, skippedIDs: state.skippedSlotIDs ?? [])
                 .filter { !$0.isConflict }.map { ($0.id, $0.excess) }, uniquingKeysWith: { first, _ in first })
             : nil
+        let people = participating(slot)
+        let byID = recipesByID
+        let skipped = state.skippedSlotIDs ?? []
+        var shares: [String: [String: Double]] = [:]
+        for person in people {
+            guard let norms = NutrientNorms.daily(for: person) else { continue }
+            let recorded = diary.filter {
+                $0.memberID == person.id && Calendar.current.isDate($0.eatenAt, inSameDayAs: date(ofDay: slot.day))
+            }
+            let recordedSlots = Set(recorded.compactMap(\.planKey))
+            let otherRecipes = plannedSlots.filter {
+                $0.day == slot.day && $0.id != slot.id && $0.memberIDs.contains(person.id) && !skipped.contains($0.id) &&
+                !recordedSlots.contains(DiaryCore.planKey(startDate: state.startDate, slotID: $0.id, memberID: person.id))
+            }.flatMap(\.allRecipeIDs).compactMap { byID[$0] }
+            let recordedNutrients = recorded.flatMap(\.foods).map(\.nutrients)
+            let keys = Set(NutrientNorms.keys).union(person.planningGoal?.nutrientKeys ?? [])
+            shares[person.id] = Dictionary(uniqueKeysWithValues: keys.sorted().compactMap { key in
+                guard let target = norms[key] ?? (key == "protein" ? NutrientNorms.protein(for: person) : nil),
+                      target > 0 else { return nil }
+                let alreadyEaten = recordedNutrients.reduce(0.0) { total, values in
+                    guard let value = values[key], value.coverage >= 0.75 else { return total }
+                    return total + value.amount
+                }
+                let total = otherRecipes.reduce(alreadyEaten) { $0 + Self.knownNutrientAmount($1, key: key) * person.portion }
+                return (key, total / target)
+            })
+        }
+        let budgetPrices = people.contains { $0.planningGoal == .economy } ? ingredientPrices : []
         return RankingContext(pantryBefore: pantryBefore(slot, plannedSlots: plannedSlots), diary: diary,
-                              schedule: mealSchedule, skipped: state.skippedSlotIDs ?? [],
-                              byID: recipesByID, people: participating(slot), ruleWarningsBefore: rules)
+                              schedule: mealSchedule, skipped: skipped, byID: byID, people: people,
+                              ruleWarningsBefore: rules, nutrientShares: shares, budgetPrices: budgetPrices)
     }
     private func pantryBefore(_ slot: MealSlot, plannedSlots: [MealSlot]) -> [PantryItem] {
         let stock = pantry
@@ -1763,27 +1826,52 @@ struct AvoidedRecipe: Equatable {
                 }
             }
         }
-        // A user's vitamin focus is a ranking preference across the union of
-        // selected courses, not a clinical intake target or a hard rule.
-        for person in context.people where (person.ageYears ?? 0) >= 18 {
-            for key in person.preferredVitaminKeys ?? [] where key.hasPrefix("vitamin_") {
-                guard let nutrient = recipe.nutrients[key], nutrient.amount > 0,
-                      nutrient.coverage >= 0.75 else { continue }
-                let alreadyCovered = plannedSlots.contains { other in
-                    other.day == slot.day && other.id != slot.id &&
-                    other.allRecipeIDs.contains { id in
-                        context.byID[id]?.nutrients[key].map {
-                            $0.amount > 0 && $0.coverage >= 0.75
-                        } == true
+        value += nutrientPreferenceScore(recipe, context: context)
+        if !context.budgetPrices.isEmpty {
+            let cost = FoodCost.recipe(recipe, prices: context.budgetPrices)
+            if cost.isComplete, cost.totals.count == 1, let (currency, amount) = cost.totals.first {
+                let packs = context.budgetPrices.filter { $0.currency == currency && $0.isValid }.map(\.packagePrice).sorted()
+                if !packs.isEmpty, packs[packs.count / 2] > 0 {
+                    // Compare each portion with a typical pack in the same currency.
+                    value += context.people.filter { $0.planningGoal == .economy }.reduce(0.0) {
+                        $0 + 22 / (1 + amount * $1.portion / packs[packs.count / 2])
                     }
                 }
-                value += alreadyCovered ? 1.5 : 5
             }
         }
         value -= Double(recipe.minutes) / 100
         value += weightGapScore(recipe, slot: slot, plannedSlots: plannedSlots)
         return value
     }
+    private static func knownNutrientAmount(_ recipe: Recipe, key: String) -> Double {
+        if let nutrient = recipe.nutrients[key], nutrient.coverage >= 0.75 { return nutrient.amount }
+        if key == "protein", let protein = recipe.protein { return Double(protein) }
+        return 0
+    }
+
+    private func nutrientPreferenceScore(_ recipe: Recipe, context: RankingContext) -> Double {
+        context.people.reduce(0) { total, person in
+            guard let norms = NutrientNorms.daily(for: person), let shares = context.nutrientShares[person.id] else { return total }
+            let focus = person.planningGoal?.nutrientKeys ?? []
+            let selected = person.preferredVitaminKeys ?? []
+            let limits = NutrientNorms.upperLimits(for: person)
+            let benefit = shares.keys.sorted().reduce(0.0) { result, key in
+                guard let current = shares[key],
+                      let target = norms[key] ?? (key == "protein" ? NutrientNorms.protein(for: person) : nil),
+                      target > 0 else { return result }
+                let offered = Self.knownNutrientAmount(recipe, key: key) * person.portion
+                let share = offered / target
+                let gap = max(0, 1 - current)
+                let priority = (focus.contains(key) ? 12.0 : 0) + (selected.contains(key) ? 10.0 : 0)
+                let overLimit = limits[key].map { limit in
+                    min(offered, max(0, (current + share) * target - limit)) / limit
+                } ?? 0
+                return result + min(share, gap) * (1 + priority) * gap - min(2, overLimit) * 24
+            }
+            return total + benefit
+        }
+    }
+
     /// Prefer the dish that covers more of what this person's weight still leaves short.
     /// Likes, dislikes and recent meals are handled around this term. It does not
     /// replace a dish the person chose.
@@ -1886,6 +1974,7 @@ struct AvoidedRecipe: Equatable {
             recommended = source
         }
         let people = participating(slot)
+        let water = beverageIssue(CourseBeverages.waterID, for: slot) == nil ? [CourseBeverages.waterID] : []
         let candidates = CourseBeverages.all.filter { drink in
             recommended.contains(drink.id) && drink.id != CourseBeverages.waterID &&
             !drink.containsAlcoholIngredient && beverageIssue(drink.id, for: slot) == nil &&
@@ -1909,7 +1998,7 @@ struct AvoidedRecipe: Equatable {
             if let index = candidateSlots.firstIndex(where: { $0.id == slot.id }) {
                 candidateSlots[index].recipeID = foods[0].id
                 candidateSlots[index].extraRecipeIDs = foods.dropFirst().map(\.id)
-                candidateSlots[index].setBeverages([CourseBeverages.waterID, drink.id])
+                candidateSlots[index].setBeverages(water + [drink.id])
             }
             let resolution = PlanningCore.resolvePlan(slots: candidateSlots, members: state.members, recipes: allRecipes,
                                                       pantry: stockBefore, startDate: state.startDate, now: now,
@@ -1936,7 +2025,7 @@ struct AvoidedRecipe: Equatable {
             let a = scores[$0.id] ?? 0, b = scores[$1.id] ?? 0
             return a == b ? $0.id < $1.id : a > b
         }.first
-        return [CourseBeverages.waterID] + (companion.map { [$0.id] } ?? [])
+        return water + (companion.map { [$0.id] } ?? [])
     }
     private func makePreview(title: String, explanation: String, changes: [PlannedChange], pendingAvoid: AvoidedRecipe? = nil,
                              lateCorrectionSlotID: String? = nil,
@@ -2006,7 +2095,14 @@ struct AvoidedRecipe: Equatable {
             let ranked = rankedRecipes(eligibleRecipes(for: slot).filter(\.isPlanEligible),
                                        slot: slot, usedToday: used, plannedSlots: planned)
             guard let choice = ranked.first else {
-                if slot.recipeID != Recipe.unplanned.id { used.insert(slot.recipeID) }
+                if slot.recipeID != Recipe.unplanned.id, incompatibility(slot) != nil {
+                    planned[index].recipeID = Recipe.unplanned.id
+                    planned[index].extraRecipeIDs = []
+                    planned[index].setBeverages([])
+                    changed = true
+                } else if slot.recipeID != Recipe.unplanned.id {
+                    used.insert(slot.recipeID)
+                }
                 continue
             }
             used.insert(choice.id)
@@ -2053,7 +2149,10 @@ struct AvoidedRecipe: Equatable {
     private func dayMenuStamp() -> String {
         let day = currentDay
         let people = state.members.map { member in
-            [
+            let preferences = [member.goal, member.planningGoal?.rawValue ?? "",
+                               member.allergies.sorted().joined(separator: "+"),
+                               (member.excludedIngredients ?? []).sorted().joined(separator: "+")]
+            return ([
                 member.id,
                 String(format: "%.1f", member.weightKg ?? -1),
                 String(member.ageYears ?? -1),
@@ -2065,7 +2164,7 @@ struct AvoidedRecipe: Equatable {
                 member.automaticPortions == true ? "1" : "0",
                 String(format: "%.2f", member.portion),
                 (member.preferredVitaminKeys ?? []).sorted().joined(separator: "+")
-            ].joined(separator: ":")
+            ] + preferences).joined(separator: ":")
         }.sorted().joined(separator: "|")
         let history = state.slots.filter { $0.day < day }.map { "\($0.day)-\($0.kind):\($0.recipeID)" }.sorted().joined(separator: ",")
         return [
@@ -2482,19 +2581,26 @@ struct AvoidedRecipe: Equatable {
     func dietCautions(_ slot: MealSlot, recipe: Recipe? = nil) -> [DietCaution] {
         DietCautions.cautions(for: recipe.map { [$0] } ?? recipes(slot), people: participating(slot))
     }
-        func incompatibility(_ slot: MealSlot, recipe: Recipe? = nil) -> String? {
+    func incompatibility(_ slot: MealSlot, recipe: Recipe? = nil) -> String? {
         for dish in recipe.map({ [$0] }) ?? recipes(slot) {
             if dish.isUnavailable { return "Рецепт недоступен до подключения закрытого каталога." }
-            let incompatible = participating(slot).filter { AllergenMatching.conflicts(selected: $0.allergies, recipe: dish.knownAllergens) }
-            if !incompatible.isEmpty {
-                return L10n.format("Блюдо содержит %@. Ограничение у %@: выберите другое блюдо или измените участников.",
-                                   dish.knownAllergens.map(L10n.text).joined(separator: ", "), incompatible.map(\.name).joined(separator: ", "))
-            }
-            if dish.hasUnspecifiedAllergenComposition && participating(slot).contains(where: { !$0.allergies.isEmpty }) {
+            let people = participating(slot)
+            if let issue = restrictionIssue(dish, for: people) { return issue }
+            if people.contains(where: { dish.requiresCompositionCheck(for: $0) }) {
                 return L10n.text("Для этих ограничений выберите блюдо с полным составом.")
             }
         }
         return nil
+    }
+    func restrictionIssue(_ recipe: Recipe, for people: [FamilyMember]) -> String? {
+        let conflicts = people.compactMap { person -> (name: String, foods: [String])? in
+            let matches = recipe.restrictionMatches(for: person)
+            return matches.isEmpty ? nil : (person.name, matches)
+        }
+        guard !conflicts.isEmpty else { return nil }
+        let foods = Set(conflicts.flatMap(\.foods)).sorted().map(L10n.text).joined(separator: ", ")
+        return L10n.format("Блюдо содержит %@. Ограничение у %@: выберите другое блюдо или измените участников.",
+                           foods, conflicts.map(\.name).joined(separator: ", "))
     }
     func toggleParticipant(_ id: String, in slot: MealSlot) -> String? {
         guard let index = state.slots.firstIndex(where: { $0.id == slot.id }) else { return nil }
@@ -2507,11 +2613,10 @@ struct AvoidedRecipe: Equatable {
         }
         else {
             let person = state.members.first { $0.id == id }
-            if let person, let dish = recipes(slot).first(where: { AllergenMatching.conflicts(selected: person.allergies, recipe: $0.knownAllergens) }) {
-                return L10n.format("Блюдо содержит %@. Ограничение у %@: выберите другое блюдо или измените участников.",
-                                   dish.knownAllergens.map(L10n.text).joined(separator: ", "), person.name)
+            if let person, let issue = recipes(slot).compactMap({ restrictionIssue($0, for: [person]) }).first {
+                return issue
             }
-            if let person, !person.allergies.isEmpty, recipes(slot).contains(where: { $0.hasUnspecifiedAllergenComposition }) {
+            if let person, recipes(slot).contains(where: { $0.requiresCompositionCheck(for: person) }) {
                 return L10n.text("Для этих ограничений выберите блюдо с полным составом.")
             }
             state.slots[index].memberIDs.append(id)
@@ -2644,6 +2749,8 @@ struct AvoidedRecipe: Equatable {
                     merged.portion = local.portion
                     merged.ageYears = local.ageYears ?? remote.ageYears
                     merged.allergies = local.allergies
+                    merged.excludedIngredients = local.excludedIngredients
+                    merged.planningGoal = local.planningGoal
                     merged.dailyEnergyTarget = local.dailyEnergyTarget
                     merged.preferredVitaminKeys = local.preferredVitaminKeys
                     merged.heightCm = local.heightCm

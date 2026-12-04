@@ -80,6 +80,33 @@ struct BodyMetricTrend {
     }
 }
 
+enum BodyChange: Equatable {
+    case increased, decreased, stable
+
+    init(_ difference: Double) {
+        if difference >= 0.05 { self = .increased }
+        else if difference <= -0.05 { self = .decreased }
+        else { self = .stable }
+    }
+
+    var symbol: String {
+        switch self {
+        case .increased: "arrow.up.right"
+        case .decreased: "arrow.down.right"
+        case .stable: "equal"
+        }
+    }
+
+    func matchesWeightGoal(_ member: FamilyMember) -> Bool? {
+        guard !member.hidesEnergyNumbers, (member.ageYears ?? 0) >= 18, self != .stable else { return nil }
+        switch member.goal {
+        case "Снижение": return self == .decreased
+        case "Набор": return self == .increased
+        default: return nil
+        }
+    }
+}
+
 struct BodyMeasurement: Identifiable, Codable, Equatable {
     var id = UUID().uuidString
     var memberID: String

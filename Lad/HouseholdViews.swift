@@ -411,7 +411,7 @@ struct MealTimesSheet: View {
                     Text("Ваши часы для меню")
                 } footer: {
                     Text("Местное время. Отметить съеденное можно и позднее.")
-                    Text("Перекус — за час до обеда, если включён.")
+                    Text("Плановые перекусы указаны в меню дня.")
                 }
                 if !warning.isEmpty { Text(warning).foregroundStyle(Palette.terracotta) }
             }
@@ -467,6 +467,7 @@ struct MemberEditor: View {
     @State private var heightText = ""
     @State private var weightText = ""
     @State private var allergenQuery = ""
+    @State private var excludedIngredientsText = ""
     @State private var showAllergens = false
     @State private var showVitamins = false
     @State private var showCalculation = false
@@ -484,6 +485,7 @@ struct MemberEditor: View {
     let setup: Setup?
     private var isOwner: Bool { setup != nil || store.state.phoneOwner?.id == member.id }
     private var liveWeight: Double? { store.state.members.first { $0.id == member.id }?.weightKg }
+    private var editsWeightHere: Bool { setup != nil || !isOwner }
     private let goals = ["Баланс", "Поддержание", "Снижение", "Набор", "Без цели по весу"]
     private let vitaminOptions: [(String, String)] = [
         ("vitamin_a", "Витамин A"), ("vitamin_c", "Витамин C"),
@@ -505,6 +507,7 @@ struct MemberEditor: View {
         _heightText = State(initialValue: draft.height)
         _weightText = State(initialValue: draft.weight)
         _allergenQuery = State(initialValue: draft.allergenQuery)
+        _excludedIngredientsText = State(initialValue: draft.excludedIngredientsText ?? (draft.member.excludedIngredients ?? []).joined(separator: ", "))
         _initialMeasurements = State(initialValue: draft.measurements)
         _showMeasurements = State(initialValue: draft.expanded.contains(.measurements))
         _showAllergens = State(initialValue: draft.expanded.contains(.allergens))
@@ -533,7 +536,7 @@ struct MemberEditor: View {
         if !heightText.isEmpty && quantity(heightText, range: 50...250) == nil {
             return L10n.text("Проверьте рост: от 50 до 250 см.")
         }
-        if !weightText.isEmpty && BodyMetric.weight.parse(weightText) == nil {
+        if editsWeightHere && !weightText.isEmpty && BodyMetric.weight.parse(weightText) == nil {
             return L10n.text("Проверьте вес: от 10 до 500 кг.")
         }
         if (age ?? 0) >= 18, !energyText.isEmpty, !member.hidesEnergyNumbers,
@@ -550,7 +553,12 @@ struct MemberEditor: View {
         var value = member
         value.ageYears = age
         value.heightCm = quantity(heightText, range: 50...250)
-        value.weightKg = BodyMetric.weight.parse(weightText)
+        value.weightKg = editsWeightHere ? BodyMetric.weight.parse(weightText) : liveWeight
+        var seen = Set<String>()
+        let exclusions = excludedIngredientsText.split { $0 == "," || $0.isNewline }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { item in item.contains(where: \.isLetter) && seen.insert(ProductNames.canonical(item)).inserted }
+        value.excludedIngredients = exclusions.isEmpty ? nil : exclusions
         value.dailyEnergyTarget = quantity(energyText, range: 1000...5000).flatMap { Int(exactly: $0) }
         return value
     }
@@ -579,7 +587,11 @@ struct MemberEditor: View {
                             .textContentType(.givenName).textInputAutocapitalization(.words).id(ProfileSetupDraft.Section.details)
                         labeledInput("Возраст, полных лет", text: $ageText)
                         labeledInput("Рост, см", text: $heightText, decimal: true)
-                        labeledInput(isOwner ? "Вес, кг" : "Вес для порций, кг", text: $weightText, decimal: true)
+                        Picker("Пол для расчёта", selection: $member.energySex) {
+                            Text("Не указано").tag(nil as EnergySex?)
+                            ForEach(EnergySex.allCases, id: \.self) { Text(L10n.text($0.label)).tag(Optional($0)) }
+                        }
+                        if !isOwner { labeledInput("Вес для порций, кг", text: $weightText, decimal: true) }
                     }
                     if setup != nil { firstMeasurements }
                     Section {
@@ -599,10 +611,33 @@ struct MemberEditor: View {
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         } label: { Label("Исключить аллергены", systemImage: "leaf") }
                             .id(ProfileSetupDraft.Section.allergens)
-                        Text(member.allergies.isEmpty ? L10n.text("Не выбраны") : member.allergies.map(L10n.text).joined(separator: ", "))
-                            .font(.system(size: 12)).foregroundStyle(member.allergies.isEmpty ? Palette.muted : Palette.terracotta)
+                        if !member.allergies.isEmpty {
+                            Text(member.allergies.map(L10n.text).joined(separator: ", "))
+                                .font(.caption).foregroundStyle(Palette.terracotta)
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label("Исключить продукты", systemImage: "list.bullet")
+                                .font(.subheadline.weight(.medium))
+                            TextField(L10n.text("Не указано"), text: $excludedIngredientsText, axis: .vertical)
+                                .accessibilityLabel(L10n.text("Исключить продукты"))
+                                .textInputAutocapitalization(.never)
+                        }
+                    } footer: {
+                        Text("Перечислите продукты через запятую. Проверяйте состав и следы аллергенов на упаковке.")
                     }
                     healthSettings
+                    Section {
+                        Picker("Приоритет меню", selection: $member.planningGoal) {
+                            Text("Баланс").tag(nil as MealPlanningGoal?)
+                            ForEach(MealPlanningGoal.allCases, id: \.self) { Text(L10n.text($0.label)).tag(Optional($0)) }
+                        }
+                    } footer: {
+                        if member.planningGoal == .recovery {
+                            Text("Подбор обычных блюд по составу. Лечебный рацион согласуйте со специалистом.")
+                        } else if member.planningGoal == .economy {
+                            Text("Учитываются запасы и стоимость блюд с известными ценами.")
+                        }
+                    }
                     portionSettings
                     if (age ?? 0) >= 18 && !member.hidesEnergyNumbers {
                         Section {
@@ -683,8 +718,6 @@ struct MemberEditor: View {
             #endif
         }.onChange(of: age) { _, value in
             if let value, value < 18 { member.goal = "Без цели по весу" }
-        }.onChange(of: liveWeight) { previous, current in
-            if weightText == (previous.map { String($0) } ?? "") { weightText = current.map { String($0) } ?? "" }
         }.onChange(of: expandedSections) { old, new in
             if let changed = old.symmetricDifference(new).first { setupSection = changed }
         }.onChange(of: draftProgress) { previous, progress in
@@ -713,6 +746,7 @@ struct MemberEditor: View {
         draft.weight = weightText
         draft.energy = energyText
         draft.allergenQuery = allergenQuery
+        draft.excludedIngredientsText = excludedIngredientsText
         draft.measurements = initialMeasurements
         draft.expanded = expandedSections
         draft.section = setupSection
@@ -727,6 +761,7 @@ struct MemberEditor: View {
     private var firstMeasurements: some View {
         Section {
             DisclosureGroup(isExpanded: $showMeasurements) {
+                labeledInput("Вес, кг", text: $weightText, decimal: true)
                 ForEach(BodyMetric.newCircumferenceMetrics) { metric in
                     BodyMetricField(metric: metric, values: $initialMeasurements)
                 }
@@ -784,7 +819,11 @@ struct MemberEditor: View {
             }
             if isOwner {
                 NavigationLink { BodyMeasurementsView() } label: {
-                    Label("Мои замеры", systemImage: "ruler").font(.subheadline.weight(.semibold))
+                    HStack {
+                        Label("Мои замеры", systemImage: "ruler")
+                        Spacer(minLength: 6)
+                        if let liveWeight { Text(BodyMetric.weight.text(liveWeight)).monospacedDigit() }
+                    }.font(.subheadline.weight(.semibold))
                 }
             } else if store.state.phoneOwner != nil {
                 Button {
@@ -884,10 +923,6 @@ struct MemberEditor: View {
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                 }
                 if age >= 3 {
-                    Picker("Пол для расчёта", selection: $member.energySex) {
-                        Text("Не указано").tag(nil as EnergySex?)
-                        ForEach(EnergySex.allCases, id: \.self) { Text(L10n.text($0.label)).tag(Optional($0)) }
-                    }
                     Picker("Активность", selection: $member.energyActivity) {
                         Text("Не указано").tag(nil as EnergyActivity?)
                         ForEach(EnergyActivity.allCases, id: \.self) { Text(L10n.text($0.label)).tag(Optional($0)) }

@@ -13,6 +13,7 @@ struct ProfileSetupDraft: Codable, Equatable, Identifiable {
     var weight: String
     var energy: String
     var allergenQuery = ""
+    var excludedIngredientsText: String? = nil
     var measurements: [BodyMetric: String] = [:]
     var expanded: Set<Section> = []
     var section: Section?

@@ -19,6 +19,7 @@ struct DiaryFood: Identifiable, Codable {
     var recipeID: String?
     var title: String
     var servings: Double
+    var referenceWeightGrams: Double? = nil
     var actualWeightGrams: Double? = nil
     var kcalPerServing: Double?
     // Raw title remains stable; catalogue translations are captured at logging
@@ -56,6 +57,12 @@ struct DiaryFood: Identifiable, Codable {
         nutrientsPerServing = nutrients
     }
 
+    mutating func setPackageWeight(_ weight: Double) {
+        guard let referenceWeightGrams, referenceWeightGrams > 0, weight.isFinite, weight > 0 else { return }
+        actualWeightGrams = weight
+        servings = weight / referenceWeightGrams
+    }
+
     var kcal: Double? { kcalPerServing.map { $0 * servings } }
     var displayTitle: String { localizedTitles?[L10n.languageCode] ?? title }
     var nutrients: [String: NutrientValue] {
@@ -65,6 +72,7 @@ struct DiaryFood: Identifiable, Codable {
     var isValid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.count <= 300 &&
         servings.isFinite && servings > 0 && servings <= 20 &&
+        (referenceWeightGrams.map { $0.isFinite && $0 > 0 && $0 <= 10000 } ?? true) &&
         (actualWeightGrams.map { $0.isFinite && $0 > 0 && $0 <= 10000 } ?? true) &&
         (kcalPerServing.map { $0.isFinite && $0 >= 0 && $0 <= 20000 } ?? true) &&
         nutrientsPerServing.values.allSatisfy { $0.amount.isFinite && $0.amount >= 0 }
@@ -254,23 +262,74 @@ extension LadStore {
     func hasEaten(_ slot: MealSlot, member: FamilyMember) -> Bool {
         diaryEntry(for: slot, memberID: member.id) != nil
     }
-    @discardableResult func saveDiaryEntry(_ entry: DiaryEntry) -> Bool {
-        guard entry.isValid, entry.eatenAt <= now.addingTimeInterval(60) else { return false }
-        // Validate physical stock against all other facts before accepting edits.
-        for batchID in Set(entry.foods.compactMap(\.preparedDishID)) {
-            guard let batch = state.preparedDishes?.first(where: { $0.id == batchID }),
-                  entry.eatenAt >= batch.preparedAt,
-                  Calendar.current.startOfDay(for: entry.eatenAt) <= Calendar.current.startOfDay(for: batch.useBy),
-                  entry.foods.filter({ $0.preparedDishID == batchID }).allSatisfy({ $0.recipeID == batch.food.recipeID }) else { return false }
-            let needed = entry.foods.filter { $0.preparedDishID == batchID }.reduce(0) { $0 + $1.servings }
-            if batch.discardedAt != nil {
-                let previous = diary.first(where: { $0.id == entry.id })?.foods.filter { $0.preparedDishID == batchID }.reduce(0) { $0 + $1.servings } ?? 0
-                guard needed <= previous + 0.001 else { return false }
-                continue
-            }
-            guard needed <= batch.remaining(in: diary.filter { $0.id != entry.id }) + 0.001 else { return false }
-        }
+    func plannedSlot(for entry: DiaryEntry) -> MealSlot? {
+        guard let planKey = entry.planKey else { return nil }
+        return state.slots.first { planKey == DiaryCore.planKey(startDate: state.startDate, slotID: $0.id, memberID: entry.memberID) }
+    }
+
+    func saveMealDiary(_ entries: [DiaryEntry], in slot: MealSlot) -> Bool {
+        guard let index = state.slots.firstIndex(where: { $0.id == slot.id }),
+              slot.day <= currentDay,
+              Set(entries.map(\.memberID)).count == entries.count,
+              Set(entries.map(\.id)).count == entries.count,
+              Set(entries.map(\.memberID)).isSubset(of: Set(state.members.map(\.id))) else { return false }
+        let originals = diary
         var next = state
+        let selected = Set(entries.map(\.memberID))
+        for member in state.members where !selected.contains(member.id) {
+            if let old = diaryEntry(for: slot, memberID: member.id) { deleteDiaryEntry(old, from: &next) }
+        }
+        var saved: [DiaryEntry] = []
+        for original in entries {
+            let key = DiaryCore.planKey(startDate: state.startDate, slotID: slot.id, memberID: original.memberID)
+            guard original.planKey == key else { return false }
+            var entry = original
+            if entry.mealKind == slot.kind && Calendar.current.isDate(entry.eatenAt, inSameDayAs: date(ofDay: slot.day)) {
+                if !next.slots[index].memberIDs.contains(entry.memberID) { next.slots[index].memberIDs.append(entry.memberID) }
+            } else {
+                if let previous = diaryEntry(for: slot, memberID: entry.memberID) { deleteDiaryEntry(previous, from: &next) }
+                entry.id = UUID().uuidString
+                entry.planKey = nil
+            }
+            writeDiaryEntry(entry, into: &next)
+            saved.append(entry)
+        }
+        guard diaryEditsAreValid(saved, in: next, previously: originals) else { return false }
+        state = next
+        return true
+    }
+
+    @discardableResult func saveDiaryEntry(_ entry: DiaryEntry) -> Bool {
+        var next = state
+        writeDiaryEntry(entry, into: &next)
+        guard diaryEditsAreValid([entry], in: next, previously: diary) else { return false }
+        state = next
+        return true
+    }
+
+    private func diaryEditsAreValid(_ entries: [DiaryEntry], in next: DemoState, previously originals: [DiaryEntry]) -> Bool {
+        guard entries.allSatisfy({ $0.isValid && $0.eatenAt <= now.addingTimeInterval(60) }) else { return false }
+        let updated = DiaryCore.visible(next)
+        for entry in entries {
+            for batchID in Set(entry.foods.compactMap(\.preparedDishID)) {
+                let foods = entry.foods.filter { $0.preparedDishID == batchID }
+                guard let batch = next.preparedDishes?.first(where: { $0.id == batchID }),
+                      entry.eatenAt >= batch.preparedAt,
+                      Calendar.current.startOfDay(for: entry.eatenAt) <= Calendar.current.startOfDay(for: batch.useBy),
+                      foods.allSatisfy({ $0.recipeID == batch.food.recipeID }) else { return false }
+                let needed = foods.reduce(0) { $0 + $1.servings }
+                if batch.discardedAt != nil {
+                    let previous = originals.first(where: { $0.id == entry.id })?.foods.filter { $0.preparedDishID == batchID }.reduce(0) { $0 + $1.servings } ?? 0
+                    guard needed <= previous + 0.001 else { return false }
+                } else {
+                    guard needed <= batch.remaining(in: updated.filter { $0.id != entry.id }) + 0.001 else { return false }
+                }
+            }
+        }
+        return true
+    }
+
+    private func writeDiaryEntry(_ entry: DiaryEntry, into next: inout DemoState) {
         var saved = entry
         saved.updatedAt = .now
         next.diaryEntries = (next.diaryEntries ?? []).filter { $0.id != entry.id } + [saved]
@@ -281,11 +340,15 @@ extension LadStore {
                 next.skippedSlotIDs?.remove(slot.id)
             }
         }
-        state = next
-        return true
     }
+
     func removeDiaryEntry(_ entry: DiaryEntry) {
         var next = state
+        deleteDiaryEntry(entry, from: &next)
+        state = next
+    }
+
+    private func deleteDiaryEntry(_ entry: DiaryEntry, from next: inout DemoState) {
         var deleted = next.diaryDeletedAt ?? [:]
         deleted[entry.id] = .now
         next.diaryDeletedAt = deleted
@@ -294,7 +357,6 @@ extension LadStore {
                 next.eatenIDs.remove("\(slot.id)-\(entry.memberID)")
             }
         }
-        state = next
     }
     var preparedDishes: [PreparedDish] {
         (state.preparedDishes ?? []).filter { $0.discardedAt == nil && $0.remaining(in: diary) > 0.001 }

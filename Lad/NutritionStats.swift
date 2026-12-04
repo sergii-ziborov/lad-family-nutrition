@@ -19,7 +19,7 @@ enum NutrientNorms {
     /// Nil under 1 year and during pregnancy or breastfeeding, which have
     /// their own tables that the app does not use.
     static func daily(for member: FamilyMember) -> [String: Double]? {
-        guard let age = member.ageYears, age >= 1, member.energyContext != .pregnancyOrLactation else { return nil }
+        guard let age = member.ageYears, age >= 1, !member.conditions.contains(.pregnancy) else { return nil }
         let male: [Double]
         let female: [Double]
         //           A    C   D   E   K    B1   B2   B3  B6   B12  Fol  Chol  Ca    Fe  Mg   P     K     Zn  Se
@@ -56,9 +56,19 @@ enum NutrientNorms {
         }
     }
 
+    // National Academies DRI tables for adult total intake. These entries
+    // can be compared to the forms and units recorded by the food catalogue.
+    // RDA/AI and a tolerable upper limit are different reference values.
+    static func upperLimits(for member: FamilyMember) -> [String: Double] {
+        guard let age = member.ageYears, age >= 19, !member.conditions.contains(.pregnancy),
+              member.energyContext != .specialDiet else { return [:] }
+        return ["vitamin_c": 2000, "vitamin_d": 100, "calcium": age <= 50 ? 2500 : 2000,
+                "iron": 45, "zinc": 40, "selenium": 400]
+    }
+
     /// Protein RDA: fixed values for children, 0.8 g per kg for adults.
     static func protein(for member: FamilyMember) -> Double? {
-        guard let age = member.ageYears, age >= 1, member.energyContext != .pregnancyOrLactation else { return nil }
+        guard let age = member.ageYears, age >= 1, !member.conditions.contains(.pregnancy) else { return nil }
         switch age {
         case 1...3: return 13
         case 4...8: return 19
@@ -90,9 +100,24 @@ enum NutrientNorms {
 struct DayIntake: Identifiable {
     let day: Int
     var kcal: Double = 0
+    var hasEnergy = false
     var nutrients: [String: Double] = [:]
-    var hasFood = false
+    var coveredMeals: [String: Double] = [:]
+    var mealCount = 0
+    var hasFood: Bool { mealCount > 0 }
     var id: Int { day }
+
+    mutating func add(kcal: Double?, values: [String: NutrientValue], isBeverage: Bool, portion: Double = 1) {
+        if !isBeverage { mealCount += 1 }
+        if let kcal, kcal.isFinite, kcal >= 0 {
+            self.kcal += kcal * portion
+            hasEnergy = hasEnergy || !isBeverage
+        }
+        for (key, value) in values where value.amount.isFinite && value.amount >= 0 {
+            nutrients[key, default: 0] += value.amount * portion
+            if !isBeverage { coveredMeals[key, default: 0] += min(1, max(0, value.coverage)) }
+        }
+    }
 }
 
 enum IntakeSource: String, CaseIterable, Identifiable {
@@ -116,23 +141,19 @@ struct NutritionStatsView: View {
         switch source {
         case .plan:
             for item in store.dayRecipes(for: member, day: day) {
-                result.hasFood = result.hasFood || !item.recipe.isBeverage
-                result.kcal += Double(item.recipe.kcal ?? 0) * item.portion
-                for (key, value) in item.recipe.nutrients {
-                    result.nutrients[key, default: 0] += value.amount * item.portion
+                var nutrients = item.recipe.nutrients
+                if nutrients["protein"] == nil, let protein = item.recipe.protein {
+                    nutrients["protein"] = NutrientValue(amount: Double(protein), unit: "г", source: "", coverage: 1)
                 }
-                if item.recipe.nutrients["protein"] == nil, let protein = item.recipe.protein {
-                    result.nutrients["protein", default: 0] += Double(protein) * item.portion
-                }
+                result.add(kcal: item.recipe.kcal.map(Double.init), values: nutrients,
+                           isBeverage: item.recipe.isBeverage, portion: item.portion)
             }
         case .eaten:
             guard let start = Calendar.current.date(byAdding: .day, value: day, to: store.state.startDate),
                   let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return result }
             for entry in store.diary where entry.memberID == member.id && entry.eatenAt >= start && entry.eatenAt < end {
                 for food in entry.foods {
-                    result.hasFood = result.hasFood || !food.isBeverage
-                    result.kcal += food.kcal ?? 0
-                    for (key, value) in food.nutrients { result.nutrients[key, default: 0] += value.amount }
+                    result.add(kcal: food.kcal, values: food.nutrients, isBeverage: food.isBeverage)
                 }
             }
         }
@@ -149,22 +170,27 @@ struct NutritionStatsView: View {
     private func makeSnapshot() -> Snapshot {
         let days = (0..<7).map(intake)
         let counted = days.filter { $0.hasFood && (source == .plan || $0.day <= store.currentDay) }
-        func average(_ key: String) -> Double? {
-            let values = counted.compactMap { $0.nutrients[key] }
-            guard !counted.isEmpty, !values.isEmpty else { return nil }
-            return values.reduce(0, +) / Double(counted.count)
+        let limits = NutrientNorms.upperLimits(for: member)
+        func row(_ key: String, target: Double, unit: String) -> Coverage? {
+            let estimates = counted.compactMap { $0.nutrients[key] }
+            guard !estimates.isEmpty else { return nil }
+            let knownCoverage = counted.reduce(0.0) { $0 + ($1.coveredMeals[key] ?? 0) }
+                / Double(max(1, counted.reduce(0) { $0 + $1.mealCount }))
+            return Coverage(key: key, amount: estimates.reduce(0, +) / Double(estimates.count), norm: target,
+                            unit: unit, coverage: knownCoverage, upperLimit: limits[key])
         }
         var rows: [Coverage] = []
-        if let norm = NutrientNorms.protein(for: member), let amount = average("protein") {
-            rows.append(Coverage(key: "protein", amount: amount, norm: norm, unit: "г"))
+        if let norm = NutrientNorms.protein(for: member), let estimate = row("protein", target: norm, unit: "г") {
+            rows.append(estimate)
         }
-        if let energy = NutrientNorms.energy(for: member), let amount = average("fiber") {
-            rows.append(Coverage(key: "fiber", amount: amount, norm: energy / 1000 * WeightGap.fiberGramsPerThousandKcal, unit: "г"))
+        if let energy = NutrientNorms.energy(for: member),
+           let estimate = row("fiber", target: energy / 1000 * WeightGap.fiberGramsPerThousandKcal, unit: "г") {
+            rows.append(estimate)
         }
         if let norms = NutrientNorms.daily(for: member) {
-            for key in NutrientNorms.keys {
-                guard let norm = norms[key], let amount = average(key) else { continue }
-                rows.append(Coverage(key: key, amount: amount, norm: norm, unit: NutrientNorms.units[key] ?? ""))
+            rows += NutrientNorms.keys.compactMap { key in
+                guard let norm = norms[key] else { return nil }
+                return row(key, target: norm, unit: NutrientNorms.units[key] ?? "")
             }
         }
         return Snapshot(days: days, counted: counted, coverage: rows)
@@ -175,9 +201,13 @@ struct NutritionStatsView: View {
         let amount: Double
         let norm: Double
         let unit: String
+        let coverage: Double
+        let upperLimit: Double?
         var id: String { key }
         var ratio: Double { norm > 0 ? amount / norm : 0 }
         var missing: Double { max(0, norm - amount) }
+        var exceedsLimit: Bool { upperLimit.map { amount > $0 } ?? false }
+        var isShort: Bool { coverage >= 0.75 && ratio < 0.8 }
     }
 
 
@@ -186,6 +216,7 @@ struct NutritionStatsView: View {
         return store.visibleRecipes.filter { recipe in
             !recipe.isBeverage && !recipe.isUnplanned && !recipe.isUnavailable &&
                 store.isSelectedCourseRecipe(recipe.id) && !disliked.contains("\(member.id)|\(recipe.id)") &&
+                recipe.restrictionMatches(for: member).isEmpty && !recipe.requiresCompositionCheck(for: member) &&
                 (recipe.nutrients[key]?.amount ?? 0) > 0
         }
         .sorted { ($0.nutrients[key]?.amount ?? 0) > ($1.nutrients[key]?.amount ?? 0) }
@@ -198,6 +229,7 @@ struct NutritionStatsView: View {
 
     var body: some View {
         let snapshot = makeSnapshot()
+        let energyDays = snapshot.counted.filter(\.hasEnergy)
         ScrollViewReader { scroll in
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
@@ -206,10 +238,23 @@ struct NutritionStatsView: View {
                     ForEach(IntakeSource.allCases) { Text(L10n.text($0.title)).tag($0) }
                 }.pickerStyle(.segmented)
                 WeekSummaryCard(member: member, source: source, coverage: snapshot.coverage.map {
-                    WeekSummaryCard.Row(key: $0.key, ratio: $0.ratio)
-                }, countedDays: snapshot.counted.count, meanKcal: snapshot.counted.isEmpty ? nil
-                    : snapshot.counted.reduce(0) { $0 + $1.kcal } / Double(snapshot.counted.count))
+                    WeekSummaryCard.Row(key: $0.key, ratio: $0.ratio, hasCoverage: $0.coverage >= 0.75, exceedsLimit: $0.exceedsLimit)
+                }, countedDays: snapshot.counted.count, meanKcal: energyDays.isEmpty ? nil
+                    : energyDays.reduce(0) { $0 + $1.kcal } / Double(energyDays.count))
                     .id("summary-\(member.id)-\(source.rawValue)")
+                if store.state.phoneOwner?.id == member.id {
+                    NavigationLink {
+                        BodyMeasurementsView(preferredMetric: .weight)
+                    } label: {
+                        HStack {
+                            Label("Мои замеры", systemImage: "ruler")
+                            Spacer(minLength: 8)
+                            if let weight = member.weightKg { Text(BodyMetric.weight.text(weight)).monospacedDigit() }
+                            Image(systemName: "chevron.right").font(.caption)
+                        }.font(.subheadline.weight(.semibold)).foregroundStyle(Palette.sage)
+                            .padding(14).background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 15))
+                    }.buttonStyle(.plain)
+                }
                 if member.hidesEnergyNumbers {
                     Text("Калории этого человека не показываются: в профиле отмечено расстройство пищевого поведения.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -225,6 +270,8 @@ struct NutritionStatsView: View {
                     Text("Нормы — рекомендуемое или достаточное суточное потребление по данным Национальных академий США для возраста и пола (NIH ODS). Расчёт идёт по известным ингредиентам рецептов, это ориентир, а не анализ и не назначение добавок.")
                         .font(.system(size: 11)).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                    Text("Верхний предел указан для отдельных веществ. Оценка учитывает только еду с известным составом.")
+                        .font(.caption2).foregroundStyle(Palette.muted)
                     Link(L10n.text("Источник норм"), destination: NutrientNorms.sourceURL)
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
                 }
@@ -371,8 +418,8 @@ struct NutritionStatsView: View {
     }
 
     private func deficitCard(_ snapshot: Snapshot) -> some View {
-        let short = snapshot.coverage.filter { $0.ratio < 0.8 }.sorted { $0.ratio < $1.ratio }
-        return card("Чего не хватает", subtitle: NutrientNorms.daily(for: member) == nil
+        let short = snapshot.coverage.filter(\.isShort).sorted { $0.ratio < $1.ratio }
+        return card("Ниже ориентира", subtitle: NutrientNorms.daily(for: member) == nil
                     ? L10n.text("Для норм нужен возраст в профиле. Для беременности и кормления нормы не показываем.")
                     : L10n.text("В среднем за день по сравнению с нормой для возраста и пола")) {
             if snapshot.counted.isEmpty {
@@ -389,7 +436,7 @@ struct NutritionStatsView: View {
                             Text(L10n.format("%d%% нормы", Int((row.ratio * 100).rounded())))
                                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.terracotta)
                         }
-                        Text(L10n.format("Не хватает ~%@ в день", "\(number(row.missing)) \(L10n.text(row.unit))"))
+                        Text(L10n.format("До ориентира около %@ в день", "\(number(row.missing)) \(L10n.text(row.unit))"))
                             .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         let options = sources(for: row.key)
                         if !options.isEmpty {
@@ -419,11 +466,18 @@ struct NutritionStatsView: View {
                         Text("\(number(row.amount)) / \(number(row.norm)) \(L10n.text(row.unit))")
                             .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     }
+                    if row.exceedsLimit, let limit = row.upperLimit {
+                        Label(L10n.format("Выше верхнего предела (%@)", "\(number(limit)) \(L10n.text(row.unit))"),
+                              systemImage: "exclamationmark.triangle")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(Palette.terracotta)
+                    } else if row.coverage < 0.75 {
+                        Text("Неполные данные").font(.caption2).foregroundStyle(Palette.muted)
+                    }
                     GeometryReader { geometry in
                         let width = geometry.size.width
                         ZStack(alignment: .leading) {
                             Capsule().fill(Palette.line)
-                            Capsule().fill(row.ratio < 0.8 ? Palette.terracotta : Palette.sage)
+                            Capsule().fill(row.exceedsLimit || row.isShort ? Palette.terracotta : row.coverage >= 0.75 ? Palette.sage : Palette.muted.opacity(0.65))
                                 .frame(width: max(4, width * min(1, row.ratio)))
                         }
                     }.frame(height: 7)
@@ -448,7 +502,39 @@ struct WeekSummaryCard: View {
     struct Row: Identifiable {
         let key: String
         let ratio: Double
+        let hasCoverage: Bool
+        let exceedsLimit: Bool
         var id: String { key }
+    }
+
+    enum Band: String, CaseIterable {
+        case low, close, high, incomplete
+
+        var title: String {
+            switch self {
+            case .low: "Ниже"
+            case .close: "Около"
+            case .high: "Выше"
+            case .incomplete: "Мало данных"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .low: Palette.terracotta
+            case .close: Palette.sage
+            case .high: Palette.ink
+            case .incomplete: Palette.muted
+            }
+        }
+
+        init(row: Row) {
+            if row.exceedsLimit { self = .high }
+            else if !row.hasCoverage { self = .incomplete }
+            else if row.ratio < 0.8 { self = .low }
+            else if row.ratio <= 1.2 { self = .close }
+            else { self = .high }
+        }
     }
 
     @EnvironmentObject var store: LadStore
@@ -457,94 +543,105 @@ struct WeekSummaryCard: View {
     let coverage: [Row]
     let countedDays: Int
     let meanKcal: Double?
-    @State private var progress: Double = 0
+    @State private var activeBand: Band?
+    @State private var expanded = false
 
     var body: some View {
-        let met = coverage.filter { $0.ratio >= 0.8 }
-        let short = coverage.filter { $0.ratio < 0.8 }.sorted { $0.ratio < $1.ratio }
-        let close = coverage.filter { $0.ratio >= 0.8 && $0.ratio < 1 }.sorted { $0.ratio < $1.ratio }
-        let full = coverage.filter { $0.ratio >= 1 }.sorted { $0.ratio > $1.ratio }
-        let share = coverage.isEmpty ? 0 : Double(met.count) / Double(coverage.count)
-        let goal = WaterBalance.goal(for: member)
-        let waterDays = (0...max(0, min(6, store.currentDay))).map { store.water(day: $0, memberID: member.id) }
-        let waterMean = waterDays.isEmpty ? 0 : waterDays.reduce(0, +) / waterDays.count
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.text("Итог недели")).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+        let groups = Dictionary(grouping: coverage, by: Band.init(row:))
+        let bands = Band.allCases.filter { groups[$0]?.isEmpty == false }
+        let current = activeBand.flatMap { bands.contains($0) ? $0 : nil } ?? bands.first
+        let rows = (groups[current ?? .low] ?? []).sorted {
+            if $0.exceedsLimit != $1.exceedsLimit { return $0.exceedsLimit }
+            return current == .high ? $0.ratio > $1.ratio : $0.ratio < $1.ratio
+        }
+        let alerts = coverage.filter(\.exceedsLimit).map { NutrientGuide.name($0.key) }
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Итог недели").font(.system(.title2, design: .serif, weight: .semibold))
                 Text(L10n.format("%@ · дней с едой: %d", L10n.text(source.title), countedDays))
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .font(.caption).foregroundStyle(Palette.muted)
             }
-            HStack(spacing: 18) {
-                if !coverage.isEmpty {
-                ZStack {
-                    Circle().stroke(Palette.line, lineWidth: 11)
-                    Circle().trim(from: 0, to: share * progress)
-                        .stroke(share >= 0.8 ? Palette.sage : Palette.terracotta, style: StrokeStyle(lineWidth: 11, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        Text("\(Int((Double(met.count) * progress).rounded()))")
-                            .font(.system(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink)
-                            .contentTransition(.numericText())
-                        Text(L10n.format("из %d", coverage.count)).font(.system(size: 11)).foregroundStyle(Palette.muted)
-                    }
-                }
-                .frame(width: 96, height: 96)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L10n.format("Норм выполнено хотя бы на 80%%: %d из %d", met.count, coverage.count))
-                }
-                VStack(alignment: .leading, spacing: 9) {
-                    if !coverage.isEmpty {
-                        Text(L10n.text("норм выполнено хотя бы на 80%")).font(.system(size: 12)).foregroundStyle(Palette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let meanKcal, !member.hidesEnergyNumbers {
-                        summaryLine("flame.fill", NutrientNorms.energy(for: member).map {
-                            L10n.format("Энергия: %d%% ориентира", Int((meanKcal / $0 * 100).rounded()))
-                        } ?? L10n.format("~%d ккал в день", Int(meanKcal.rounded())))
-                    }
-                    summaryLine("drop.fill", L10n.format("Вода: %d%% нормы", goal > 0 ? Int((Double(waterMean) / Double(goal) * 100).rounded()) : 0))
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { energyAndWater }
+                VStack(spacing: 8) { energyAndWater }
             }
-            if coverage.isEmpty {
-                Text(L10n.text(NutrientNorms.daily(for: member) == nil
-                     ? "Для норм нужен возраст в профиле. Для беременности и кормления нормы не показываем."
-                     : "Нет данных за неделю."))
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+            if bands.isEmpty {
+                Text(NutrientNorms.daily(for: member) == nil
+                     ? L10n.text("Суточные ориентиры недоступны для этого профиля.")
+                     : L10n.text("Нет данных за неделю.")).font(.caption).foregroundStyle(Palette.muted)
             } else {
-                group("Не хватает", rows: short, color: Palette.terracotta, background: Palette.peach.opacity(0.65))
-                group("Почти норма", rows: close, color: Palette.ink, background: Palette.line.opacity(0.7))
-                group("Хватает", rows: full, color: Palette.sage, background: Palette.paleSage)
-            }
-        }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 18))
-        .onAppear {
-            progress = 0
-            withAnimation(.easeOut(duration: 1.0).delay(0.1)) { progress = 1 }
-        }
-    }
-
-    private func summaryLine(_ symbol: String, _ text: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private func group(_ title: String, rows: [Row], color: Color, background: Color) -> some View {
-        if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(L10n.format("%@: %d", L10n.text(title), rows.count))
-                    .font(.system(size: 12, weight: .bold)).foregroundStyle(color)
+                Text("Питательные вещества").font(.subheadline.weight(.semibold))
+                if !alerts.isEmpty {
+                    Label(L10n.format("Выше верхнего предела: %@", alerts.joined(separator: ", ")),
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Palette.terracotta)
+                }
+                GeometryReader { geometry in
+                    let spacing = 3.0
+                    let width = max(0, geometry.size.width - spacing * Double(bands.count - 1))
+                    HStack(spacing: spacing) {
+                        ForEach(bands, id: \.self) { band in
+                            Capsule().fill(band.tint.opacity(band == .incomplete ? 0.35 : 0.85))
+                                .frame(width: width * Double(groups[band]?.count ?? 0) / Double(coverage.count))
+                        }
+                    }
+                }.frame(height: 6).accessibilityHidden(true)
                 ChipFlow(spacing: 6) {
-                    ForEach(rows) { row in
-                        Text("\(NutrientGuide.name(row.key)) \(Int((row.ratio * 100 * progress).rounded()))%")
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(color)
-                            .padding(.horizontal, 9).padding(.vertical, 5)
-                            .background(background, in: Capsule())
+                    ForEach(bands, id: \.self) { band in
+                        let selected = current == band
+                        Button { activeBand = band; expanded = false } label: {
+                            Text(L10n.format("%@ · %d", L10n.text(band.title), groups[band]?.count ?? 0))
+                                .font(.caption.weight(.semibold)).fixedSize(horizontal: true, vertical: false)
+                                .foregroundStyle(selected ? .white : band.tint)
+                                .padding(.horizontal, 9).frame(minHeight: 36)
+                                .background(selected ? band.tint : Palette.canvas, in: Capsule())
+                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
+                ForEach(expanded ? rows : Array(rows.prefix(2))) { row in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(NutrientGuide.name(row.key))
+                        Spacer(minLength: 8)
+                        if current == .incomplete {
+                            Text("Частичная оценка").foregroundStyle(Palette.muted)
+                        } else {
+                            Text(row.ratio.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
+                                .foregroundStyle(current?.tint ?? Palette.ink)
+                        }
+                    }.font(.caption)
+                }
+                if rows.count > 2 {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                    } label: {
+                        Label(expanded ? "Свернуть" : "Показать все в группе", systemImage: expanded ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }.tint(Palette.sage)
+                }
             }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Palette.ink)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    @ViewBuilder private var energyAndWater: some View {
+        if !member.hidesEnergyNumbers {
+            let energy = meanKcal.map { L10n.format("~%d ккал", Int($0.rounded())) } ?? L10n.text("Нет записей")
+            let target = NutrientNorms.energy(for: member).map { L10n.format("Ориентир ~%d ккал", Int($0.rounded())) }
+            gauge("Энергия", icon: "flame", value: energy, detail: target)
         }
+        let waterDays = (0...max(0, min(6, store.currentDay))).map { store.water(day: $0, memberID: member.id) }.filter { $0 > 0 }
+        let water = waterDays.isEmpty ? L10n.text("Нет записей") : L10n.format("%d мл", waterDays.reduce(0, +) / waterDays.count)
+        let detail = waterDays.isEmpty ? nil : L10n.format("Дней с записями: %d", waterDays.count)
+        gauge("Вода", icon: "drop", value: water, detail: detail)
+    }
+
+    private func gauge(_ title: String, icon: String, value: String, detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(L10n.text(title), systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(Palette.sage)
+            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit()
+            if let detail { Text(detail).font(.caption2).foregroundStyle(Palette.muted) }
+        }.fixedSize(horizontal: true, vertical: false).padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.canvas, in: RoundedRectangle(cornerRadius: 12))
     }
 }

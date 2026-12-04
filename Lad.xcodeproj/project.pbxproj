@@ -42,6 +42,7 @@
 		69F0F75935F50E449A50EE90 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1781618B8D2C648D0C027B20 /* PrivacyInfo.xcprivacy */; };
 		776B9477DC1B3C83535CCE56 /* NutrientEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07033D02F5FBD76ACE5B68AB /* NutrientEstimator.swift */; };
 		888F73A875A85EC5C2EDB00F /* BodyMeasurements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2355F2CA77F47CBE0F22C64D /* BodyMeasurements.swift */; };
+		8CED400ADD7CEA61C66826D0 /* ProgressPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45BAC13F9732696D67C315E4 /* ProgressPhotos.swift */; };
 		932564B69CF223E8E3DDCAED /* CookingStepViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CA7FDB345BECE189CBF9B51 /* CookingStepViews.swift */; };
 		9B1906B5B67673182496FEF0 /* LadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFC94D7A6F19A46FE100887 /* LadApp.swift */; };
 		9E14890973F1124694E62746 /* FamilyPhoneInvite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AC9E614630DB58098F2F540 /* FamilyPhoneInvite.swift */; };
@@ -102,6 +103,7 @@
 		3EC9B287E7DAFD2026279AA0 /* PlanningCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningCoreTests.swift; sourceTree = "<group>"; };
 		3FADD2AD44E8589E2D358E2E /* ReferencePricesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferencePricesTests.swift; sourceTree = "<group>"; };
 		42EED19FD4008AC9B3F23923 /* Lad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Lad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		45BAC13F9732696D67C315E4 /* ProgressPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotos.swift; sourceTree = "<group>"; };
 		4623EF829C48DC96B4A68E91 /* PlanningCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningCore.swift; sourceTree = "<group>"; };
 		4801382B23D574244F3F3BC3 /* LadTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LadTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B8390BED154DCA65066DE45 /* WaterBalance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterBalance.swift; sourceTree = "<group>"; };
@@ -246,6 +248,7 @@
 				1781618B8D2C648D0C027B20 /* PrivacyInfo.xcprivacy */,
 				771AFA1CAE7FFB760A4E4047 /* PrivateRecipes.swift */,
 				CEE5B39D84E4A75859094912 /* ProfileSetup.swift */,
+				45BAC13F9732696D67C315E4 /* ProgressPhotos.swift */,
 				68592DF387E2921AEC89DA26 /* public-recipes.json */,
 				943A30589B659A4EC3957FCB /* reference-prices.json */,
 				8B1A60D9E07D82EAB307A606 /* ReferencePrices.swift */,
@@ -412,6 +415,7 @@
 				E2B0FA662A5659107AEC1604 /* PlanningViews.swift in Sources */,
 				3FCBA5EA08AD55CC6EDD7916 /* PrivateRecipes.swift in Sources */,
 				EB077033BEBE71044EC51477 /* ProfileSetup.swift in Sources */,
+				8CED400ADD7CEA61C66826D0 /* ProgressPhotos.swift in Sources */,
 				B964D4D34C5269417BB5069E /* ReferencePrices.swift in Sources */,
 				0E7EBB7D4AAFDA25C924E45D /* StoreProductSearch.swift in Sources */,
 				64C68CBE4A472FB69D037E16 /* WaterBalance.swift in Sources */,
@@ -521,7 +525,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 42;
+				CURRENT_PROJECT_VERSION = 43;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -545,7 +549,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -657,7 +661,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 42;
+				CURRENT_PROJECT_VERSION = 43;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -675,7 +679,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.0.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

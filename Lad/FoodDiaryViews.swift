@@ -50,88 +50,102 @@ struct DiaryEntryEditor: View {
     @State private var showManual = false
     @State private var warning = false
     @State private var searchQuery = ""
+    @State private var plannedSlot: MealSlot?
+    @State private var drafts: [String: DiaryEntry] = [:]
+    @State private var eaters: Set<String> = []
+    @State private var originalEaters: Set<String> = []
+    @State private var initialized = false
+
+    private var isFamilyMeal: Bool { plannedSlot != nil && store.state.members.count > 1 }
+
     var body: some View {
         NavigationStack {
             Form {
-                DiaryQuickSearch(query: $searchQuery,
-                                 addRecipe: { recipe in
-                                     entry.foods.append(DiaryFood(recipe: recipe, servings: store.state.members.first(where: { $0.id == entry.memberID })?.portion ?? 1))
-                                 },
-                                 addFood: { entry.foods.append($0) })
-                Section {
-                    Text(entry.memberName).font(.headline)
-                    DatePicker("Когда съел", selection: $entry.eatenAt, in: ...Date.now)
-                    Picker("Приём пищи", selection: $entry.mealKind) {
-                        ForEach(0..<4) { Text(DiaryCore.preparationLabel($0)).tag($0) }
-                    }
-                    if entry.timeEstimated { Text("Время перенесено из старой отметки; его можно уточнить.").font(.caption).foregroundStyle(Palette.muted) }
-                }
-                ForEach($entry.foods) { $food in
+                if isFamilyMeal { peopleSection }
+                if !isFamilyMeal || !eaters.isEmpty {
                     Section {
-                        HStack {
-                            Text(food.displayTitle).font(.headline)
-                            Spacer()
-                            Button(role: .destructive) { entry.foods.removeAll { $0.id == food.id } } label: { Image(systemName: "minus.circle") }
-                                .accessibilityLabel(L10n.text("Убрать из записи"))
+                        if !isFamilyMeal { Text(entry.memberName).font(.headline) }
+                        DatePicker("Когда съел", selection: $entry.eatenAt, in: ...Date.now)
+                        Picker("Приём пищи", selection: $entry.mealKind) {
+                            ForEach(0..<4) { Text(DiaryCore.preparationLabel($0)).tag($0) }
                         }
-                        HStack {
-                            Text("Базовых порций")
-                            Spacer()
-                            TextField("Количество", value: $food.servings, format: .number)
-                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
-                        }
-                        Stepper(L10n.format("Порция: %.2f", food.servings), value: $food.servings, in: 0.05...20, step: 0.25)
-                        HStack {
-                            Text("Фактический вес, г")
-                            Spacer()
-                            TextField("Необязательно", value: $food.actualWeightGrams, format: .number)
-                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 110)
-                        }
-                        if !food.isBeverage {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Приготовление")
-                                Picker("Приготовление", selection: $food.preparation) {
-                                    ForEach(FoodPreparation.allCases, id: \.self) { Text(L10n.text($0.label)).tag($0) }
-                                }.labelsHidden().pickerStyle(.menu)
-                            }
-                            let matching = store.preparedDishes.filter { $0.food.recipeID == food.recipeID && food.recipeID != nil }
-                            if !matching.isEmpty {
-                                Menu {
-                                    Button("Без привязки к остаткам") { food.preparedDishID = nil }
-                                    ForEach(matching) { batch in
-                                        Button(L10n.format("Готово %@ · осталось %.2f порции", batch.preparedAt.formatted(date: .abbreviated, time: .omitted), batch.remaining(in: store.diary))) {
-                                            let amount = food.servings
-                                            food = batch.food
-                                            food.id = UUID().uuidString
-                                            food.servings = amount
-                                            food.preparedDishID = batch.id
-                                            food.preparation = .readyCold
-                                        }
-                                    }
-                                } label: { Label("Взять из готовых остатков", systemImage: "takeoutbag.and.cup.and.straw") }
-                            }
-                            if food.preparedDishID != nil { Text("Порция будет списана из готовой еды.").font(.caption).foregroundStyle(Palette.sage) }
-                        }
-                        Text(food.kcal.map { L10n.format("На эту порцию: %.0f ккал", $0) } ?? L10n.text("Калорийность не указана"))
-                            .font(.caption).foregroundStyle(Palette.sage)
-                        if food.preparation.reheated {
-                            Text("Потери витаминов при повторном разогреве учтены там, где есть коэффициенты USDA. Для разных приборов используется одна модель.")
-                                .font(.caption).foregroundStyle(Palette.muted)
-                        }
-                    } footer: {
-                        Text("Нутриенты пересчитываются по доле базовой порции. Вес сохраняется как ваша отметка, без выдуманного веса готового блюда.")
+                        if entry.timeEstimated { Text("Время перенесено из старой отметки; его можно уточнить.").font(.caption).foregroundStyle(Palette.muted) }
                     }
-                }
-                Section {
-                    Button { showFoods = true } label: { Label("Добавить блюдо из каталога", systemImage: "books.vertical") }
-                    Button { showManual = true } label: { Label("Записать свою еду", systemImage: "square.and.pencil") }
-                    TextField("Заметка", text: $entry.note, axis: .vertical).lineLimit(2...5)
-                }
-                if let kcal = entry.kcal {
-                    Section { Text(L10n.format("Всего: %.0f ккал", kcal)).font(.headline) }
+                    DiaryQuickSearch(query: $searchQuery, addRecipe: addRecipe, addFood: { entry.foods.append($0) },
+                                     enrichFood: enrichFood)
+                    ForEach($entry.foods) { $food in
+                        Section {
+                            HStack {
+                                Text(food.displayTitle).font(.headline)
+                                Spacer()
+                                Button(role: .destructive) { entry.foods.removeAll { $0.id == food.id } } label: { Image(systemName: "minus.circle") }
+                                    .accessibilityLabel(L10n.text("Убрать из записи"))
+                            }
+                            if food.referenceWeightGrams != nil {
+                                let grams = Binding(get: { food.actualWeightGrams ?? 0 },
+                                                    set: { food.setPackageWeight($0) })
+                                foodQuantity("Вес съеденного, г", value: grams)
+                            } else {
+                                foodQuantity("Порций", value: $food.servings)
+                                HStack {
+                                    Text("Фактический вес, г")
+                                    Spacer()
+                                    TextField(L10n.text("Вес, г"), value: $food.actualWeightGrams, format: .number.precision(.fractionLength(0...1)))
+                                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 95)
+                                        .accessibilityLabel(L10n.text("Фактический вес, г"))
+                                }
+                            }
+                            if !food.isBeverage && food.recipeID != nil {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("Приготовление")
+                                    Picker("Приготовление", selection: $food.preparation) {
+                                        ForEach(FoodPreparation.allCases, id: \.self) { Text(L10n.text($0.label)).tag($0) }
+                                    }.labelsHidden().pickerStyle(.menu)
+                                }
+                                let matching = store.preparedDishes.filter { $0.food.recipeID == food.recipeID && food.recipeID != nil }
+                                if !matching.isEmpty {
+                                    Menu {
+                                        Button("Без привязки к остаткам") { food.preparedDishID = nil }
+                                        ForEach(matching) { batch in
+                                            Button(L10n.format("Готово %@ · осталось %.2f порции", batch.preparedAt.formatted(date: .abbreviated, time: .omitted), batch.remaining(in: store.diary))) {
+                                                let amount = food.servings
+                                                food = batch.food
+                                                food.id = UUID().uuidString
+                                                food.servings = amount
+                                                food.preparedDishID = batch.id
+                                                food.preparation = .readyCold
+                                            }
+                                        }
+                                    } label: { Label("Взять из готовых остатков", systemImage: "takeoutbag.and.cup.and.straw") }
+                                }
+                                if food.preparedDishID != nil { Text("Порция будет списана из готовой еды.").font(.caption).foregroundStyle(Palette.sage) }
+                            }
+                            if store.state.members.first(where: { $0.id == entry.memberID })?.hidesEnergyNumbers != true {
+                                Text(food.kcal.map { L10n.format("На эту порцию: %.0f ккал", $0) } ?? L10n.text("Калорийность не указана"))
+                                    .font(.caption).foregroundStyle(Palette.sage)
+                            }
+                            if food.preparation.reheated {
+                                Text("Потери витаминов при повторном разогреве учтены там, где есть коэффициенты USDA. Для разных приборов используется одна модель.")
+                                    .font(.caption).foregroundStyle(Palette.muted)
+                            }
+                        } footer: {
+                            Text("Нутриенты пересчитываются по доле базовой порции. Вес сохраняется как ваша отметка, без выдуманного веса готового блюда.")
+                        }
+                    }
+                    Section {
+                        Button { showFoods = true } label: { Label("Каталог блюд и продуктов", systemImage: "books.vertical") }
+                        Button { showManual = true } label: { Label("Записать свою еду", systemImage: "square.and.pencil") }
+                        TextField("Заметка", text: $entry.note, axis: .vertical).lineLimit(2...5)
+                    }
+                    if let kcal = entry.kcal, store.state.members.first(where: { $0.id == entry.memberID })?.hidesEnergyNumbers != true {
+                        Section { Text(L10n.format("Всего: %.0f ккал", kcal)).font(.headline) }
+                    }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Palette.canvas.ignoresSafeArea())
             .navigationTitle("Что я съел").navigationBarTitleDisplayMode(.inline)
+            .onAppear(perform: prepareGroup)
             #if DEBUG
             .onAppear {
                 let args = ProcessInfo.processInfo.arguments
@@ -141,14 +155,11 @@ struct DiaryEntryEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Сохранить") {
-                        entry.timeEstimated = false
-                        if store.saveDiaryEntry(entry) { dismiss() } else { warning = true }
-                    }.disabled(!entry.isValid)
+                    Button("Сохранить", action: save).disabled(!canSave)
                 }
             }
             .sheet(isPresented: $showFoods) {
-                DiaryFoodPicker { recipe in entry.foods.append(DiaryFood(recipe: recipe, servings: store.state.members.first(where: { $0.id == entry.memberID })?.portion ?? 1)) }
+                DiaryFoodPicker(addRecipe: addRecipe, addFood: { entry.foods.append($0) }, enrichFood: enrichFood)
             }
             .sheet(isPresented: $showManual) { ManualDiaryFoodSheet { entry.foods.append($0) } }
             .alert("Проверьте запись", isPresented: $warning) { Button("Готово", role: .cancel) {} } message: {
@@ -156,29 +167,148 @@ struct DiaryEntryEditor: View {
             }
         }
     }
+    private var peopleSection: some View {
+        Section("Кто ел") {
+            ChipFlow(spacing: 7) {
+                ForEach(store.state.members) { member in
+                    let included = eaters.contains(member.id)
+                    Button {
+                        if included {
+                            eaters.remove(member.id)
+                            if entry.memberID == member.id,
+                               let next = store.state.members.first(where: { eaters.contains($0.id) }) { editPerson(next.id) }
+                        } else {
+                            eaters.insert(member.id)
+                            editPerson(member.id)
+                        }
+                    } label: {
+                        Label(member.name, systemImage: included ? "checkmark.circle.fill" : "circle")
+                            .font(.subheadline.weight(.medium)).padding(.horizontal, 10).frame(minHeight: 40)
+                            .foregroundStyle(included ? .white : Palette.ink)
+                            .background(included ? Palette.sage : Palette.paleSage, in: Capsule())
+                    }.buttonStyle(.plain).accessibilityAddTraits(included ? .isSelected : [])
+                }
+            }
+            if eaters.count > 1 {
+                Picker("Чья порция", selection: Binding(get: { entry.memberID }, set: editPerson)) {
+                    ForEach(store.state.members.filter { eaters.contains($0.id) }) { member in
+                        Text(member.name).tag(member.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private func prepareGroup() {
+        guard !initialized else { return }
+        initialized = true
+        guard let slot = store.plannedSlot(for: entry) else { return }
+        plannedSlot = slot
+        for person in store.state.members {
+            if let saved = store.diaryEntry(for: slot, memberID: person.id) {
+                drafts[person.id] = saved
+                originalEaters.insert(person.id)
+            }
+        }
+        drafts[entry.memberID] = entry
+        eaters = originalEaters.isEmpty ? [entry.memberID] : originalEaters
+        if !eaters.contains(entry.memberID), let first = store.state.members.first(where: { eaters.contains($0.id) }) {
+            editPerson(first.id)
+        }
+    }
+
+    private func editPerson(_ id: String) {
+        guard id != entry.memberID, let slot = plannedSlot,
+              let person = store.state.members.first(where: { $0.id == id }) else { return }
+        drafts[entry.memberID] = entry
+        entry = drafts[id] ?? store.diaryDraft(for: slot, member: person)
+        searchQuery = ""
+    }
+
+    private var selectedEntries: [DiaryEntry] {
+        store.state.members.filter { eaters.contains($0.id) }.compactMap { member in
+            member.id == entry.memberID ? entry : drafts[member.id]
+        }
+    }
+
+    private var canSave: Bool {
+        if plannedSlot != nil {
+            return (!eaters.isEmpty || !originalEaters.isEmpty) && selectedEntries.count == eaters.count
+                && selectedEntries.allSatisfy(\.isValid)
+        }
+        return entry.isValid
+    }
+
+    private func save() {
+        if let slot = plannedSlot {
+            let entries = selectedEntries.map { candidate in
+                var updated = candidate
+                if updated.memberID == entry.memberID { updated.timeEstimated = false }
+                return updated
+            }
+            if store.saveMealDiary(entries, in: slot) { dismiss() } else { warning = true }
+        } else {
+            entry.timeEstimated = false
+            if store.saveDiaryEntry(entry) { dismiss() } else { warning = true }
+        }
+    }
+
+    private func foodQuantity(_ title: String, value: Binding<Double>) -> some View {
+        HStack {
+            Text(L10n.text(title))
+            Spacer(minLength: 8)
+            TextField(L10n.text(title), value: value, format: .number.precision(.fractionLength(0...2)))
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 96)
+                .accessibilityLabel(L10n.text(title))
+        }
+    }
+
+    private func addRecipe(_ recipe: Recipe) {
+        let person = store.state.members.first { $0.id == entry.memberID }
+        let portion: Double
+        if let person, let slot = plannedSlot { portion = store.portion(for: person, recipe: recipe, slot: slot) }
+        else { portion = person?.portion ?? 1 }
+        entry.foods.append(DiaryFood(recipe: recipe, servings: portion))
+    }
+
+    private func enrichFood(_ id: String, with product: StoreProduct) {
+        func enrich(_ food: inout DiaryFood) {
+            let details = product.diaryFood()
+            let weight = food.actualWeightGrams
+            food.kcalPerServing = details.kcalPerServing
+            food.nutrientsPerServing = details.nutrientsPerServing
+            food.referenceWeightGrams = details.referenceWeightGrams
+            if let weight { food.setPackageWeight(weight) }
+        }
+        if let index = entry.foods.firstIndex(where: { $0.id == id }) {
+            enrich(&entry.foods[index])
+        } else {
+            for personID in Array(drafts.keys) {
+                guard var draft = drafts[personID], let index = draft.foods.firstIndex(where: { $0.id == id }) else { continue }
+                enrich(&draft.foods[index])
+                drafts[personID] = draft
+            }
+        }
+    }
 }
 
 struct DiaryFoodPicker: View {
-    @EnvironmentObject var store: LadStore
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    let select: (Recipe) -> Void
-    private var recipes: [Recipe] {
-        store.visibleRecipes.filter { !$0.isUnavailable && !$0.isUnplanned &&
-            (query.isEmpty || L10n.text($0.title).localizedCaseInsensitiveContains(query)) }
-    }
+    let addRecipe: (Recipe) -> Void
+    let addFood: (DiaryFood) -> Void
+    let enrichFood: (String, StoreProduct) -> Void
+
     var body: some View {
         NavigationStack {
-            List(recipes) { recipe in
-                Button { select(recipe); dismiss() } label: {
-                    HStack {
-                        RecipePicture(recipe: recipe, thumbnail: true).frame(width: 48, height: 48).clipped().clipShape(RoundedRectangle(cornerRadius: 10))
-                        Text(L10n.text(recipe.title)).foregroundStyle(Palette.ink)
-                    }
-                }
-            }.searchable(text: $query, prompt: "Поиск блюда")
-                .navigationTitle("Что вы съели")
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+            Form {
+                DiaryQuickSearch(query: $query, addRecipe: { addRecipe($0); dismiss() },
+                                 addFood: { addFood($0); dismiss() }, enrichFood: enrichFood, showCatalogue: true)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.canvas.ignoresSafeArea())
+            .navigationTitle("Каталог блюд и продуктов").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
         }
     }
 }

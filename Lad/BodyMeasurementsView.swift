@@ -4,7 +4,9 @@ import SwiftUI
 struct BodyMeasurementsView: View {
     @EnvironmentObject private var store: LadStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var metric = BodyMetric.waist
+    var preferredMetric: BodyMetric? = nil
+    @State private var metric: BodyMetric?
+    private var selectedMetric: BodyMetric { metric ?? preferredMetric ?? .waist }
     @State private var days = 30
     @State private var chartDate: Date?
     @State private var ownerChoice: String?
@@ -14,7 +16,7 @@ struct BodyMeasurementsView: View {
     @State private var exportFailed = false
     private var locale: Locale { Locale(identifier: L10n.languageCode) }
     private var selectedGroup: MeasurementGroup {
-        MeasurementGroup.allCases.first { $0.metrics.contains(metric) } ?? .torso
+        MeasurementGroup.allCases.first { $0.metrics.contains(selectedMetric) } ?? .torso
     }
 
     var body: some View {
@@ -70,13 +72,26 @@ struct BodyMeasurementsView: View {
         let calendar = Calendar.current
         let cutoff = calendar.date(byAdding: .day, value: 1 - days, to: calendar.startOfDay(for: store.now)) ?? store.now
         let period = days == 0 ? entries : entries.filter { $0.measuredAt >= cutoff }
-        let trend = BodyMetricTrend(metric: metric, entries: period)
+        let trend = BodyMetricTrend(metric: selectedMetric, entries: period)
         return LazyVStack(alignment: .leading, spacing: 20) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { ownerLabel(owner); Spacer(minLength: 0); recordButton(owner) }
                 VStack(alignment: .leading, spacing: 9) { ownerLabel(owner); recordButton(owner) }
             }.foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 25))
+
+            NavigationLink {
+                ProgressGalleryView(ownerID: owner.id)
+            } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: "camera").font(.title3).frame(width: 40, height: 40)
+                        .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 12))
+                    Text("Фотографии прогресса").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                        .accessibilityHidden(true)
+                }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18))
+            }.buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("Период сравнения").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)
@@ -87,8 +102,9 @@ struct BodyMeasurementsView: View {
                     Text("Всё время").tag(0)
                 }.pickerStyle(.segmented)
             }
+            movementSummary(period, owner: owner)
             metricOverview(entries: entries, period: period)
-            metricChart(trend, latest: entries.last { $0[metric] != nil }, profileWeight: owner.weightKg)
+            metricChart(trend, latest: entries.last { $0[selectedMetric] != nil }, profileWeight: owner.weightKg)
                 .padding(15).background(.white, in: RoundedRectangle(cornerRadius: 22))
 
             HStack(alignment: .firstTextBaseline) {
@@ -107,7 +123,14 @@ struct BodyMeasurementsView: View {
     }
 
     private func ownerLabel(_ owner: FamilyMember) -> some View {
-        Label(owner.name, systemImage: "lock.shield").font(.system(.title3, design: .serif, weight: .semibold))
+        VStack(alignment: .leading, spacing: 4) {
+            Label(owner.name, systemImage: "lock.shield").font(.system(.title3, design: .serif, weight: .semibold))
+            if let weight = owner.weightKg {
+                Button { metric = .weight } label: {
+                    Text(BodyMetric.weight.text(weight)).font(.caption.weight(.medium)).monospacedDigit()
+                }.buttonStyle(.plain).accessibilityLabel(L10n.format("Текущий вес: %@", BodyMetric.weight.text(weight)))
+            }
+        }
     }
 
     private func recordButton(_ owner: FamilyMember) -> some View {
@@ -118,6 +141,50 @@ struct BodyMeasurementsView: View {
                 .padding(.horizontal, 13).padding(.vertical, 10)
                 .foregroundStyle(Palette.ink).background(Palette.paleSage, in: Capsule())
         }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func movementSummary(_ period: [BodyMeasurement], owner: FamilyMember) -> some View {
+        let changes = BodyMetric.allCases.compactMap { item in
+            BodyMetricTrend(metric: item, entries: period).change.map { (metric: item, value: $0) }
+        }
+        if !changes.isEmpty {
+            let changed = changes.filter { BodyChange($0.value) != .stable }
+            let increasing = changed.filter { BodyChange($0.value) == .increased }
+            let decreasing = changed.filter { BodyChange($0.value) == .decreased }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("За выбранный период").font(.system(.headline, design: .serif))
+                if changed.isEmpty {
+                    Label("Без заметных изменений", systemImage: "equal").font(.subheadline)
+                } else {
+                    ChipFlow(spacing: 7) {
+                        if !increasing.isEmpty {
+                            Label(L10n.format("Выросло: %d", increasing.count), systemImage: "arrow.up.right")
+                                .padding(.horizontal, 9).padding(.vertical, 6)
+                                .background(Palette.peach, in: Capsule())
+                        }
+                        if !decreasing.isEmpty {
+                            Label(L10n.format("Снизилось: %d", decreasing.count), systemImage: "arrow.down.right")
+                                .padding(.horizontal, 9).padding(.vertical, 6)
+                                .background(Palette.paleSage, in: Capsule())
+                        }
+                    }.font(.caption.weight(.semibold))
+                    if let weight = changes.first(where: { $0.metric == .weight }),
+                       let onTrack = BodyChange(weight.value).matchesWeightGoal(owner) {
+                        Button {
+                            metric = .weight
+                        } label: {
+                            Label(L10n.format(onTrack ? "Вес %@ · по направлению к цели" : "Вес %@ · в обратную сторону",
+                                              BodyMetric.weight.text(weight.value, signed: true)),
+                                  systemImage: onTrack ? "scope" : "arrow.uturn.backward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(onTrack ? Palette.sage : Palette.terracotta)
+                                .multilineTextAlignment(.leading)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 18))
+        }
     }
 
     private func metricOverview(entries: [BodyMeasurement], period: [BodyMeasurement]) -> some View {
@@ -132,18 +199,23 @@ struct BodyMeasurementsView: View {
             if group != .weight {
                 let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 13))
                 layout {
-                    MeasurementDiagram(selected: metric, metrics: items)
+                    let directions = Dictionary(uniqueKeysWithValues: items.compactMap { item in
+                        BodyMetricTrend(metric: item, entries: period).change.map { (item, BodyChange($0)) }
+                    })
+                    MeasurementDiagram(selected: selectedMetric, metrics: items, directions: directions)
                         .frame(width: 106).frame(minHeight: 200)
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(items) { item in metricRow(item, entries: entries, period: period) }
                     }.frame(maxWidth: .infinity).layoutPriority(1)
                 }
-                if let tapePlacement = metric.tapePlacement {
+                if let tapePlacement = selectedMetric.tapePlacement {
                     Label(L10n.text(tapePlacement), systemImage: "ruler")
                         .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                } else if metric == .thigh {
+                } else if selectedMetric == .thigh {
                     Text("В прежних записях сторона не указана.").font(.caption).foregroundStyle(Palette.muted)
                 }
+            } else {
+                metricRow(.weight, entries: entries, period: period)
             }
         }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 23))
     }
@@ -151,7 +223,7 @@ struct BodyMeasurementsView: View {
     private func metricRow(_ item: BodyMetric, entries: [BodyMeasurement], period: [BodyMeasurement]) -> some View {
         let recent = entries.last { $0[item] != nil }?[item]
         let change = BodyMetricTrend(metric: item, entries: period).change
-        let isSelected = item == metric
+        let isSelected = item == selectedMetric
         return Button { metric = item } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
@@ -180,7 +252,10 @@ struct BodyMeasurementsView: View {
         Text(item.text(latest)).font(.caption.weight(.semibold)).monospacedDigit()
             .accessibilityLabel(L10n.format("Последний замер: %@", item.text(latest)))
         if let change {
-            Text(item.text(change, signed: true)).font(.caption2).monospacedDigit().foregroundStyle(Palette.muted)
+            let direction = BodyChange(change)
+            Label(item.text(change, signed: true), systemImage: direction.symbol)
+                .font(.caption2.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(direction == .increased ? Palette.terracotta : direction == .decreased ? Palette.sage : Palette.muted)
                 .accessibilityLabel(L10n.format("%@ за период", item.text(change, signed: true)))
         }
     }
@@ -195,25 +270,25 @@ struct BodyMeasurementsView: View {
             points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
         }
         return VStack(alignment: .leading, spacing: 11) {
-            Text(L10n.text(metric.title)).font(.system(.title3, design: .serif, weight: .semibold)).foregroundStyle(Palette.ink)
+            Text(L10n.text(selectedMetric.title)).font(.system(.title3, design: .serif, weight: .semibold)).foregroundStyle(Palette.ink)
             if let first = points.first, let last = points.last {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: 10) { chartValue(last, change: trend.change) }
                     VStack(alignment: .leading, spacing: 6) { chartValue(last, change: trend.change) }
                 }
                 if trend.change != nil {
-                    Text(L10n.format("Первый и последний замер за период: %@ → %@", metric.text(first.value), metric.text(last.value)))
+                    Text(L10n.format("Первый и последний замер за период: %@ → %@", selectedMetric.text(first.value), selectedMetric.text(last.value)))
                         .font(.caption).foregroundStyle(Palette.muted)
                 }
                 let datePadding: TimeInterval = first.date == last.date ? 43_200 : 0
                 Chart {
                     ForEach(points) { point in
                         AreaMark(x: .value(L10n.text("Дата"), point.date), yStart: .value("", bottom),
-                                 yEnd: .value(L10n.text(metric.title), point.value))
+                                 yEnd: .value(L10n.text(selectedMetric.title), point.value))
                             .foregroundStyle(.linearGradient(colors: [Palette.sage.opacity(0.30), .clear], startPoint: .top, endPoint: .bottom))
-                        LineMark(x: .value(L10n.text("Дата"), point.date), y: .value(L10n.text(metric.title), point.value))
+                        LineMark(x: .value(L10n.text("Дата"), point.date), y: .value(L10n.text(selectedMetric.title), point.value))
                             .foregroundStyle(Palette.sage).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        PointMark(x: .value(L10n.text("Дата"), point.date), y: .value(L10n.text(metric.title), point.value))
+                        PointMark(x: .value(L10n.text("Дата"), point.date), y: .value(L10n.text(selectedMetric.title), point.value))
                             .foregroundStyle(point.id == highlighted?.id ? Palette.terracotta : Palette.sage)
                             .symbolSize(point.id == highlighted?.id ? 72 : 28)
                     }
@@ -235,17 +310,17 @@ struct BodyMeasurementsView: View {
                 .frame(height: 159)
                 if let highlighted {
                     let day = highlighted.date.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
-                    Text("\(day) · \(metric.text(highlighted.value))").font(.caption.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text("\(day) · \(selectedMetric.text(highlighted.value))").font(.caption.weight(.semibold)).foregroundStyle(Palette.ink)
                 } else {
                     Text(L10n.format("Замеров за период: %d", points.count)).font(.caption).foregroundStyle(Palette.muted)
                 }
             } else {
                 Label("За этот период нет измерений.", systemImage: "chart.xyaxis.line").font(.subheadline).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                if let latest, let value = latest[metric] {
-                    Text(L10n.format("Последний замер: %@", metric.text(value))).font(.caption).foregroundStyle(Palette.muted)
-                } else if metric == .weight, let profileWeight {
-                    Text(L10n.format("В профиле: %@ · без даты измерения", metric.text(profileWeight)))
+                if let latest, let value = latest[selectedMetric] {
+                    Text(L10n.format("Последний замер: %@", selectedMetric.text(value))).font(.caption).foregroundStyle(Palette.muted)
+                } else if selectedMetric == .weight, let profileWeight {
+                    Text(L10n.format("В профиле: %@ · без даты измерения", selectedMetric.text(profileWeight)))
                         .font(.caption).foregroundStyle(Palette.muted)
                 }
             }
@@ -253,9 +328,9 @@ struct BodyMeasurementsView: View {
     }
 
     @ViewBuilder private func chartValue(_ last: BodyMetricTrend.Point, change: Double?) -> some View {
-        Text(metric.text(last.value)).font(.system(.largeTitle, design: .serif, weight: .semibold)).monospacedDigit()
+        Text(selectedMetric.text(last.value)).font(.system(.largeTitle, design: .serif, weight: .semibold)).monospacedDigit()
         if let change {
-            Text(L10n.format("%@ за период", metric.text(change, signed: true)))
+            Text(L10n.format("%@ за период", selectedMetric.text(change, signed: true)))
                 .font(.caption.weight(.semibold)).foregroundStyle(Palette.sage)
                 .padding(.horizontal, 8).padding(.vertical, 5).background(Palette.paleSage, in: Capsule())
         }

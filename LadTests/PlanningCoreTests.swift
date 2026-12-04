@@ -4,6 +4,95 @@ import SwiftUI
 @testable import Lad
 
 final class PlanningCoreTests: XCTestCase {
+    func testProgressPhotoCopiesAreOwnerScopedAndCanBeRemoved() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let owner = ProgressPhotoLibrary(ownerID: "owner", directory: { folder })
+        let other = ProgressPhotoLibrary(ownerID: "family-member", directory: { folder })
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 2200, height: 1200)).image { context in
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2200, height: 1200))
+        }
+        XCTAssertTrue(try owner.list().isEmpty)
+        XCTAssertThrowsError(try owner.save(Data("invalid".utf8)))
+        try owner.save(XCTUnwrap(image.pngData()))
+        let photos = try owner.list()
+        XCTAssertEqual(photos.count, 1)
+        let photo = try XCTUnwrap(photos.first)
+        XCTAssertEqual(photo.image(maxPixels: 1600)?.width, 1600)
+        XCTAssertEqual(photo.image(maxPixels: 420)?.width, 420)
+        XCTAssertTrue(try other.list().isEmpty)
+        XCTAssertThrowsError(try other.remove(photo.id))
+        try owner.remove(photo.id)
+        XCTAssertTrue(try owner.list().isEmpty)
+    }
+
+    func testNutrientSummarySeparatesUpperLimitAndSmallSample() {
+        func band(_ ratio: Double, _ covered: Bool = true, limit: Bool = false) -> WeekSummaryCard.Band {
+            WeekSummaryCard.Band(row: .init(key: "vitamin_d", ratio: ratio, hasCoverage: covered, exceedsLimit: limit))
+        }
+        XCTAssertEqual(band(0.49), .low)
+        XCTAssertEqual(band(0.49, false), .incomplete)
+        XCTAssertEqual(band(1.0), .close)
+        XCTAssertEqual(band(1.21), .high)
+        XCTAssertEqual(band(5, false, limit: true), .high)
+        var member = FamilyMember.profileDraft(name: "Owner")
+        XCTAssertNil(member.energySex)
+        XCTAssertTrue(NutrientNorms.upperLimits(for: member).isEmpty)
+        member.ageYears = 60
+        XCTAssertEqual(NutrientNorms.upperLimits(for: member)["calcium"], 2000)
+        XCTAssertNil(NutrientNorms.upperLimits(for: member)["vitamin_a"])
+    }
+
+    @MainActor func testCustomRestrictionsCheckAlternativesAndParticipant() throws {
+        let store = LadStore()
+        store.state = .initial()
+        var member = store.state.members[0]
+        member.excludedIngredients = ["помидоры", "лук"]
+        store.updateMember(member)
+        let meal = store.slot(0, 0)
+        let dish = Recipe(id: "ingredients", title: "", caption: "", image: "", cuisine: "", minutes: 1,
+                          kcal: 350, protein: nil, allergens: [],
+                          ingredients: [
+                            Ingredient(name: "Рис", amount: 100, unit: "г", category: "", alternatives: ["Томаты черри"]),
+                            Ingredient(name: "Лукум", amount: 1, unit: "г", category: ""),
+                            Ingredient(name: "Тахини", amount: 1, unit: "г", category: "")
+                          ], steps: ["Cook"], allergensVerified: true)
+        XCTAssertEqual(dish.restrictionMatches(for: member), ["помидоры"])
+        XCTAssertTrue(dish.requiresCompositionCheck(for: member))
+        XCTAssertTrue(dish.knownAllergens.contains("Кунжут"))
+        XCTAssertNotNil(store.incompatibility(meal, recipe: dish))
+        XCTAssertTrue(dish.restrictionMatches(for: store.state.members[1]).isEmpty)
+    }
+
+    @MainActor func testFamilyMealEditsCommitTogetherAndSnackDoesNotMarkBreakfast() throws {
+        let store = LadStore()
+        store.state = .initial()
+        store.refreshClock(store.state.startDate)
+        let slot = store.slot(0, 0)
+        let people = Array(store.state.members.prefix(2))
+        XCTAssertEqual(people.count, 2)
+        let entries = people.map { person -> DiaryEntry in
+            var entry = store.diaryDraft(for: slot, member: person)
+            entry.foods = [DiaryFood(title: "Food", kcal: 250)]
+            return entry
+        }
+        var invalid = entries
+        invalid[1].foods[0].servings = -1
+        XCTAssertFalse(store.saveMealDiary(invalid, in: slot))
+        XCTAssertTrue(store.diary.isEmpty)
+        XCTAssertTrue(store.saveMealDiary(entries, in: slot))
+        XCTAssertEqual(store.diary.count, 2)
+        XCTAssertTrue(people.allSatisfy { store.hasEaten(slot, member: $0) })
+        var snack = entries[0]
+        snack.mealKind = 3
+        XCTAssertTrue(store.saveMealDiary([snack], in: slot))
+        XCTAssertFalse(people.contains { store.hasEaten(slot, member: $0) })
+        XCTAssertEqual(store.diary.count, 1)
+        XCTAssertEqual(store.diary.first?.mealKind, 3)
+        XCTAssertNil(store.diary.first?.planKey)
+    }
+
     @MainActor func testFirstLaunchDraftRestoresPartialValuesAndFormPosition() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -17,6 +106,8 @@ final class PlanningCoreTests: XCTestCase {
         session.begin(.profileDraft(name: invitation.memberName), invitation: invitation)
         var draft = try XCTUnwrap(session.draft)
         draft.member.allergies = ["Молоко"]
+        draft.member.planningGoal = .economy
+        draft.excludedIngredientsText = "помидоры, "
         draft.age = "3"
         draft.weight = "68,"
         draft.measurements = [.waist: "75,5", .leftArm: "30,"]
@@ -3699,6 +3790,58 @@ extension PlanningCoreTests {
         store.fillTodayMenu()
         XCTAssertEqual(store.slot(0, 2).recipeID, plain.id)
         XCTAssertEqual(store.slot(0, 2).recipeChosenManually, true)
+    }
+
+    @MainActor func testMenuPrioritiesUseKnownNutrientGapsAndDiaryEntries() throws {
+        let store = LadStore()
+        store.state = .initial()
+        store.refreshClock(store.state.startDate)
+        var member = portionProfile()
+        member.id = "anna"
+        member.planningGoal = .energy
+        member.energySex = nil
+        store.state.members = [member]
+        store.state.selectedMemberID = member.id
+        let norms = try XCTUnwrap(NutrientNorms.daily(for: member))
+        func dish(_ id: String, keys: Set<String>) -> Recipe {
+            var recipe = Recipe(id: id, title: id, caption: "", image: "", cuisine: "", minutes: 20,
+                                kcal: 500, protein: nil, allergens: [],
+                                ingredients: [Ingredient(name: "Рис", amount: 100, unit: "г", category: "Крупы")],
+                                steps: ["Cook"], allergensVerified: true, mealKinds: [2])
+            recipe.nutrients = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
+                norms[key].map { (key, NutrientValue(amount: $0, unit: NutrientNorms.units[key] ?? "", source: "test", coverage: 1)) }
+            })
+            return recipe
+        }
+        let energy = dish("priority-energy", keys: MealPlanningGoal.energy.nutrientKeys)
+        let week = DemoState.weekNumber(store.state.startDate)
+        let focusID = try XCTUnwrap((0..<500).map { "priority-focus-\($0)" }.first {
+            MenuVariety.weekShuffle(recipeID: $0, kind: 2, week: week) ==
+                MenuVariety.weekShuffle(recipeID: energy.id, kind: 2, week: week)
+        })
+        let focus = dish(focusID, keys: MealPlanningGoal.focus.nutrientKeys)
+        let course = LadCourse(id: "priorities", titleRu: "Курс", titleEn: "Course", summaryRu: "", summaryEn: "",
+                               category: "home", access: "free", status: "published",
+                               recipeIDs: [energy.id, focus.id], days: nil, suggestedPairs: nil)
+        store.replaceCatalogForTesting(recipes: [energy, focus], courses: [course])
+        store.state.activeCourseIDs = [course.id]
+        for index in store.state.slots.indices where store.state.slots[index].day == 0 {
+            store.state.slots[index].recipeID = Recipe.unplanned.id
+            store.state.slots[index].memberIDs = [member.id]
+            store.state.slots[index].recipeChosenManually = nil
+            store.state.slots[index].extraRecipeIDs = []
+        }
+        store.fillTodayMenu()
+        XCTAssertEqual(store.slot(0, 2).recipeID, energy.id)
+        store.state.members[0].planningGoal = .focus
+        store.fillTodayMenu()
+        XCTAssertEqual(store.slot(0, 2).recipeID, focus.id)
+        store.state.members[0].planningGoal = .energy
+        let recorded = DiaryFood(title: "Logged meal", kcal: 500, nutrients: energy.nutrients)
+        store.state.diaryEntries = [DiaryEntry(memberID: member.id, memberName: member.name,
+                                               eatenAt: store.state.startDate, mealKind: 0, foods: [recorded])]
+        store.fillTodayMenu()
+        XCTAssertEqual(store.slot(0, 2).recipeID, focus.id)
     }
 
     @MainActor func testRegenerationPreservesSnackOptInAndCannotSwapItWithLunch() throws {

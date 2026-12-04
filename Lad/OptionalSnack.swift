@@ -102,29 +102,3 @@ extension LadStore {
         return nil
     }
 }
-
-struct OptionalSnackControl: View {
-    @EnvironmentObject var store: LadStore
-    let day: Int
-    @State private var warning: String?
-    private var enabled: Bool { store.preLunchSnack(on: day)?.memberIDs.contains(store.currentMember.id) == true }
-    private var eaten: Bool { store.state.eatenIDs.contains("\(day)-3-\(store.currentMember.id)") }
-    var body: some View {
-        if store.offersPreLunchSnack {
-            Toggle(isOn: Binding(get: { enabled }, set: {
-                warning = store.setPreLunchSnack($0, on: day, memberID: store.currentMember.id)
-            })) {
-                Label("Перекус, если не наелись", systemImage: "carrot")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }.tint(Palette.sage).disabled(day < store.currentDay || eaten)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Palette.paleSage.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
-                .alert(L10n.text("Перекус"), isPresented: Binding(get: { warning != nil }, set: { if !$0 { warning = nil } })) {
-                    Button("Понятно", role: .cancel) { warning = nil }
-                } message: { Text(warning ?? "") }
-        }
-    }
-}

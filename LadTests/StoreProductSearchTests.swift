@@ -16,13 +16,24 @@ final class StoreProductSearchTests: XCTestCase {
         XCTAssertNil(StoreProductSearch.grams(3, unit: "יחידה"))
     }
 
+    func testCommonSnackQueriesUseMarketLanguage() {
+        XCTAssertEqual(StoreProductSearch.Term(query: "Чип")?.query(for: "IL"), "תפוציפס")
+        XCTAssertEqual(StoreProductSearch.Term(query: "чипсы")?.query(for: "UA"), "чипси")
+        XCTAssertEqual(StoreProductSearch.Term(query: "Шоколад")?.query(for: "IL"), "שוקולד")
+        XCTAssertEqual(StoreProductSearch.Term(query: "йогурт")?.query(for: ""), "yogurt")
+        XCTAssertNil(StoreProductSearch.Term(query: "Snickers"))
+    }
+
     func testWholePackageIsOneServing() {
         let bar = StoreProduct(id: "x", title: "Snickers 50g", grams: 50, kcal100: 480, protein100: 8, fat100: 23, carbs100: 60, source: "Novus")
-        let food = bar.diaryFood()
+        var food = bar.diaryFood()
         XCTAssertEqual(food.kcal ?? 0, 240, accuracy: 0.01)
         XCTAssertEqual(food.nutrients["protein"]?.amount ?? 0, 4, accuracy: 0.01)
         XCTAssertEqual(food.actualWeightGrams, 50)
         XCTAssertTrue(food.isValid)
+        food.setPackageWeight(25)
+        XCTAssertEqual(food.servings, 0.5, accuracy: 0.001)
+        XCTAssertEqual(food.kcal ?? 0, 120, accuracy: 0.01)
         let loose = StoreProduct(id: "y", title: "Орехи", kcal100: 600, source: "Novus").diaryFood()
         XCTAssertEqual(loose.kcal ?? 0, 600, accuracy: 0.01)
         XCTAssertTrue(loose.title.hasSuffix("100 г"))
