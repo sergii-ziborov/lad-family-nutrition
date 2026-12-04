@@ -168,6 +168,7 @@ extension LadStore {
     func cloudSnapshot() -> PersonalCloudSnapshot {
         var payload = state
         payload.weightEntries = nil
+        payload.phoneProfiles = nil
         return PersonalCloudSnapshot(state: payload, modifiedAt: personalStateModifiedAt, deviceID: localAccountID,
                                      language: UserDefaults.standard.string(forKey: L10n.languageKey) ?? "system")
     }
@@ -225,6 +226,10 @@ extension LadStore {
                 let current = cloudSnapshot()
                 var final = PersonalCloudSnapshot.merge(current, merged)
                 final.state.weightEntries = state.weightEntries
+                final.state.phoneProfiles = state.phoneProfiles
+                if let owner = state.phoneOwner, !final.state.members.contains(where: { $0.id == owner.id }) {
+                    final.state.members.append(owner)
+                }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
                 if try encoder.encode(final.state) != encoder.encode(state) {

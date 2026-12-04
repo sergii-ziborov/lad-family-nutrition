@@ -15,12 +15,15 @@ extension EnvironmentValues {
     @StateObject private var store = LadStore()
     @StateObject private var purchases = AppPurchases.shared
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(L10n.languageKey) private var language = "system"
     @State private var showsSplash = true
+    @State private var phoneInvite: FamilyPhoneInvite?
+    @State private var inviteFailed = false
     var body: some Scene {
         WindowGroup {
             ZStack {
-                AppShell()
-                    .environmentObject(store)
+                if store.state.requiresProfileSetup { ProfileSetupView(openInvitation: openInvitation) }
+                else { AppShell(openInvitation: openInvitation) }
                 if showsSplash {
                     LaunchSplash()
                         .transition(.opacity.combined(with: .scale(scale: 1.04)))
@@ -32,10 +35,17 @@ extension EnvironmentValues {
                         }
                 }
             }
+            .onOpenURL { url in
+                if url.isFileURL && url.pathExtension.lowercased() == FamilyPhoneInvite.fileExtension { openInvitation(url) }
+            }
+            .sheet(item: $phoneInvite) { invite in PhoneInvitationSheet(invite: invite) }
+            .alert("Не удалось открыть приглашение", isPresented: $inviteFailed) { Button("Готово", role: .cancel) {} }
+            .environmentObject(store)
+            .environment(\.locale, Locale(identifier: language == "system" ? L10n.languageCode : language))
             .tint(Palette.sage)
             .preferredColorScheme(.light)
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
+                if phase == .active && !store.state.requiresProfileSetup {
                     store.refreshClock(); store.personalServicesForeground()
                     Task {
                         await purchases.refreshEntitlements()
@@ -44,7 +54,8 @@ extension EnvironmentValues {
                     }
                 }
             }
-            .task {
+            .task(id: store.state.requiresProfileSetup) {
+                guard !store.state.requiresProfileSetup else { return }
                 store.startPersonalServices()
                 await purchases.start()
                 await store.refreshCourseCatalog()
@@ -52,17 +63,23 @@ extension EnvironmentValues {
                 await store.refreshReferencePrices(announce: false)
             }
             .onChange(of: purchases.catalogProof) { _, proof in
+                guard !store.state.requiresProfileSetup else { return }
                 if proof == nil { store.returnToFreeCatalog() }
                 Task { await store.refreshCourseCatalog() }
             }
         }
     }
+
+    private func openInvitation(_ url: URL) {
+        do { phoneInvite = try FamilyPhoneInvite.open(url) }
+        catch { inviteFailed = true }
+    }
 }
 
 struct AppShell: View {
     @EnvironmentObject var store: LadStore
-    @AppStorage(L10n.languageKey) private var language = "system"
     @State private var selected = 0
+    let openInvitation: (URL) -> Void
     private var screenshotRecipe: Recipe? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -84,6 +101,7 @@ struct AppShell: View {
     private var screenshotMember: FamilyMember? {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--screenshot-profile") { return store.state.members.first }
+        if ProcessInfo.processInfo.arguments.contains("--screenshot-family-member") { return store.state.members.dropFirst().first }
         #endif
         return nil
     }
@@ -94,7 +112,8 @@ struct AppShell: View {
         #endif
         return nil
     }
-    init() {
+    init(openInvitation: @escaping (URL) -> Void) {
+        self.openInvitation = openInvitation
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let index = args.firstIndex(of: "--screenshot-tab"), args.indices.contains(index + 1),
@@ -113,7 +132,7 @@ struct AppShell: View {
                 else if screenshotPage == "leftovers" { PreparedFoodView() }
                 else if screenshotPage == "ingredient" { IngredientDetailView(name: "Йогурт греческий") }
                 else if screenshotPage == "price-editor" { IngredientPriceEditor(name: "Йогурт греческий") }
-                else if screenshotPage == "weight" { WeightHistoryView() }
+                else if screenshotPage == "weight" { BodyMeasurementsView() }
                 else if screenshotPage == "legal" { LegalDocumentView(page: .privacy) }
                 else if screenshotPage == "stats" { NutritionStatsView() }
                 else if screenshotPage == "paywall" { FullFamilySheet() }
@@ -129,7 +148,7 @@ struct AppShell: View {
             NavigationStack { ShoppingView() }.tabItem { Label("Продукты", systemImage: "refrigerator") }.tag(3)
             NavigationStack {
                 if let screenshotMember { MemberEditor(member: screenshotMember) }
-                else { FamilyView() }
+                else { FamilyView(openInvitation: openInvitation) }
             }.tabItem { Label("Семья", systemImage: "person.2") }.tag(4)
         }
         .toolbarBackground(.visible, for: .tabBar)
@@ -137,7 +156,6 @@ struct AppShell: View {
             if selected == 2 { CatalogAdvertisement() }
         }
         .toolbarBackground(Palette.canvas, for: .tabBar)
-        .environment(\.locale, Locale(identifier: language == "system" ? L10n.languageCode : language))
         .environment(\.openCatalogueTab) { selected = 2 }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in
             store.refreshClock(date)
@@ -146,6 +164,7 @@ struct AppShell: View {
             store.refreshClock()
         }
     }
+
 }
 
 struct MenuSourceEmptyState: View {
@@ -352,6 +371,8 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L10n.text("Сегодня"))
                     .font(.system(size: 30, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                Text(L10n.format("Дневник · %@", store.currentMember.name))
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage).lineLimit(1)
                 Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide)
                     .locale(Locale(identifier: L10n.languageCode))))
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)

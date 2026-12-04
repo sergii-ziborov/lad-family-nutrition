@@ -181,9 +181,10 @@ struct PersonalCloudSnapshot: Codable {
         }
         result.state.preparedDishes = batches.values.sorted { $0.id < $1.id }
         result.state.ingredientPrices = FoodCost.merge(local.state.ingredientPrices ?? [], remote.state.ingredientPrices ?? [])
-        // Weight history stays on this device, including when an older pilot
+        // Measurements and profile ownership stay on this device, including when an older pilot
         // cloud snapshot is applied. It is never part of a CloudKit upload.
         result.state.weightEntries = local.state.weightEntries
+        result.state.phoneProfiles = local.state.phoneProfiles
         result.state.activeCourseIDs = CourseAliases.canonical(result.state.activeCourseIDs ?? [CourseAliases.mediterranean])
         // Reconcile meal marks against merged facts, including removed facts.
         for slot in result.state.slots {

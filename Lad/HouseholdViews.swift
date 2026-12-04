@@ -1,8 +1,8 @@
 import SwiftUI
-import Charts
 
 struct FamilyView: View {
     @EnvironmentObject var store: LadStore
+    let openInvitation: (URL) -> Void
     @State private var newName = ""
     @State private var showAdd = false
     @State private var selectedPerson: FamilyMember?
@@ -11,6 +11,7 @@ struct FamilyView: View {
     @State private var showMealTimes = false
     @State private var showSettings = false
     @State private var showFullFamily = false
+    @State private var showInviteImporter = false
     @ObservedObject private var purchases = AppPurchases.shared
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -33,13 +34,19 @@ struct FamilyView: View {
                         .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
                 }.buttonStyle(.plain).foregroundStyle(Palette.sage)
-                SectionHeading(title: "Люди", trailing: L10n.format("%d ПРОФИЛЯ", store.state.members.count))
-                NavigationLink { WeightHistoryView() } label: {
-                    Label("Вес и динамика", systemImage: "chart.xyaxis.line")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.sage)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                NavigationLink { BodyMeasurementsView() } label: {
+                    HStack(spacing: 13) {
+                        Image(systemName: "ruler").font(.title3).frame(width: 43, height: 43)
+                            .foregroundStyle(Palette.ink).background(Palette.paleSage, in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Мои замеры").font(.system(.title3, design: .serif, weight: .semibold))
+                            Text("Вес, обхваты и динамика").font(.caption).foregroundStyle(Palette.paleSage)
+                        }
+                        Spacer(minLength: 6)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }.foregroundStyle(.white).padding(15).background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 19))
                 }.buttonStyle(.plain)
+                SectionHeading(title: "Люди", trailing: L10n.format("%d ПРОФИЛЯ", store.state.members.count))
                 ForEach(Array(store.state.members.enumerated()), id: \.element.id) { index, member in
                     Button { selectedPerson = member } label: {
                         HStack(spacing: 14) {
@@ -47,10 +54,16 @@ struct FamilyView: View {
                                 .frame(width: 50, height: 50)
                                 .background([Palette.paleSage, Palette.peach, Color(red: 0.87, green: 0.84, blue: 0.73)][index % 3], in: Circle())
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(member.name).font(.system(size: 18, weight: .semibold, design: .serif))
+                                HStack(spacing: 7) {
+                                    Text(member.name).font(.system(size: 18, weight: .semibold, design: .serif))
+                                    if store.state.phoneOwner?.id == member.id {
+                                        Image(systemName: "iphone.gen3").font(.caption).foregroundStyle(Palette.sage)
+                                            .accessibilityLabel(L10n.text("Владелец телефона"))
+                                    }
+                                }
                                 Text([member.ageLabel, L10n.text(member.goal)].compactMap { $0 }.joined(separator: " · "))
                                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                                if let height = member.heightCm, let weight = member.weightKg {
+                                if store.state.phoneOwner?.id == member.id, let height = member.heightCm, let weight = member.weightKg {
                                     Text(L10n.format("Рост %.0f см · вес %.1f кг", height, weight))
                                         .font(.system(size: 11)).foregroundStyle(Palette.muted)
                                 }
@@ -73,6 +86,10 @@ struct FamilyView: View {
                     Label("Добавить человека", systemImage: "plus.circle.fill")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.sage)
                 }
+                Button { showInviteImporter = true } label: {
+                    Label("Открыть приглашение", systemImage: "envelope.open")
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.sage)
+                }
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
                         Image(systemName: "iphone.gen3").foregroundStyle(Palette.sage)
@@ -86,8 +103,10 @@ struct FamilyView: View {
                         Label(warning, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 11)).foregroundStyle(Palette.terracotta)
                     }
-                    Text(L10n.text(store.familyCloudStatus)).font(.system(size: 11)).foregroundStyle(Palette.sage)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !ReleasePolicy.isStoreRelease {
+                        Text(L10n.text(store.familyCloudStatus)).font(.system(size: 11)).foregroundStyle(Palette.sage)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white, in: RoundedRectangle(cornerRadius: 19))
                 VStack(alignment: .leading, spacing: 10) {
@@ -137,6 +156,9 @@ struct FamilyView: View {
                 }
             }.padding(.horizontal, 21).padding(.top, 20).padding(.bottom, 35)
         }.background(Palette.canvas.ignoresSafeArea())
+            .fileImporter(isPresented: $showInviteImporter, allowedContentTypes: [FamilyPhoneInvite.fileType]) { result in
+                if case .success(let url) = result { openInvitation(url) }
+            }
             .sheet(item: $selectedPerson) { member in MemberEditor(member: member) }
             .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
             .sheet(isPresented: $showFullFamily) { FullFamilySheet() }
@@ -273,11 +295,11 @@ struct LanguageSettingsSheet: View {
                 } footer: {
                     Text(L10n.text(ReleasePolicy.isStoreRelease
                          ? "Экспортируйте записи через «Поделиться»."
-                         : "Меню, продукты и дневник — в вашем iCloud. Вес — на iPhone. Выключение сохраняет данные."))
+                         : "Меню, продукты и дневник — в вашем iCloud. Замеры остаются на этом iPhone."))
                 }
                 Section {
                     NavigationLink { FoodDiaryReport() } label: { Label("Дневник, отчёты и CSV", systemImage: "square.and.arrow.up") }
-                    NavigationLink { WeightHistoryView() } label: { Label("Вес и динамика", systemImage: "chart.xyaxis.line") }
+                    NavigationLink { BodyMeasurementsView() } label: { Label("Мои замеры", systemImage: "ruler") }
                 }
                 Section("О приложении") {
                     ForEach(LegalPage.allCases) { page in
@@ -371,147 +393,6 @@ struct LegalDocumentView: View {
     }
 }
 
-struct WeightHistoryView: View {
-    @EnvironmentObject var store: LadStore
-    @State private var personID = ""
-    @State private var days = 90
-    @State private var editing: WeightEntry?
-    @State private var deletion: WeightEntry?
-    @State private var export: DiaryExport?
-    @State private var exportFailed = false
-    private var member: FamilyMember { store.state.members.first { $0.id == personID } ?? store.currentMember }
-    private var all: [WeightEntry] { WeightJournal.entries(store.state, memberID: member.id) }
-    private var points: [WeightEntry] {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: .now)) ?? .now
-        return days == 0 ? all : all.filter { $0.measuredAt >= cutoff }
-    }
-    private var yDomain: ClosedRange<Double> {
-        let minimum = points.map(\.kilograms).min() ?? 0
-        let maximum = points.map(\.kilograms).max() ?? 1
-        let padding = max(1, (maximum - minimum) * 0.15)
-        return max(0, minimum - padding)...(maximum + padding)
-    }
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Picker("Человек", selection: $personID) {
-                    ForEach(store.state.members) { Text($0.name).tag($0.id) }
-                }.pickerStyle(.menu)
-                Picker("Период", selection: $days) {
-                    Text("7 дней").tag(7); Text("30 дней").tag(30); Text("90 дней").tag(90); Text("Всё время").tag(0)
-                }.pickerStyle(.segmented)
-                if let last = all.last {
-                    Text(L10n.format("%.1f кг", last.kilograms)).font(.system(size: 36, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
-                    Text(last.measuredAt.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(Locale(identifier: L10n.languageCode)))).font(.caption).foregroundStyle(Palette.muted)
-                }
-                if points.isEmpty {
-                    Text(L10n.text(all.isEmpty ? "Пока нет измерений. Запишите вес — история появится на графике." : "За этот период нет измерений."))
-                        .font(.system(size: 15)).foregroundStyle(Palette.muted)
-                    if all.isEmpty, let weight = member.weightKg {
-                        Text(L10n.format("В профиле: %.1f кг. Дата этого измерения неизвестна; в историю оно не добавлено.", weight))
-                            .font(.caption).foregroundStyle(Palette.muted)
-                    }
-                } else {
-                    Chart(points) { point in
-                        LineMark(x: .value(L10n.text("Дата"), point.measuredAt), y: .value(L10n.text("Вес, кг"), point.kilograms))
-                            .foregroundStyle(Palette.sage).interpolationMethod(.linear)
-                        PointMark(x: .value(L10n.text("Дата"), point.measuredAt), y: .value(L10n.text("Вес, кг"), point.kilograms))
-                            .foregroundStyle(Palette.sage).symbolSize(40)
-                    }.chartYScale(domain: yDomain).chartYAxis { AxisMarks(position: .leading) }
-                        .chartXAxis {
-                            AxisMarks(values: .automatic(desiredCount: 3)) {
-                                AxisGridLine()
-                                AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: L10n.languageCode)), anchor: .topTrailing)
-                            }
-                        }
-                        .frame(height: 235).accessibilityLabel(L10n.text("Измерения веса"))
-                    if let first = points.first, let last = points.last, points.count > 1 {
-                        Text(L10n.format("Изменение за период: %+.1f кг", last.kilograms - first.kilograms))
-                            .font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
-                    }
-                }
-                Text("Последний вес используется для расчёта порций. История хранится на этом iPhone.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-                Button {
-                    editing = WeightEntry(memberID: member.id, measuredAt: .now, kilograms: member.weightKg ?? all.last?.kilograms ?? 0)
-                } label: { Label("Записать вес", systemImage: "plus.circle.fill").frame(maxWidth: .infinity).padding(15) }
-                    .buttonStyle(.plain).foregroundStyle(.white).background(Palette.sage, in: RoundedRectangle(cornerRadius: 15))
-                if !all.isEmpty {
-                    Button {
-                        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lad-export-\(UUID().uuidString)", isDirectory: true)
-                        do {
-                            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
-                            let url = directory.appendingPathComponent("lad-weight.csv")
-                            try Data(WeightJournal.csv(all, name: member.name).utf8).write(to: url, options: [.atomic, .completeFileProtection])
-                            export = DiaryExport(url: url)
-                        } catch { exportFailed = true }
-                    } label: { Label("Экспорт веса в CSV", systemImage: "square.and.arrow.up") }
-                        .foregroundStyle(Palette.sage)
-                }
-                ForEach(points.reversed()) { point in
-                    HStack {
-                        Button { editing = point } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(L10n.format("%.1f кг", point.kilograms)).font(.system(size: 17, weight: .semibold))
-                                Text(point.measuredAt.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(Locale(identifier: L10n.languageCode)))).font(.caption)
-                                if !point.note.isEmpty { Text(point.note).font(.caption).foregroundStyle(Palette.muted) }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }.buttonStyle(.plain)
-                        Button { deletion = point } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
-                            .foregroundStyle(Palette.terracotta).accessibilityLabel(L10n.text("Удалить измерение"))
-                    }.padding(15).foregroundStyle(Palette.ink).background(.white, in: RoundedRectangle(cornerRadius: 17))
-                }
-            }.padding(21)
-        }.background(Palette.canvas).navigationTitle(L10n.text("Вес и динамика")).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        editing = WeightEntry(memberID: member.id, measuredAt: .now, kilograms: member.weightKg ?? all.last?.kilograms ?? 0)
-                    } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(L10n.text("Записать вес"))
-                }
-            }
-            .onAppear { if personID.isEmpty { personID = store.currentMember.id } }
-            .sheet(item: $editing) { WeightEntryEditor(entry: $0) }
-            .sheet(item: $export) { DiaryShareSheet(export: $0) }
-            .alert("Не удалось экспортировать данные", isPresented: $exportFailed) { Button("Готово", role: .cancel) {} }
-            .confirmationDialog("Удалить измерение?", isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), titleVisibility: .visible) {
-                Button("Удалить", role: .destructive) { if let deletion { store.removeWeightEntry(deletion) }; deletion = nil }
-                Button("Отмена", role: .cancel) { deletion = nil }
-            } message: { Text("Запись исчезнет из истории. Текущий вес в профиле не изменится.") }
-    }
-}
-
-struct WeightEntryEditor: View {
-    @EnvironmentObject var store: LadStore
-    @Environment(\.dismiss) private var dismiss
-    @State var entry: WeightEntry
-    @State private var weight = ""
-    @State private var error = ""
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField(L10n.text("Вес, кг"), text: $weight).keyboardType(.decimalPad)
-                    DatePicker("Дата измерения", selection: $entry.measuredAt, in: ...Date.now)
-                    TextField(L10n.text("Заметка"), text: $entry.note, axis: .vertical).lineLimit(2...5)
-                    if !error.isEmpty { Text(L10n.text(error)).foregroundStyle(Palette.terracotta) }
-                }
-            }.navigationTitle(L10n.text("Записать вес"))
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Сохранить") {
-                            guard let value = QuantityInput.parse(weight) else { error = "Проверьте вес: от 10 до 500 кг."; return }
-                            entry.kilograms = value
-                            if store.saveWeightEntry(entry) { dismiss() } else { error = "Проверьте вес, дату и заметку (до 1000 символов)." }
-                        }
-                    }
-                }.onAppear { weight = entry.kilograms > 0 ? entry.kilograms.formatted(.number.grouping(.never)) : "" }
-        }
-    }
-}
-
 struct MealTimesSheet: View {
     @EnvironmentObject var store: LadStore
     @Environment(\.dismiss) private var dismiss
@@ -583,6 +464,10 @@ struct MemberEditor: View {
     @State private var showCalculation = false
     @State private var showEnergyGoal = false
     @State private var showHealth = false
+    @State private var invitation: DiaryExport?
+    @State private var invitationFailed = false
+    private var isOwner: Bool { store.state.phoneOwner?.id == member.id }
+    private var liveWeight: Double? { store.state.members.first { $0.id == member.id }?.weightKg }
     private let goals = ["Баланс", "Поддержание", "Снижение", "Набор", "Без цели по весу"]
     private let vitaminOptions: [(String, String)] = [
         ("vitamin_a", "Витамин A"), ("vitamin_c", "Витамин C"),
@@ -640,11 +525,14 @@ struct MemberEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Личные настройки") {
+                Section {
+                    profileHeader.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                Section("Профиль и порции") {
                     TextField(L10n.text("Имя"), text: $member.name)
                     labeledInput("Возраст, полных лет", text: $ageText)
                     labeledInput("Рост, см", text: $heightText, decimal: true)
-                    labeledInput("Вес, кг", text: $weightText, decimal: true)
+                    labeledInput(isOwner ? "Вес, кг" : "Вес для порций, кг", text: $weightText, decimal: true)
                 }
                 Section {
                     DisclosureGroup(isExpanded: $showAllergens) {
@@ -704,7 +592,7 @@ struct MemberEditor: View {
                     Text(measurementIssue).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
                 }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
-                .navigationTitle(member.name).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(L10n.text("Профиль")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { Button("Отмена") { dismiss() } }
                     ToolbarItem(placement: .topBarTrailing) {
@@ -727,6 +615,8 @@ struct MemberEditor: View {
                         }.bold().disabled(measurementIssue != nil)
                     }
                 }
+                .sheet(item: $invitation) { DiaryShareSheet(export: $0) }
+                .alert("Не удалось создать приглашение", isPresented: $invitationFailed) { Button("Готово", role: .cancel) {} }
         }.onAppear {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--screenshot-health") { showHealth = true }
@@ -737,7 +627,50 @@ struct MemberEditor: View {
             weightText = member.weightKg.map { String($0) } ?? ""
         }.onChange(of: ageText) { _, value in
             if let age = Int(value), age < 18 { member.goal = "Без цели по весу" }
+        }.onChange(of: liveWeight) { previous, current in
+            if weightText == (previous.map { String($0) } ?? "") { weightText = current.map { String($0) } ?? "" }
         }
+    }
+
+    private var profileHeader: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 13) {
+                Text(member.initials).font(.system(.title2, design: .serif, weight: .semibold))
+                    .frame(width: 50, height: 50).background(isOwner ? Palette.paleSage : Palette.peach, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(member.name).font(.system(.title, design: .serif, weight: .semibold))
+                    Text(L10n.text(isOwner ? "Владелец телефона" : "Семейный профиль"))
+                        .font(.subheadline).foregroundStyle(Palette.muted)
+                }
+            }
+            if isOwner {
+                NavigationLink { BodyMeasurementsView() } label: {
+                    Label("Мои замеры", systemImage: "ruler").font(.subheadline.weight(.semibold))
+                }
+            } else if store.state.phoneOwner != nil {
+                Button {
+                    do {
+                        guard let invite = store.phoneInvitation(for: member.id) else { invitationFailed = true; return }
+                        invitation = try invite.makeExport()
+                    } catch { invitationFailed = true }
+                } label: {
+                    HStack(spacing: 9) {
+                        Label("Подключить свой телефон", systemImage: "iphone.gen3")
+                        Spacer(minLength: 0)
+                        Image(systemName: "square.and.arrow.up").accessibilityHidden(true)
+                    }.font(.subheadline.weight(.semibold)).foregroundStyle(.white).padding(11)
+                        .background(Palette.sage, in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(.plain)
+                Text("Приглашение откроет личный журнал замеров на другом iPhone.")
+                    .font(.caption).foregroundStyle(Palette.muted)
+            } else {
+                NavigationLink { BodyMeasurementsView() } label: {
+                    Label("Указать владельца телефона", systemImage: "iphone.gen3").font(.subheadline.weight(.semibold))
+                }
+            }
+        }.foregroundStyle(Palette.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background((isOwner ? Palette.paleSage.opacity(0.65) : Palette.peach.opacity(0.55)), in: RoundedRectangle(cornerRadius: 20))
     }
     /// Conditions that change the diet for a long time. Each one only adds
     /// warnings to the menu; celiac disease and lactose go to the allergens.

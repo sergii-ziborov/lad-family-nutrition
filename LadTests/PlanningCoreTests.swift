@@ -4,33 +4,79 @@ import SwiftUI
 @testable import Lad
 
 final class PlanningCoreTests: XCTestCase {
+    @MainActor func testFirstLaunchCreatesOnlyTheNamedOwnerAndKeepsItAfterRelaunch() throws {
+        let store = LadStore()
+        store.state = .initial(selectAllAvailableCourses: true, members: [])
+        XCTAssertTrue(store.state.requiresProfileSetup)
+        XCTAssertTrue(store.state.members.isEmpty)
+        XCTAssertTrue(store.state.slots.allSatisfy { $0.memberIDs.isEmpty })
+        XCTAssertFalse(store.completeProfileSetup(name: "  ", age: nil, height: nil, weight: nil))
+        XCTAssertFalse(store.completeProfileSetup(name: "Олена", age: 30, height: .infinity, weight: nil))
+        XCTAssertTrue(store.completeProfileSetup(name: " Олена ", age: nil, height: nil, weight: nil))
+        let owner = try XCTUnwrap(store.state.phoneOwner)
+        XCTAssertEqual(store.state.members.map(\.name), ["Олена"])
+        XCTAssertEqual(store.currentMember.id, owner.id)
+        XCTAssertTrue(store.state.slots.allSatisfy { $0.memberIDs == [owner.id] })
+        XCTAssertFalse(store.completeProfileSetup(name: "Другое имя", age: nil, height: nil, weight: nil))
+        let persisted = try JSONDecoder().decode(DemoState.self, from: JSONEncoder().encode(store.state))
+        XCTAssertFalse(persisted.requiresProfileSetup)
+        XCTAssertEqual(persisted.phoneOwner?.id, owner.id)
+    }
+
+    @MainActor func testUpgradeRemovesOnlyUnusedExampleProfiles() throws {
+        var blank = DemoState.initial()
+        blank.removeUnusedExampleProfiles()
+        XCTAssertTrue(blank.members.isEmpty)
+        XCTAssertTrue(blank.favorites.isEmpty)
+        XCTAssertTrue(blank.slots.allSatisfy { $0.memberIDs.isEmpty })
+        var archived = DemoState.initial()
+        archived.eatenIDs = ["0-0-mila"]
+        var reopened = DemoState.initial()
+        reopened.removeUnusedExampleProfiles(archives: [archived])
+        XCTAssertEqual(reopened.members.map(\.id), ["mila"])
+
+        let store = LadStore()
+        store.state = .initial()
+        var existing = store.state
+        existing.members[0].name = "Мой профиль"
+        existing.weightEntries = [BodyMeasurement(memberID: "igor", measuredAt: store.now, kilograms: 78)]
+        existing.removeUnusedExampleProfiles()
+        XCTAssertEqual(existing.members.map(\.id), ["anna", "igor"])
+        XCTAssertTrue(existing.slots.allSatisfy { !$0.memberIDs.contains("mila") })
+        store.state = existing
+        XCTAssertTrue(store.completeProfileSetup(name: "", age: nil, height: nil, weight: nil, existingID: "igor"))
+        XCTAssertEqual(store.state.phoneOwner?.id, "igor")
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: "igor").first?.kilograms, 78)
+        XCTAssertEqual(store.state.members[0].name, "Мой профиль")
+    }
+
     @MainActor func testWeightHistoryRecordsProfileChangesWithoutInventingOldDates() {
         let store = LadStore()
         store.state = .initial(); store.state.members = [portionProfile()]
-        XCTAssertTrue(WeightJournal.entries(store.state, memberID: "adult").isEmpty)
+        XCTAssertTrue(BodyJournal.entries(store.state, memberID: "adult").isEmpty)
         store.updateMember(store.state.members[0])
-        XCTAssertTrue(WeightJournal.entries(store.state, memberID: "adult").isEmpty)
+        XCTAssertTrue(BodyJournal.entries(store.state, memberID: "adult").isEmpty)
         var changed = store.state.members[0]; changed.weightKg = 61.5
         store.updateMember(changed)
-        XCTAssertEqual(WeightJournal.entries(store.state, memberID: "adult").count, 1)
-        XCTAssertEqual(WeightJournal.entries(store.state, memberID: "adult").last?.kilograms, 61.5)
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: "adult").count, 1)
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: "adult").last?.kilograms, 61.5)
         store.updateMember(changed)
-        XCTAssertEqual(WeightJournal.entries(store.state, memberID: "adult").count, 1)
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: "adult").count, 1)
     }
 
     @MainActor func testWeightHistoryBackdatingEditingAndDeletionPreserveCurrentProfile() {
         let store = LadStore()
         store.state = .initial(); store.state.members = [portionProfile()]
-        let latest = WeightEntry(id: "latest", memberID: "adult", measuredAt: store.now, kilograms: 62)
-        var older = WeightEntry(id: "older", memberID: "adult", measuredAt: store.now.addingTimeInterval(-86400), kilograms: 65)
-        XCTAssertTrue(store.saveWeightEntry(latest))
-        XCTAssertTrue(store.saveWeightEntry(older))
+        let latest = BodyMeasurement(id: "latest", memberID: "adult", measuredAt: store.now, kilograms: 62)
+        var older = BodyMeasurement(id: "older", memberID: "adult", measuredAt: store.now.addingTimeInterval(-86400), kilograms: 65)
+        XCTAssertTrue(store.saveBodyMeasurement(latest))
+        XCTAssertTrue(store.saveBodyMeasurement(older))
         XCTAssertEqual(store.state.members[0].weightKg, 62)
         older.kilograms = 64
-        XCTAssertTrue(store.saveWeightEntry(older))
-        XCTAssertEqual(WeightJournal.entries(store.state, memberID: "adult").map(\.id), ["older", "latest"])
-        XCTAssertEqual(WeightJournal.entries(store.state, memberID: "adult").first?.kilograms, 64)
-        store.removeWeightEntry(latest)
+        XCTAssertTrue(store.saveBodyMeasurement(older))
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: "adult").map(\.id), ["older", "latest"])
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: "adult").first?.kilograms, 64)
+        store.removeBodyMeasurement(latest)
         XCTAssertEqual(store.state.members[0].weightKg, 62)
         XCTAssertEqual(store.state.weightEntries?.count, 1)
     }
@@ -39,23 +85,90 @@ final class PlanningCoreTests: XCTestCase {
         let store = LadStore()
         store.state = .initial(); store.state.members = [portionProfile()]
         for weight in [Double.nan, .infinity, -1, 0, 501] {
-            XCTAssertFalse(store.saveWeightEntry(WeightEntry(memberID: "adult", measuredAt: store.now, kilograms: weight)))
+            XCTAssertFalse(store.saveBodyMeasurement(BodyMeasurement(memberID: "adult", measuredAt: store.now, kilograms: weight)))
         }
-        XCTAssertFalse(store.saveWeightEntry(WeightEntry(memberID: "unknown", measuredAt: store.now, kilograms: 60)))
-        XCTAssertFalse(store.saveWeightEntry(WeightEntry(memberID: "adult", measuredAt: store.now.addingTimeInterval(3600), kilograms: 60)))
-        XCTAssertFalse(store.saveWeightEntry(WeightEntry(memberID: "adult", measuredAt: store.now, kilograms: 60, note: String(repeating: "x", count: 1001))))
+        XCTAssertFalse(store.saveBodyMeasurement(BodyMeasurement(memberID: "unknown", measuredAt: store.now, kilograms: 60)))
+        XCTAssertFalse(store.saveBodyMeasurement(BodyMeasurement(memberID: "adult", measuredAt: store.now.addingTimeInterval(3600), kilograms: 60)))
+        XCTAssertFalse(store.saveBodyMeasurement(BodyMeasurement(memberID: "adult", measuredAt: store.now, kilograms: 60, note: String(repeating: "x", count: 1001))))
         store.protectedStateReadFailed = true
-        XCTAssertFalse(store.saveWeightEntry(WeightEntry(memberID: "adult", measuredAt: store.now, kilograms: 60)))
+        XCTAssertFalse(store.saveBodyMeasurement(BodyMeasurement(memberID: "adult", measuredAt: store.now, kilograms: 60)))
         XCTAssertTrue((store.state.weightEntries ?? []).isEmpty)
+    }
+
+    @MainActor func testBodyMeasurementsBelongToThePhoneOwnerAndCanOmitWeight() throws {
+        let store = LadStore()
+        store.state = .initial()
+        let selected = store.state.members[0]
+        let owner = store.state.members[1]
+        XCTAssertTrue(store.identifyPhoneOwner(owner.id))
+        XCTAssertFalse(store.identifyPhoneOwner(selected.id))
+        XCTAssertEqual(store.currentMember.id, selected.id)
+
+        let legacy = BodyMeasurement(memberID: selected.id, measuredAt: store.now, kilograms: 64)
+        store.state.weightEntries = [legacy]
+        XCTAssertTrue(BodyJournal.entries(store.state, memberID: selected.id).isEmpty)
+        XCTAssertFalse(store.saveBodyMeasurement(legacy))
+        store.removeBodyMeasurement(legacy)
+        XCTAssertEqual(store.state.weightEntries, [legacy])
+        var editedGuest = selected
+        editedGuest.weightKg = 67
+        store.updateMember(editedGuest)
+        XCTAssertEqual(store.state.weightEntries, [legacy])
+
+        let older = BodyMeasurement(memberID: owner.id, measuredAt: store.now.addingTimeInterval(-86_400), kilograms: 82)
+        XCTAssertTrue(store.saveBodyMeasurement(older))
+        var latest = BodyMeasurement(memberID: owner.id, measuredAt: store.now)
+        XCTAssertFalse(store.saveBodyMeasurement(latest))
+        latest[.chest] = 98
+        latest[.abdomen] = 94.5
+        latest[.leftArm] = 30
+        latest[.rightArm] = 31
+        XCTAssertTrue(store.saveBodyMeasurement(latest))
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: owner.id), [older, latest])
+        XCTAssertEqual(store.state.members[1].weightKg, 82)
+        XCTAssertTrue(BodyJournal.csv([latest], name: owner.name).contains("98.00,,94.50,,30.00,31.00"))
+        let state = try JSONDecoder().decode(DemoState.self, from: JSONEncoder().encode(store.state))
+        XCTAssertEqual(DemoState.nextWeek(after: state, now: .now).phoneOwner?.id, owner.id)
+        XCTAssertEqual(BodyJournal.entries(state, memberID: owner.id), [older, latest])
+        XCTAssertNil(store.cloudSnapshot().state.weightEntries)
+        XCTAssertNil(store.cloudSnapshot().state.phoneProfiles)
+    }
+
+    @MainActor func testPhoneInviteLinksTheRecipientWithoutMovingPersonalRecords() throws {
+        let sender = LadStore()
+        sender.state = .initial()
+        let senderID = sender.state.members[0].id
+        let recipient = sender.state.members[1]
+        XCTAssertTrue(sender.identifyPhoneOwner(senderID))
+        XCTAssertNil(sender.phoneInvitation(for: senderID))
+        let invite = try XCTUnwrap(sender.phoneInvitation(for: recipient.id))
+        XCTAssertEqual(sender.phoneInvitation(for: recipient.id), invite)
+        XCTAssertFalse(sender.acceptPhoneInvitation(invite))
+        let file = try invite.makeExport().url
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let received = try FamilyPhoneInvite.open(file)
+        XCTAssertEqual(received, invite)
+        let data = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        XCTAssertEqual(Set(try XCTUnwrap(data).keys), ["id", "memberName", "version"])
+
+        let receiver = LadStore()
+        receiver.state = .initial()
+        XCTAssertTrue(receiver.acceptPhoneInvitation(received))
+        XCTAssertEqual(receiver.state.phoneOwner?.id, recipient.id)
+        XCTAssertEqual(receiver.state.phoneProfiles?.receivedInvite, invite.id)
+        XCTAssertTrue(receiver.acceptPhoneInvitation(received))
+        XCTAssertEqual(receiver.state.members.count, 3)
+        XCTAssertTrue(BodyJournal.entries(receiver.state, memberID: recipient.id).isEmpty)
+        XCTAssertEqual(sender.state.phoneOwner?.id, senderID)
     }
 
     func testWeightHistorySurvivesWeekRolloverAndStaysLocalDuringCloudMerge() {
         var localState = DemoState.initial()
-        let entry = WeightEntry(memberID: localState.members[0].id, measuredAt: .now, kilograms: 60)
+        let entry = BodyMeasurement(memberID: localState.members[0].id, measuredAt: .now, kilograms: 60)
         localState.weightEntries = [entry]
         XCTAssertEqual(DemoState.nextWeek(after: localState, now: .now).weightEntries, [entry])
         var remoteState = localState
-        remoteState.weightEntries = [WeightEntry(memberID: entry.memberID, measuredAt: .now, kilograms: 90)]
+        remoteState.weightEntries = [BodyMeasurement(memberID: entry.memberID, measuredAt: .now, kilograms: 90)]
         let local = PersonalCloudSnapshot(state: localState, modifiedAt: Date(timeIntervalSince1970: 1), deviceID: "a")
         let remote = PersonalCloudSnapshot(state: remoteState, modifiedAt: Date(timeIntervalSince1970: 2), deviceID: "b")
         XCTAssertEqual(PersonalCloudSnapshot.merge(local, remote).state.weightEntries, [entry])
@@ -66,7 +179,13 @@ final class PlanningCoreTests: XCTestCase {
         old.removeValue(forKey: "weightEntries")
         let restored = try JSONDecoder().decode(DemoState.self, from: JSONSerialization.data(withJSONObject: old))
         XCTAssertNil(restored.weightEntries)
-        let csv = WeightJournal.csv([WeightEntry(id: "id", memberID: "adult", measuredAt: Date(timeIntervalSince1970: 0), kilograms: 60.25, note: "=1+1")], name: "Name, \"quoted\"")
+        old["weightEntries"] = [["id": "before-update", "memberID": "anna", "measuredAt": 0, "kilograms": 60.25, "note": ""]]
+        var withHistory = try JSONDecoder().decode(DemoState.self, from: JSONSerialization.data(withJSONObject: old))
+        withHistory.phoneProfiles = PhoneProfiles(ownerID: "anna")
+        let legacy = try XCTUnwrap(BodyJournal.entries(withHistory, memberID: "anna").first)
+        XCTAssertEqual(legacy[.weight], 60.25)
+        XCTAssertNil(legacy[.waist])
+        let csv = BodyJournal.csv([BodyMeasurement(id: "id", memberID: "adult", measuredAt: Date(timeIntervalSince1970: 0), kilograms: 60.25, note: "=1+1")], name: "Name, \"quoted\"")
         XCTAssertTrue(csv.contains("1970-01-01T00:00:00Z"))
         XCTAssertTrue(csv.contains("60.25"))
         XCTAssertTrue(csv.contains("\"Name, \"\"quoted\"\"\""))
@@ -123,9 +242,9 @@ final class PlanningCoreTests: XCTestCase {
             UserDefaults.standard.set(language, forKey: L10n.languageKey)
             for count in [0, 1, 24] {
                 store.state.weightEntries = (0..<count).map {
-                    WeightEntry(memberID: "adult", measuredAt: store.now.addingTimeInterval(Double(-$0) * 86400), kilograms: 60 + Double($0) * 0.1)
+                    BodyMeasurement(memberID: "adult", measuredAt: store.now.addingTimeInterval(Double(-$0) * 86400), kilograms: 60 + Double($0) * 0.1)
                 }
-                let controller = UIHostingController(rootView: WeightHistoryView().environmentObject(store)
+                let controller = UIHostingController(rootView: BodyMeasurementsView().environmentObject(store)
                     .environment(\.locale, Locale(identifier: language)))
                 controller.loadViewIfNeeded()
                 XCTAssertLessThanOrEqual(controller.sizeThatFits(in: CGSize(width: 320, height: 700)).width, 321, language)
@@ -141,7 +260,7 @@ final class PlanningCoreTests: XCTestCase {
     @MainActor func testPersonalCloudSnapshotOmitsWeightHistory() {
         let store = LadStore()
         store.state = .initial()
-        store.state.weightEntries = [WeightEntry(memberID: store.currentMember.id, measuredAt: store.now, kilograms: 60)]
+        store.state.weightEntries = [BodyMeasurement(memberID: store.currentMember.id, measuredAt: store.now, kilograms: 60)]
         XCTAssertNil(store.cloudSnapshot().state.weightEntries)
         XCTAssertEqual(store.state.weightEntries?.count, 1)
     }
@@ -971,7 +1090,7 @@ final class PlanningCoreTests: XCTestCase {
             UserDefaults.standard.set(language, forKey: L10n.languageKey)
             let views = [AnyView(TodayView()),
                          AnyView(WeekView()),
-                         AnyView(FamilyView()),
+                         AnyView(FamilyView(openInvitation: { _ in })),
                          AnyView(CoursesView()),
                          AnyView(MemberEditor(member: portionProfile())),
                          AnyView(RecipeDetailView(recipe: Recipe.all[0])),

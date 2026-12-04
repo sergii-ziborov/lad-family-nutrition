@@ -435,47 +435,6 @@ enum CourseBeverages {
     }()
 }
 
-struct WeightEntry: Identifiable, Codable, Equatable {
-    var id = UUID().uuidString
-    var memberID: String
-    var measuredAt: Date
-    var kilograms: Double
-    var note = ""
-    var isValid: Bool { !memberID.isEmpty && kilograms.isFinite && (10...500).contains(kilograms) && measuredAt.timeIntervalSince1970.isFinite }
-}
-
-enum WeightJournal {
-    static func entries(_ state: DemoState, memberID: String) -> [WeightEntry] {
-        (state.weightEntries ?? []).filter { $0.memberID == memberID && $0.isValid }
-            .sorted { $0.measuredAt == $1.measuredAt ? $0.id < $1.id : $0.measuredAt < $1.measuredAt }
-    }
-    static func csv(_ entries: [WeightEntry], name: String) -> String {
-        func cell(_ value: String) -> String {
-            let safe = ["=", "+", "-", "@", "\t", "\r", "\n"].contains(where: { value.hasPrefix($0) }) ? "'" + value : value
-            return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-        }
-        let rows = entries.map { [cell($0.id), cell(name), cell(ISO8601DateFormatter().string(from: $0.measuredAt)),
-                                String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), $0.kilograms), cell($0.note)].joined(separator: ",") }
-        return (["entry_id,person,measured_at,weight_kg,note"] + rows).joined(separator: "\r\n")
-    }
-}
-
-extension LadStore {
-    func saveWeightEntry(_ entry: WeightEntry) -> Bool {
-        guard !protectedStateReadFailed, entry.isValid, entry.measuredAt <= Date.now.addingTimeInterval(60), entry.note.count <= 1000,
-              let index = state.members.firstIndex(where: { $0.id == entry.memberID }) else { return false }
-        var next = state
-        next.weightEntries = (next.weightEntries ?? []).filter { $0.id != entry.id } + [entry]
-        if let latest = WeightJournal.entries(next, memberID: entry.memberID).last { next.members[index].weightKg = latest.kilograms }
-        state = next
-        if maintainsDayMenu { fillTodayMenu() }
-        return true
-    }
-    func removeWeightEntry(_ entry: WeightEntry) {
-        state.weightEntries = (state.weightEntries ?? []).filter { $0.id != entry.id }
-    }
-}
-
 /// Health notes that change what a person should eat. They only add warnings
 /// to the menu: the app does not diagnose, ban dishes or replace a doctor.
 enum DietCondition: String, Codable, CaseIterable, Identifiable {
@@ -651,7 +610,9 @@ struct DemoState: Codable {
     var diaryDeletedAt: [String: Date]? = nil
     var preparedDishes: [PreparedDish]? = nil
     var ingredientPrices: [IngredientPrice]? = nil
-    var weightEntries: [WeightEntry]? = nil
+    // Keep the original storage key so entries from the weight-only journal decode in place.
+    var weightEntries: [BodyMeasurement]? = nil
+    var phoneProfiles: PhoneProfiles? = nil
     var launchMenuVersion: Int? = nil
     /// Inputs that last produced today's automatic dishes. A matching stamp
     /// keeps those dishes until a preference, the weight, or earlier meals change.
@@ -749,24 +710,25 @@ struct DemoState: Codable {
 
     private static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
 
-    static func initial(selectAllAvailableCourses: Bool = false) -> DemoState {
-        let family = [
-            FamilyMember(id: "anna", name: "Анна", goal: "Баланс", portion: 1.0, allergies: []),
-            FamilyMember(id: "igor", name: "Игорь", goal: "Поддержание", portion: 1.25, allergies: []),
-            FamilyMember(id: "mila", name: "Мила", goal: "Без цели по весу", portion: 0.65, allergies: [])
-        ]
+    static let legacyExampleMembers = [
+        FamilyMember(id: "anna", name: "Анна", goal: "Баланс", portion: 1.0, allergies: []),
+        FamilyMember(id: "igor", name: "Игорь", goal: "Поддержание", portion: 1.25, allergies: []),
+        FamilyMember(id: "mila", name: "Мила", goal: "Без цели по весу", portion: 0.65, allergies: [])
+    ]
+
+    static func initial(selectAllAvailableCourses: Bool = false, members: [FamilyMember] = legacyExampleMembers) -> DemoState {
         let startDate = Calendar.current.startOfDay(for: .now)
-        let slots = launchMenu(week: weekNumber(startDate), memberIDs: family.map(\.id))
+        let slots = launchMenu(week: weekNumber(startDate), memberIDs: members.map(\.id))
         let initialCourses = selectAllAvailableCourses
             ? Set(CourseCatalogAccess.bundledCourses.map(\.id)) : Set([CourseAliases.mediterranean])
-        return DemoState(startDate: startDate, members: family, slots: slots, selectedMemberID: "anna", eatenIDs: [], boughtNames: [], pantryNames: [], favorites: ["anna|salmon"], extraShopping: [], supplementsByMember: [:], takenSupplements: [], activeCourseIDs: initialCourses, launchMenuVersion: 1)
+        let selected = members.first?.id ?? ""
+        return DemoState(startDate: startDate, members: members, slots: slots, selectedMemberID: selected, eatenIDs: [], boughtNames: [], pantryNames: [], favorites: members == legacyExampleMembers ? ["anna|salmon"] : [], extraShopping: [], supplementsByMember: [:], takenSupplements: [], activeCourseIDs: initialCourses, launchMenuVersion: 1)
     }
 
     static func nextWeek(after previous: DemoState, now: Date) -> DemoState {
-        var fresh = DemoState.initial()
+        var fresh = DemoState.initial(members: previous.members)
         fresh.startDate = Calendar.current.startOfDay(for: now)
         fresh.slots = launchMenu(week: weekNumber(fresh.startDate), memberIDs: fresh.members.map(\.id))
-        fresh.members = previous.members
         fresh.selectedMemberID = previous.selectedMemberID
         fresh.favorites = previous.favorites
         fresh.dislikes = previous.dislikes
@@ -788,6 +750,7 @@ struct DemoState: Codable {
         fresh.preparedDishes = previous.preparedDishes
         fresh.ingredientPrices = previous.ingredientPrices
         fresh.weightEntries = previous.weightEntries
+        fresh.phoneProfiles = previous.phoneProfiles
         fresh.portionRulesVersion = previous.portionRulesVersion
         fresh.waterLog = WaterBalance.trimmed(previous.waterLog, before: Calendar.current.date(byAdding: .day, value: -90, to: now) ?? now)
         let served = previous.slots.flatMap { [$0.recipeID] + ($0.extraRecipeIDs ?? []) }.filter { $0 != Recipe.unplanned.id }
@@ -976,6 +939,10 @@ struct AvoidedRecipe: Equatable {
         }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--screenshots") {
+            if ProcessInfo.processInfo.arguments.contains("--screenshot-onboarding") {
+                state = .initial(selectAllAvailableCourses: true, members: [])
+                return
+            }
             state = .initial()
             if ProcessInfo.processInfo.arguments.contains("--screenshot-snack") {
                 state.slots.append(MealSlot(id: "0-3", day: 0, kind: 3,
@@ -1040,11 +1007,18 @@ struct AvoidedRecipe: Equatable {
             if ProcessInfo.processInfo.arguments.contains("--empty-courses") {
                 state.activeCourseIDs = []
             }
+            state.phoneProfiles = PhoneProfiles(ownerID: state.members[0].id)
             if ProcessInfo.processInfo.arguments.contains("--screenshot-weight") {
-                state.weightEntries = (0..<24).map { index in
-                    WeightEntry(id: "demo-weight-\(index)", memberID: state.members[0].id,
-                                measuredAt: Date().addingTimeInterval(Double(index - 23) * 86400),
-                                kilograms: 64.2 - Double(index) * 0.055 + [0.0, 0.18, -0.12, 0.06][index % 4])
+                let memberID = state.members[0].id
+                let variation = [0.0, 0.18, -0.12, 0.06]
+                let date = Date.now
+                state.weightEntries = (0..<24).map { index -> BodyMeasurement in
+                    let elapsed = Double(index)
+                    let timestamp = date.addingTimeInterval((elapsed - 23) * 86_400)
+                    let weight = 64.2 - elapsed * 0.055 + variation[index % variation.count]
+                    let circumferences = ["waist": 82 - elapsed * 0.1, "chest": 95 - elapsed * 0.05]
+                    return BodyMeasurement(id: "demo-weight-\(index)", memberID: memberID, measuredAt: timestamp,
+                                           kilograms: weight, circumferences: circumferences)
                 }
             }
             return
@@ -1084,10 +1058,10 @@ struct AvoidedRecipe: Equatable {
                 if ReleasePolicy.isStoreRelease { protectedStateReadFailed = true }
                 else { UserDefaults.standard.set(unreadable, forKey: "lad-unreadable-state-backup") }
             }
-            state = .initial()
-            storageWarning = L10n.text("Старые данные не удалось прочитать. Они сохранены для восстановления; показан новый демо-план.")
+            state = .initial(selectAllAvailableCourses: true, members: [])
+            storageWarning = L10n.text("Старые данные не удалось прочитать. Они сохранены для восстановления.")
         } else {
-            state = .initial(selectAllAvailableCourses: true)
+            state = .initial(selectAllAvailableCourses: true, members: [])
         }
         if protectedStateReadFailed {
             storageWarning = L10n.text("Личные данные сейчас недоступны. Разблокируйте iPhone и заново откройте приложение. Сохранённый файл не изменён.")
@@ -1102,6 +1076,9 @@ struct AvoidedRecipe: Equatable {
         }
         state.migrateLaunchMenu(currentDay: currentDay)
         state.migratePortionRules()
+        if state.phoneProfiles == nil, state.members.contains(where: DemoState.legacyExampleMembers.contains) {
+            state.removeUnusedExampleProfiles(archives: LocalWeekArchive.states(accountID: localAccountID))
+        }
         if state.activeCourseIDs?.isEmpty == true {
             for index in state.slots.indices {
                 let slot = state.slots[index]
@@ -2598,8 +2575,9 @@ struct AvoidedRecipe: Equatable {
         let oldWeight = state.members[index].weightKg
         var next = state
         next.members[index] = checked
-        if let weight = checked.weightKg, weight != oldWeight, weight.isFinite, (10...500).contains(weight) {
-            next.weightEntries = (next.weightEntries ?? []) + [WeightEntry(memberID: checked.id, measuredAt: .now, kilograms: weight)]
+        if state.phoneOwner?.id == checked.id, let weight = checked.weightKg, weight != oldWeight,
+           weight.isFinite, BodyMetric.weight.range.contains(weight) {
+            next.weightEntries = (next.weightEntries ?? []) + [BodyMeasurement(memberID: checked.id, measuredAt: .now, kilograms: weight)]
         }
         state = next
         if maintainsDayMenu { fillTodayMenu() }
@@ -2688,7 +2666,8 @@ struct AvoidedRecipe: Equatable {
                 state.members = members
             } else {
                 let remoteIDs = Set(members.map(\.id))
-                let localOnly = state.members.filter { !remoteIDs.contains($0.id) && UUID(uuidString: $0.id) != nil }
+                let ownerID = state.phoneOwner?.id
+                let localOnly = state.members.filter { !remoteIDs.contains($0.id) && ($0.id == ownerID || UUID(uuidString: $0.id) != nil) }
                 state.members = members + localOnly
             }
             let validIDs = Set(state.members.map(\.id))

@@ -8,6 +8,23 @@
         <key>UIImageRespectsSafeAreaInsets</key><false/>
     </dict>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Ladlekin Profile Invitation</string>
+        <key>CFBundleTypeRole</key><string>Viewer</string>
+        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSItemContentTypes</key><array><string>app.lad.family.profile-invitation</string></array>
+    </dict></array>
+    <key>UTExportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>app.lad.family.profile-invitation</string>
+        <key>UTTypeDescription</key><string>Ladlekin Profile Invitation</string>
+        <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>ladinvite</string></array>
+            <key>public.mime-type</key><string>application/vnd.ladlekin.profile-invitation+json</string>
+        </dict>
+    </dict></array>
     <key>GADApplicationIdentifier</key><string>$(LAD_ADMOB_APP_ID)</string>
     <key>GADDelayAppMeasurementInit</key><true/>
     <key>LadAdMobBannerID</key><string>$(LAD_ADMOB_BANNER_ID)</string>
