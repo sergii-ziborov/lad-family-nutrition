@@ -8,6 +8,7 @@
         <key>UIImageRespectsSafeAreaInsets</key><false/>
     </dict>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>LSSupportsOpeningDocumentsInPlace</key><false/>
     <key>CFBundleDocumentTypes</key>
     <array><dict>
         <key>CFBundleTypeName</key><string>Ladlekin Profile Invitation</string>
