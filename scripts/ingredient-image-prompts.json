@@ -1070,5 +1070,101 @@
     "category": "Напитки",
     "image": "Ingredient-coffee",
     "subject": "a small mound of dry ground coffee next to several roasted coffee beans"
+  },
+  {
+    "id": "dry-yeast",
+    "name": "Дрожжи",
+    "english": "Instant yeast",
+    "category": "Бакалея",
+    "image": "Ingredient-dry-yeast",
+    "subject": "tiny beige instant baker's yeast granules in a small ceramic bowl"
+  },
+  {
+    "id": "corn-flour",
+    "name": "Кукурузная мука",
+    "english": "Corn flour",
+    "category": "Бакалея",
+    "image": "Ingredient-corn-flour",
+    "subject": "finely milled pale-yellow corn flour in a small white bowl"
+  },
+  {
+    "id": "butter",
+    "name": "Сливочное масло",
+    "english": "Butter",
+    "category": "Молочные продукты",
+    "image": "Ingredient-butter",
+    "subject": "thick pale-yellow slices of butter on a ceramic saucer"
+  },
+  {
+    "id": "cilantro",
+    "name": "Кинза",
+    "english": "Cilantro",
+    "category": "Овощи и зелень",
+    "image": "Ingredient-cilantro",
+    "subject": "fresh cilantro with scalloped leaves and stems"
+  },
+  {
+    "id": "khmeli-suneli",
+    "name": "Хмели-сунели",
+    "english": "Khmeli suneli",
+    "category": "Специи",
+    "image": "Ingredient-khmeli-suneli",
+    "subject": "finely ground Georgian herb and spice blend with a soft ochre colour"
+  },
+  {
+    "id": "dry-beans",
+    "name": "Фасоль",
+    "english": "Dry kidney beans",
+    "category": "Бакалея",
+    "image": "Ingredient-dry-beans",
+    "subject": "uncooked red kidney beans in a white ceramic bowl"
+  },
+  {
+    "id": "chili-pepper",
+    "name": "Острый перец",
+    "english": "Chili pepper",
+    "category": "Овощи и зелень",
+    "image": "Ingredient-chili-pepper",
+    "subject": "two whole slender red chili peppers with stems"
+  },
+  {
+    "id": "lamb",
+    "name": "Баранина",
+    "english": "Lamb",
+    "category": "Рыба и мясо",
+    "image": "Ingredient-lamb",
+    "subject": "raw boneless lamb shoulder cuts on a plain ceramic plate"
+  },
+  {
+    "id": "suluguni",
+    "name": "Сулугуни",
+    "english": "Suluguni",
+    "category": "Молочные продукты",
+    "image": "Ingredient-suluguni",
+    "subject": "an ivory wedge and two thick slices of soft suluguni cheese"
+  },
+  {
+    "id": "tarragon",
+    "name": "Тархун",
+    "english": "Tarragon",
+    "category": "Овощи и зелень",
+    "image": "Ingredient-tarragon",
+    "subject": "a loose bunch of fresh tarragon with long pointed leaves"
+  },
+  {
+    "id": "sorrel",
+    "name": "Щавель",
+    "english": "Sorrel",
+    "category": "Овощи и зелень",
+    "image": "Ingredient-sorrel",
+    "subject": "a loose bunch of culinary sorrel leaves, broad arrow-shaped green leaves on stems"
+  },
+  {
+    "id": "pomegranate",
+    "name": "Гранат",
+    "english": "Pomegranate",
+    "category": "Фрукты",
+    "image": "Ingredient-pomegranate",
+    "subject": "one pomegranate half exposing ruby arils with a few loose seeds"
   }
 ]

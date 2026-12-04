@@ -32,6 +32,18 @@ enum IngredientCatalog {
     static func product(_ name: String) -> IngredientProfile? {
         all.first { ProductNames.canonical($0.name) == ProductNames.canonical(name) }
     }
+    private static let extraPhotos = [
+        "Дрожжи": "dry-yeast", "Кукурузная мука": "corn-flour", "Сливочное масло": "butter",
+        "Кинза": "cilantro", "Хмели-сунели": "khmeli-suneli", "Фасоль": "dry-beans",
+        "Острый перец": "chili-pepper", "Баранина": "lamb", "Сулугуни": "suluguni",
+        "Тархун": "tarragon", "Щавель": "sorrel", "Гранат": "pomegranate",
+    ].reduce(into: [String: String]()) { $0[ProductNames.canonical($1.key)] = "Ingredient-" + $1.value }
+
+    static func photo(for name: String) -> String? {
+        if let image = product(name)?.image, !image.isEmpty { return image }
+        return extraPhotos[ProductNames.canonical(name)]
+    }
+
     static let storageSource = URL(string: "https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts")!
     static let foodKeeperSource = URL(string: "https://www.foodsafety.gov/keep-food-safe/foodkeeper-app")!
 }

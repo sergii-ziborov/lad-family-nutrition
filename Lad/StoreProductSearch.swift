@@ -17,7 +17,6 @@ struct StoreProduct: Identifiable, Hashable {
     var fat100: Double? = nil
     var carbs100: Double? = nil
     var barcode: String? = nil
-    var imageURL: URL? = nil
     let source: String
 
     var hasNutrition: Bool { kcal100 != nil }
@@ -50,16 +49,38 @@ struct StoreProduct: Identifiable, Hashable {
 
 enum StoreProductSearch {
     private static let agent = "Ladlekin/1.0 (iOS; food diary)"
-    static let novus = "48201070"
+    private static let api = URL(string: "https://46.225.60.104/ladlekin/api/v1/")!
+    static let photoLicence = URL(string: "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/#before-you-start")!
 
-    enum Term {
+    static func thumbnail(for barcode: String?) -> URL? {
+        guard let code = safeBarcode(barcode) else { return nil }
+        return api.appending(path: "product-thumbnails").appending(path: code + ".webp")
+    }
+
+    private static func safeBarcode(_ barcode: String?) -> String? {
+        guard let barcode, (8...14).contains(barcode.utf8.count),
+              barcode.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return barcode
+    }
+
+    private static func searchURL(source: String, query: String) -> URL? {
+        var parts = URLComponents(url: api.appending(path: "catalogue-search"), resolvingAgainstBaseURL: false)
+        parts?.queryItems = [
+            URLQueryItem(name: "source", value: source), URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "lang", value: L10n.languageCode)
+        ]
+        return parts?.url
+    }
+
+    enum Term: String {
         case chips, chocolate, yogurt
 
         init?(query: String) {
             let words = ProductNames.normalized(query).split(whereSeparator: { !$0.isLetter })
-            if words.contains(where: { $0.hasPrefix("чип") || $0 == "chips" || $0 == "crisps" }) { self = .chips }
-            else if words.contains(where: { ($0 == "шок" || $0.hasPrefix("шоко")) || $0.hasPrefix("chocol") }) { self = .chocolate }
-            else if words.contains(where: { $0.hasPrefix("иогур") || $0.hasPrefix("йогур") || $0.hasPrefix("yogur") || $0.hasPrefix("yoghu") }) { self = .yogurt }
+            if words.contains(where: { $0.hasPrefix("чип") || $0 == "chips" || $0 == "crisps" || $0 == "תפוציפס" }) ||
+                query.contains("צ׳יפס") || query.contains("צ'יפס") { self = .chips }
+            else if words.contains(where: { $0 == "шок" || $0.hasPrefix("шоко") || $0.hasPrefix("chocol") || $0 == "שוקולד" }) { self = .chocolate }
+            else if words.contains(where: { $0.hasPrefix("иогур") || $0.hasPrefix("йогур") || $0.hasPrefix("yogur") || $0.hasPrefix("yoghu") || $0 == "יוגורט" }) { self = .yogurt }
             else { return nil }
         }
 
@@ -124,9 +145,8 @@ enum StoreProductSearch {
 
     /// Label nutrition for a barcode from Open Food Facts.
     static func withNutrition(_ product: StoreProduct) async -> StoreProduct {
-        guard !product.hasNutrition, let code = product.barcode.map(normalized), code.count >= 8,
-              let url = URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?fields=nutriments,product_quantity,image_front_small_url"),
-              let json = await fetch(url) as? [String: Any], let item = json["product"] as? [String: Any] else { return product }
+        guard !product.hasNutrition, let code = safeBarcode(product.barcode),
+              let json = await fetch(api.appending(path: "product-facts").appending(path: code)) as? [String: Any], let item = json["product"] as? [String: Any] else { return product }
         var result = product
         let values = item["nutriments"] as? [String: Any] ?? [:]
         result.kcal100 = number(values["energy-kcal_100g"])
@@ -134,22 +154,25 @@ enum StoreProductSearch {
         result.fat100 = number(values["fat_100g"])
         result.carbs100 = number(values["carbohydrates_100g"])
         if result.grams == nil { result.grams = number(item["product_quantity"]).flatMap { $0 > 0 ? $0 : nil } }
-        if result.imageURL == nil { result.imageURL = (item["image_front_small_url"] as? String).flatMap(URL.init(string:)) }
         return result
     }
 
     // MARK: Sources
 
     private static func zakaz(_ query: String) async -> [StoreProduct] {
-        var components = URLComponents(string: "https://stores-api.zakaz.ua/stores/\(novus)/products/search/")!
-        components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "per_page", value: "20")]
-        guard let url = components.url, let json = await fetch(url, language: "uk") as? [String: Any],
-              let results = json["results"] as? [[String: Any]] else { return [] }
+        guard let url = searchURL(source: "novus", query: query) else { return [] }
+        var response = await fetch(url) as? [String: Any]
+        // Novus may reject the server's data-centre address while accepting customers' devices.
+        if response == nil, !Task.isCancelled {
+            var direct = URLComponents(string: "https://stores-api.zakaz.ua/stores/48201070/products/search/")!
+            direct.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "per_page", value: "20")]
+            if let url = direct.url { response = await fetch(url, language: "uk") as? [String: Any] }
+        }
+        guard let results = response?["results"] as? [[String: Any]] else { return [] }
         return results.compactMap { item in
             guard let title = item["title"] as? String, let ean = item["ean"] as? String else { return nil }
             let facts = item["nutrition_facts"] as? [String: Any] ?? [:]
             let byWeight = (item["unit"] as? String) == "kg"
-            let images = item["img"] as? [String: Any]
             return StoreProduct(
                 id: "novus|" + ean, title: title,
                 brand: (item["producer"] as? [String: Any])?["trademark"] as? String,
@@ -159,12 +182,12 @@ enum StoreProductSearch {
                 protein100: leadingNumber(facts["ingredient_protein"]),
                 fat100: leadingNumber(facts["ingredient_fat"]),
                 carbs100: leadingNumber(facts["ingredient_carbohydrates"]),
-                barcode: ean, imageURL: (images?["s150x150"] as? String).flatMap(URL.init(string:)), source: "Novus")
+                barcode: ean, source: "Novus")
         }
     }
 
     private static func shufersal(_ query: String) async -> [StoreProduct] {
-        var components = URLComponents(string: "https://46.225.60.104/ladlekin/api/v1/prices")!
+        var components = URLComponents(url: api.appending(path: "prices"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "q", value: query)]
         guard let url = components.url, let json = await fetch(url) as? [String: Any],
               let items = json["items"] as? [[String: Any]] else { return [] }
@@ -178,13 +201,7 @@ enum StoreProductSearch {
     }
 
     private static func openFoodFacts(_ query: String) async -> [StoreProduct] {
-        var components = URLComponents(string: "https://search.openfoodfacts.org/search")!
-        components.queryItems = [
-            URLQueryItem(name: "q", value: query), URLQueryItem(name: "page_size", value: "20"),
-            URLQueryItem(name: "langs", value: [L10n.languageCode, "en"].joined(separator: ",")),
-            URLQueryItem(name: "fields", value: "code,product_name,product_name_ru,product_name_uk,product_name_en,brands,product_quantity,nutriments,image_front_small_url")
-        ]
-        guard let url = components.url, let json = await fetch(url) as? [String: Any],
+        guard let url = searchURL(source: "world", query: query), let json = await fetch(url) as? [String: Any],
               let hits = json["hits"] as? [[String: Any]] else { return [] }
         return hits.compactMap { hit in
             let names = [hit["product_name_" + L10n.languageCode], hit["product_name"], hit["product_name_en"]]
@@ -196,8 +213,7 @@ enum StoreProductSearch {
                                 grams: number(hit["product_quantity"]).flatMap { $0 > 0 && $0 < 5000 ? $0 : nil },
                                 kcal100: number(values["energy-kcal_100g"]), protein100: number(values["proteins_100g"]),
                                 fat100: number(values["fat_100g"]), carbs100: number(values["carbohydrates_100g"]),
-                                barcode: code, imageURL: (hit["image_front_small_url"] as? String).flatMap(URL.init(string:)),
-                                source: "Open Food Facts")
+                                barcode: code, source: "Open Food Facts")
         }
     }
 
@@ -289,7 +305,9 @@ struct DiaryQuickSearch: View {
                 }
             }
             ForEach(products) { product in
-                Button { add(product) } label: { StoreProductRow(product: product) }
+                Button { add(product) } label: {
+                    StoreProductRow(product: product, category: StoreProductSearch.Term(query: query))
+                }
             }
             ForEach(dishes) { recipe in
                 Button { addRecipe(recipe); query = ""; searchFocused = false } label: {
@@ -309,7 +327,11 @@ struct DiaryQuickSearch: View {
             }
         } footer: {
             if !products.isEmpty {
-                Text(L10n.text("Добавляется вся упаковка; долю можно поменять в порции. Состав и цена — из магазина или Open Food Facts (ODbL)."))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Добавляется вся упаковка; долю можно поменять в порции. Состав и цена — из магазина или Open Food Facts (ODbL).")
+                    Link("Фото упаковок: Open Food Facts (CC BY-SA). Остальные изображения иллюстрируют категорию.",
+                         destination: StoreProductSearch.photoLicence)
+                }
             }
         }
         .task(id: query) {
@@ -348,15 +370,25 @@ struct DiaryQuickSearch: View {
 
 struct StoreProductRow: View {
     let product: StoreProduct
+    let category: StoreProductSearch.Term?
+
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: product.imageURL) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                Image(systemName: "bag").foregroundStyle(Palette.sage)
-            }
-            .frame(width: 44, height: 44)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 9))
+            AsyncImage(url: StoreProductSearch.thumbnail(for: product.barcode)) { phase in
+                Group {
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().padding(3)
+                    } else if let term = StoreProductSearch.Term(query: product.title) ?? category {
+                        PackPhoto(name: "Store-" + term.rawValue, maxPixels: 160) { _ in
+                            Image(systemName: "bag").foregroundStyle(Palette.sage)
+                        }
+                    } else {
+                        Image(systemName: "bag").foregroundStyle(Palette.sage)
+                    }
+                }.frame(width: 48, height: 48)
+                    .background(Palette.canvas)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+            }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(product.title).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.leading)
                 Text([product.brand.flatMap { $0.caseInsensitiveCompare(product.title) == .orderedSame ? nil : $0 },

@@ -27,3 +27,5 @@ The Ukrainian, Moldovan, Georgian, Belarusian and Romanian home cooking packs co
 ## Shop search in the diary
 
 Shop products are searched in the Novus catalogue on [zakaz.ua](https://novus.zakaz.ua/) (Ukraine), in Shufersal prices on our server (Israel) and in [Open Food Facts](https://world.openfoodfacts.org/) (data © Open Food Facts contributors, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); package photos CC BY-SA). Nutrition comes from the label as given by the source; check the package.
+
+Package photographs and resized copies are credited to [Open Food Facts contributors](https://world.openfoodfacts.org/) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Ladlekin generates generic category illustrations.

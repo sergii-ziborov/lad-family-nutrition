@@ -27,3 +27,5 @@
 ## Поиск товаров в дневнике
 
 Товары магазина ищутся в каталоге Novus на [zakaz.ua](https://novus.zakaz.ua/) (Украина), в ценах Shufersal на нашем сервере (Израиль) и в [Open Food Facts](https://world.openfoodfacts.org/) (данные © участники Open Food Facts, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), фото упаковок — CC BY-SA). Состав и калорийность — с упаковки по данным источника; проверяйте этикетку.
+
+Фото упаковок и уменьшенные копии предоставлены [участниками Open Food Facts](https://world.openfoodfacts.org/) по лицензии [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Иллюстрации категорий созданы для Ladlekin.

@@ -24,6 +24,26 @@ final class StoreProductSearchTests: XCTestCase {
         XCTAssertNil(StoreProductSearch.Term(query: "Snickers"))
     }
 
+    func testThumbnailURLsUseTheSiteAndPreserveValidBarcodes() {
+        let url = StoreProductSearch.thumbnail(for: "04820015944023")
+        XCTAssertEqual(url?.host, "46.225.60.104")
+        XCTAssertEqual(url?.path, "/ladlekin/api/v1/product-thumbnails/04820015944023.webp")
+        XCTAssertNil(StoreProductSearch.thumbnail(for: "../12345678"))
+        XCTAssertNil(StoreProductSearch.thumbnail(for: "1234567a"))
+    }
+
+    func testNewCuisineIngredientsAndGroceryCategoriesHaveBundledPhotos() throws {
+        let names = ["Дрожжи", "Кукурузная мука", "Сливочное масло", "Кинза", "Хмели-сунели", "Фасоль",
+                     "Острый перец", "Баранина", "Сулугуни", "Тархун", "Щавель", "Гранат"]
+        for name in names {
+            let image = try XCTUnwrap(IngredientCatalog.photo(for: name), name)
+            XCTAssertNotNil(DishPhotos.image(image, maxPixels: 100), name)
+        }
+        for category in ["chips", "chocolate", "yogurt"] {
+            XCTAssertNotNil(DishPhotos.image("Store-" + category, maxPixels: 100))
+        }
+    }
+
     func testWholePackageIsOneServing() {
         let bar = StoreProduct(id: "x", title: "Snickers 50g", grams: 50, kcal100: 480, protein100: 8, fat100: 23, carbs100: 60, source: "Novus")
         var food = bar.diaryFood()

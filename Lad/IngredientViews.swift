@@ -4,8 +4,8 @@ struct IngredientPhoto: View {
     let name: String
     var body: some View {
         Group {
-            if let product = IngredientCatalog.product(name), !product.image.isEmpty {
-                PackPhoto(name: product.image, maxPixels: 400) { loading in
+            if let name = IngredientCatalog.photo(for: name) {
+                PackPhoto(name: name, maxPixels: 400) { loading in
                     if loading { Palette.paleSage } else { leaf }
                 }
             } else {

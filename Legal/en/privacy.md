@@ -30,4 +30,4 @@ Local records are kept until you edit or delete them or remove the app. You can 
 
 Adults should manage children's profiles with appropriate permission and professional guidance. The app is not a child-directed social network and has no public profile, messaging or author access to your health records. For applicable access, correction, deletion or privacy requests, write to sergii.ziborov@gmail.com. Do not post health records in public issue trackers. Material changes to data use require an updated policy and any required permission; this version's date identifies its scope.
 
-Shop search in the diary sends only the typed words to zakaz.ua, Open Food Facts or our price server; the diary entry, names and health data are not sent.
+Grocery search sends the typed search terms to Ladlekin, which looks up results in its price catalogue, Zakaz.ua or Open Food Facts. Package image and nutrition lookups use the product barcode. Diary entries, names and health information are not sent. If the server cannot reach Novus, the app can send the same search words directly to Zakaz.ua.
