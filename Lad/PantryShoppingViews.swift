@@ -829,27 +829,47 @@ struct ReplanPreviewSheet: View {
                         }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 17))
                     }
-                    if !preview.changes.isEmpty {
-                        Button(preview.changes.count == 1 && preview.changes[0].previousID != preview.changes[0].nextID &&
-                               !preview.changes[0].extrasChanged && !preview.changes[0].beverageChanged
-                               ? L10n.text("Применить замену") : L10n.format("Применить изменения: %d", preview.changes.count)) {
-                            store.applyReplan(preview)
-                        }.font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity)
-                            .padding(17).foregroundStyle(.white).background(Palette.sage, in: RoundedRectangle(cornerRadius: 16))
+                    if preview.budgetImpact == nil && !preview.changes.isEmpty {
+                        applyButton
                     }
                     Button("Оставить меню") { store.replanPreview = nil; dismiss() }
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.sage)
                 }.padding(21)
+            }.safeAreaInset(edge: .bottom, spacing: 0) {
+                if preview.budgetImpact != nil && !preview.changes.isEmpty {
+                    applyButton.padding(.horizontal, 21).padding(.vertical, 9)
+                        .background(Palette.canvas).overlay(alignment: .top) { Divider() }
+                }
             }.background(Palette.canvas.ignoresSafeArea())
                 .navigationTitle(preview.title).navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if preview.budgetImpact != nil {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Оставить меню", systemImage: "xmark") { store.replanPreview = nil; dismiss() }
+                                .labelStyle(.iconOnly).tint(Palette.sage)
+                        }
+                    }
+                }
         }
+    }
+
+    private var applyButton: some View {
+        let single = preview.changes.count == 1 && preview.changes[0].previousID != preview.changes[0].nextID &&
+            !preview.changes[0].extrasChanged && !preview.changes[0].beverageChanged
+        return Button {
+            store.applyReplan(preview)
+        } label: {
+            Text(single ? L10n.text("Применить замену") : L10n.format("Применить изменения: %d", preview.changes.count))
+                .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity)
+                .padding(17).foregroundStyle(.white).background(Palette.sage, in: RoundedRectangle(cornerRadius: 16))
+        }.buttonStyle(.plain)
     }
 
     private func budgetComparison(_ impact: ShoppingBudgetImpact) -> some View {
         let currency = impact.after.budget.currency
         let old = FoodCost.money(impact.before.remainingEstimate, currency: currency)
         let new = FoodCost.money(impact.after.remainingEstimate, currency: currency)
-        let saved = impact.before.remainingEstimate - impact.after.remainingEstimate
+        let saved = ((impact.before.remainingEstimate * 100).rounded() - (impact.after.remainingEstimate * 100).rounded()) / 100
         return VStack(alignment: .leading, spacing: 10) {
             Text(L10n.format("Смета покупок · %@ → %@", old, new)).font(.headline)
             if saved >= 0.01 {

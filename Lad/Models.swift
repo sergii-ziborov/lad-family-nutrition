@@ -2522,6 +2522,7 @@ struct AvoidedRecipe: Equatable {
         let before = shoppingBudgetProjection
         let prices = ingredientPrices
         let priceQuotes = prices.map(ShoppingBudgetPriceQuote.init)
+        let priceIndex = FoodCost.PriceIndex(prices)
         let target = before.budget.level.target(for: before.remainingEstimate, remaining: before.availableToSpend)
         let title = "Меню под бюджет"
         let explanation = "Подбор использует запасы и известные цены. Изменения вступят в силу после подтверждения."
@@ -2565,7 +2566,7 @@ struct AvoidedRecipe: Equatable {
             let candidates: [(recipe: Recipe, missing: Int, cost: Double)] = eligibleRecipes(for: slot).compactMap { recipe in
                 guard recipe.isPlanEligible, recipe.id != current.id,
                       DietCautions.cautions(for: [recipe], people: people).isEmpty else { return nil }
-                let cost = costs[recipe.id] ?? FoodCost.recipe(recipe, prices: prices)
+                let cost = costs[recipe.id] ?? FoodCost.recipe(recipe, priceIndex: priceIndex)
                 costs[recipe.id] = cost
                 return (recipe, cost.missingNames.count + cost.totals.keys.filter { $0 != budget.currency }.count,
                         cost.totals[budget.currency] ?? .infinity)
@@ -2585,7 +2586,7 @@ struct AvoidedRecipe: Equatable {
                                                      skippedIDs: skipped, schedule: schedule, preparedDishes: dishes,
                                                      diary: diary, recipesByID: byID, reservePast: false)
                 return ShoppingBudgetProjection(budget: budget, expenses: expenses, unpaidReceipts: unpaid,
-                                                needs: plan.shoppingNeeds(for: slots.map(\.id)), prices: prices, manualCount: manual)
+                                                needs: plan.shoppingNeeds(for: slots.map(\.id)), priceIndex: priceIndex, manualCount: manual)
             }
             let hasRules = courses.contains { !($0.rules ?? []).isEmpty }
             let previousWarnings = hasRules ? Dictionary(CourseRuleEngine.warnings(courses: courses, slots: original, recipes: recipes,

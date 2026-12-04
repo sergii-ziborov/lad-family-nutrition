@@ -90,11 +90,15 @@ struct ShoppingEstimate {
     let unpricedCount: Int
 
     init(needs: [ShoppingNeed], prices: [IngredientPrice], manualCount: Int = 0) {
+        self.init(needs: needs, priceIndex: FoodCost.PriceIndex(prices), manualCount: manualCount)
+    }
+
+    init(needs: [ShoppingNeed], priceIndex: FoodCost.PriceIndex, manualCount: Int = 0) {
         var itemCosts: [String: IngredientCost] = [:]
         var totals: [String: Double] = [:]
         for need in needs {
             let ingredient = Ingredient(name: need.name, amount: need.missing, unit: need.unit, category: need.category)
-            guard let cost = FoodCost.ingredient(ingredient, prices: prices) else { continue }
+            guard let cost = FoodCost.ingredient(ingredient, priceIndex: priceIndex) else { continue }
             itemCosts[need.id] = cost
             totals[cost.currency, default: 0] += cost.amount
         }
@@ -109,6 +113,20 @@ struct ShoppingEstimate {
 }
 
 enum FoodCost {
+    struct PriceIndex {
+        private let prices: [String: IngredientPrice]
+
+        init(_ prices: [IngredientPrice]) {
+            self.prices = Dictionary(prices.map { ($0.id, $0) }, uniquingKeysWith: { original, next in
+                original.updatedAt < next.updatedAt ? next : original
+            })
+        }
+
+        fileprivate func price(for name: String) -> IngredientPrice? {
+            FoodCost.price(for: name) { key in prices[key] }
+        }
+    }
+
     private static func pricingMeasure(_ ingredient: Ingredient) -> Ingredient {
         // Preserve physical pack units. Pantry's old 1 g/ml convention must
         // not turn a 500 ml oil bottle into a 500 g bottle for pricing.
@@ -173,9 +191,13 @@ enum FoodCost {
     private static let cookedYield: [String: Double] = [ProductNames.normalized("рис вареный"): 2.8]
 
     static func price(for name: String, prices: [IngredientPrice]) -> IngredientPrice? {
+        price(for: name) { key in
+            prices.filter { $0.id == key }.max { $0.updatedAt < $1.updatedAt }
+        }
+    }
+    private static func price(for name: String, lookup: (String) -> IngredientPrice?) -> IngredientPrice? {
         func match(_ name: String) -> IngredientPrice? {
-            prices.filter { $0.id == ProductNames.canonical(name) }.max { $0.updatedAt < $1.updatedAt }
-                .flatMap { $0.deletedAt == nil && $0.isValid ? $0 : nil }
+            lookup(ProductNames.canonical(name)).flatMap { $0.deletedAt == nil && $0.isValid ? $0 : nil }
         }
         if let direct = match(name) { return direct }
         let key = ProductNames.normalized(name)
@@ -183,7 +205,13 @@ enum FoodCost {
         return nil
     }
     static func ingredient(_ source: Ingredient, prices: [IngredientPrice], multiplier: Double = 1) -> IngredientCost? {
-        guard multiplier.isFinite, multiplier > 0, let price = price(for: source.name, prices: prices) else { return nil }
+        ingredient(source, price: price(for: source.name, prices: prices), multiplier: multiplier)
+    }
+    static func ingredient(_ source: Ingredient, priceIndex: PriceIndex, multiplier: Double = 1) -> IngredientCost? {
+        ingredient(source, price: priceIndex.price(for: source.name), multiplier: multiplier)
+    }
+    private static func ingredient(_ source: Ingredient, price: IngredientPrice?, multiplier: Double) -> IngredientCost? {
+        guard multiplier.isFinite, multiplier > 0, let price else { return nil }
         let food = pricingMeasure(source)
         let pack = pricingMeasure(Ingredient(name: source.name, amount: price.packageQuantity,
                                                             unit: price.packageUnit, category: source.category))
@@ -209,10 +237,13 @@ enum FoodCost {
         return IngredientCost(amount: total, maximum: maximum, currency: price.currency, approximate: approximate)
     }
     static func recipe(_ recipe: Recipe, prices: [IngredientPrice], servings: Double = 1) -> RecipeCost {
+        self.recipe(recipe, priceIndex: PriceIndex(prices), servings: servings)
+    }
+    static func recipe(_ recipe: Recipe, priceIndex: PriceIndex, servings: Double = 1) -> RecipeCost {
         var result = RecipeCost()
         guard servings.isFinite, servings > 0, recipe.baseServings > 0 else { return result }
         for ingredient in recipe.ingredients {
-            if let cost = self.ingredient(ingredient, prices: prices, multiplier: servings / recipe.baseServings) {
+            if let cost = self.ingredient(ingredient, priceIndex: priceIndex, multiplier: servings / recipe.baseServings) {
                 result.totals[cost.currency, default: 0] += cost.amount
                 result.maximums[cost.currency, default: 0] += cost.maximum
                 result.approximate = result.approximate || cost.approximate

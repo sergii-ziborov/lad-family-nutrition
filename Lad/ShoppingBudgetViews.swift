@@ -167,7 +167,8 @@ struct ShoppingBudgetSheet: View {
                     Text("Лимит и суммы расходов хранятся на этом iPhone.")
                 }
             }
-            .navigationTitle("Бюджет недели").navigationBarTitleDisplayMode(.inline)
+            .scrollContentBackground(.hidden).background(Palette.canvas)
+            .navigationTitle("Бюджет").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { save(thenReplan: false) } }
@@ -192,7 +193,8 @@ struct ShoppingBudgetSheet: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.text(title)).foregroundStyle(Palette.ink)
-                Text(date.formatted(.dateTime.day().month().year())).font(.caption).foregroundStyle(Palette.muted)
+                Text(date.formatted(.dateTime.day().month().year().locale(Locale(identifier: L10n.languageCode))))
+                    .font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 8)
             Text(amount).font(.subheadline.weight(.medium)).foregroundStyle(Palette.sage)

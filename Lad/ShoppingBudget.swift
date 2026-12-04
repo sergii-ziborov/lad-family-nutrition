@@ -65,12 +65,18 @@ struct ShoppingBudgetProjection: Equatable {
 
     init(budget: ShoppingBudget, expenses: [GroceryExpense], unpaidReceipts: Int, needs: [ShoppingNeed],
          prices: [IngredientPrice], manualCount: Int) {
+        self.init(budget: budget, expenses: expenses, unpaidReceipts: unpaidReceipts, needs: needs,
+                  priceIndex: FoodCost.PriceIndex(prices), manualCount: manualCount)
+    }
+
+    init(budget: ShoppingBudget, expenses: [GroceryExpense], unpaidReceipts: Int, needs: [ShoppingNeed],
+         priceIndex: FoodCost.PriceIndex, manualCount: Int) {
         self.budget = budget
         let totals = Dictionary(grouping: expenses, by: \.currency).mapValues { $0.reduce(0) { $0 + $1.amount } }
         spent = totals[budget.currency] ?? 0
         otherSpending = totals.filter { $0.key != budget.currency }
         expensesToComplete = unpaidReceipts
-        let estimate = ShoppingEstimate(needs: needs, prices: prices)
+        let estimate = ShoppingEstimate(needs: needs, priceIndex: priceIndex)
         remainingEstimate = estimate.totals[budget.currency] ?? 0
         unknownItems = Set(needs.filter { $0.amountUnknown || estimate.itemCosts[$0.id]?.currency != budget.currency }.map(\.id))
         self.manualCount = manualCount
