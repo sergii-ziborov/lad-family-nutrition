@@ -172,6 +172,8 @@ extension LadStore {
         var payload = state
         payload.weightEntries = nil
         payload.phoneProfiles = nil
+        payload.shoppingBudget = nil
+        payload.groceryExpenses = nil
         return PersonalCloudSnapshot(state: payload, modifiedAt: personalStateModifiedAt, deviceID: localAccountID,
                                      language: UserDefaults.standard.string(forKey: L10n.languageKey) ?? "system")
     }
@@ -230,6 +232,8 @@ extension LadStore {
                 var final = PersonalCloudSnapshot.merge(current, merged)
                 final.state.weightEntries = state.weightEntries
                 final.state.phoneProfiles = state.phoneProfiles
+                final.state.shoppingBudget = state.shoppingBudget
+                final.state.groceryExpenses = state.groceryExpenses
                 if let owner = state.phoneOwner, !final.state.members.contains(where: { $0.id == owner.id }) {
                     final.state.members.append(owner)
                 }

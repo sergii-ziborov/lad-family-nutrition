@@ -16,6 +16,8 @@ struct ShoppingView: View {
     @State private var weekDay: Int?
     @State private var shoppingQuery = ""
     @State private var showPurchased = false
+    @State private var showShoppingBudget = false
+    @State private var recalculateBudgetOnDismiss = false
 
     init() {
         #if DEBUG
@@ -105,6 +107,13 @@ struct ShoppingView: View {
             .sheet(item: $editorItem) { item in PantryEditor(item: item) }
             .sheet(item: $purchaseNeed) { need in PurchaseEntrySheet(need: need, sources: store.shoppingSources(need)) }
             .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
+            .sheet(isPresented: $showShoppingBudget, onDismiss: {
+                guard recalculateBudgetOnDismiss else { return }
+                recalculateBudgetOnDismiss = false
+                Task { await store.proposeBudgetReplan() }
+            }) {
+                ShoppingBudgetSheet { recalculateBudgetOnDismiss = true }
+            }
             .alert("Добавить вручную", isPresented: $showManual) {
                 TextField("Например, яблоки", text: $manualName)
                 Button("Добавить") {
@@ -217,7 +226,25 @@ struct ShoppingView: View {
                 Text("Неделя").tag(ShoppingPeriod.week)
             }.pickerStyle(.segmented)
             shoppingHeader(count: count, share: share)
-            if count > 0 { ShoppingPriceSummary(estimate: estimate) }
+            if shoppingPeriod == .week && selectedShoppingDay == nil {
+                ShoppingBudgetCard(projection: store.shoppingBudgetProjection) { showShoppingBudget = true }
+                    .disabled(store.isReplanningBudget)
+            } else {
+                Button { showShoppingBudget = true } label: {
+                    HStack {
+                        Label("Бюджет недели", systemImage: "wallet.bifold")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                    }.font(.subheadline.weight(.semibold)).foregroundStyle(Palette.sage)
+                        .frame(minHeight: 44).padding(.horizontal, 11).contentShape(Rectangle())
+                }.buttonStyle(.plain).background(.white, in: RoundedRectangle(cornerRadius: 13))
+                    .disabled(store.isReplanningBudget)
+            }
+            if store.isReplanningBudget { ProgressView("Пересчитываем меню…").font(.caption).tint(Palette.sage) }
+            if count > 0 && (shoppingPeriod == .today || selectedShoppingDay != nil ||
+                             estimate.totals.keys.contains(where: { $0 != store.shoppingBudget.currency })) {
+                ShoppingPriceSummary(estimate: estimate)
+            }
             if count > 10 || !shoppingQuery.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
@@ -645,6 +672,8 @@ private struct PurchaseEntrySheet: View {
     let need: ShoppingNeed
     let sources: String?
     @State private var quantityText = ""
+    @State private var paidText = ""
+    @State private var currency = "USD"
     @State private var validation = ""
     @State private var commandID = UUID().uuidString
 
@@ -669,6 +698,14 @@ private struct PurchaseEntrySheet: View {
                     Text("Фактическое количество добавится в холодильник.")
                 }
                 Section {
+                    LabeledContent("Сумма за продукт") {
+                        TextField("Необязательно", text: $paidText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    }
+                    if !paidText.isEmpty { ShoppingCurrencyPicker(currency: $currency) }
+                } footer: {
+                    Text("Указанная сумма попадёт в расходы на продукты.")
+                }
+                Section {
                     DisclosureGroup("Как посчитано") {
                         if need.required > 0 {
                             Text(L10n.format("Расчётная потребность %@ · выделено из запасов %@ %@",
@@ -687,16 +724,23 @@ private struct PurchaseEntrySheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("В холодильник") {
                         guard let amount = QuantityInput.parse(quantityText), amount > 0 else {
-                            validation = "Укажите положительное количество."
+                            validation = L10n.text("Укажите положительное количество.")
                             return
                         }
-                        store.addPurchasedToPantry(need, quantity: amount, commandID: commandID)
+                        let raw = paidText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let paid = ShoppingBudget.amount(from: raw)
+                        guard raw.isEmpty || paid != nil else {
+                            validation = L10n.text("Проверьте сумму покупки.")
+                            return
+                        }
+                        store.addPurchasedToPantry(need, quantity: amount, commandID: commandID, paid: paid, currency: currency)
                         dismiss()
                     }
                 }
             }
         }
         .onAppear {
+            currency = store.shoppingBudget.currency
             quantityText = need.missing > 0.001
                 ? need.missing.formatted(.number.grouping(.never).precision(.fractionLength(0...3))) : ""
         }
@@ -713,6 +757,7 @@ struct ReplanPreviewSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(preview.explanation).font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    if let impact = preview.budgetImpact { budgetComparison(impact) }
                     if !preview.reviewRecipeIDs.isEmpty {
                         Label("Для расчёта покупок укажите недостающие количества ингредиентов.",
                               systemImage: "exclamationmark.triangle.fill")
@@ -798,5 +843,21 @@ struct ReplanPreviewSheet: View {
             }.background(Palette.canvas.ignoresSafeArea())
                 .navigationTitle(preview.title).navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    private func budgetComparison(_ impact: ShoppingBudgetImpact) -> some View {
+        let currency = impact.after.budget.currency
+        let old = FoodCost.money(impact.before.remainingEstimate, currency: currency)
+        let new = FoodCost.money(impact.after.remainingEstimate, currency: currency)
+        let saved = impact.before.remainingEstimate - impact.after.remainingEstimate
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.format("Смета покупок · %@ → %@", old, new)).font(.headline)
+            if saved >= 0.01 {
+                Text(L10n.format("Примерная экономия · %@", FoodCost.money(saved, currency: currency)))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.sage)
+            }
+            ShoppingBudgetBreakdown(projection: impact.after)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(Palette.ink).background(.white, in: RoundedRectangle(cornerRadius: 15))
     }
 }

@@ -127,6 +127,36 @@ final class ReferencePricesTests: XCTestCase {
         XCTAssertEqual(estimate.unpricedCount, 2)
     }
 
+    func testBudgetSearchWillNotHideMissingPricesToReachLimit() {
+        let budget = ShoppingBudget(currency: "ILS", weeklyLimit: 30)
+        let first = MealSlot(id: "lunch", day: 0, kind: 1, recipeID: "rice", memberIDs: ["adult"])
+        let second = MealSlot(id: "dinner", day: 0, kind: 2, recipeID: "rice", memberIDs: ["adult"])
+        let prices = [100.0, 30].enumerated().map { index, amount in
+            IngredientPrice(productName: index == 0 ? "Рис" : "Гречка", packagePrice: amount,
+                            packageQuantity: 500, packageUnit: "г", currency: "ILS")
+        }
+        let expenses = [GroceryExpense(title: "Other", amount: 99, currency: "USD", date: .now),
+                        GroceryExpense(title: "Market", amount: 5, currency: "ILS", date: .now)]
+        func projection(_ slots: [MealSlot]) -> ShoppingBudgetProjection {
+            let names = ["rice": "Рис", "buckwheat": "Гречка", "unknown": "Неизвестный продукт"]
+            let needs = slots.map { slot in
+                ShoppingNeed(id: slot.id, name: names[slot.recipeID]!, unit: "г", category: "Бакалея",
+                             required: 200, available: 100, amountUnknown: false, aiEstimated: false, sourceSlots: [slot.id])
+            }
+            return ShoppingBudgetProjection(budget: budget, expenses: expenses, unpaidReceipts: 1, needs: needs,
+                                            prices: prices, manualCount: 0)
+        }
+        let result = ShoppingBudgetPlanner.cheaperSlots([first, second], options: [first.id: ["unknown", "buckwheat"]],
+                                                        target: 25, projection: projection)
+        XCTAssertEqual(result.map(\.recipeID), ["buckwheat", "rice"])
+        let after = projection(result)
+        XCTAssertEqual(after.projected, 31, accuracy: 0.001)
+        XCTAssertEqual(after.otherSpending, ["USD": 99])
+        XCTAssertTrue(after.isIncomplete)
+        XCTAssertEqual(ShoppingBudget.amount(from: "12,50"), 12.5)
+        XCTAssertNil(ShoppingBudget.amount(from: "2.150,00"))
+    }
+
     func testDeletedPersonalPriceFallsBackWithoutResurrectingTheOldRecord() throws {
         let catalog = ReferencePriceCatalog.bundled
         var old = IngredientPrice(productName: "Молоко", packagePrice: 2, packageQuantity: 1000, packageUnit: "мл", currency: "USD")

@@ -3552,12 +3552,74 @@ final class PlanningCoreTests: XCTestCase {
         let need = ShoppingNeed(id: "томат|г", name: "Томаты", unit: "г", category: "Овощи",
                                 required: 200, available: 0, amountUnknown: true, aiEstimated: false,
                                 sourceSlots: ["0-1"])
-        store.addPurchasedToPantry(need, quantity: 150, commandID: "receipt-1")
-        store.addPurchasedToPantry(need, quantity: 150, commandID: "receipt-1")
+        store.addPurchasedToPantry(need, quantity: 150, commandID: "receipt-1", paid: 7.50, currency: "ILS")
+        store.addPurchasedToPantry(need, quantity: 150, commandID: "receipt-1", paid: 8, currency: "ILS")
         XCTAssertEqual(store.pantry.count, 2)
         XCTAssertNil(store.pantry.first { $0.id != old.id }?.expiresOn)
         XCTAssertNil(store.pantry.first { $0.id == old.id }?.quantity)
         XCTAssertEqual(store.state.purchaseReceipts?.count, 1)
+        XCTAssertEqual(store.weeklyGroceryExpenses.first?.amount, 7.50)
+        XCTAssertEqual(store.groceryExpenses.count, 1)
+        XCTAssertTrue(store.weeklyUnpricedReceipts.isEmpty)
+        store.addPurchasedToPantry(need, quantity: 150, commandID: "receipt-2")
+        XCTAssertEqual(store.weeklyUnpricedReceipts.map(\.id), ["receipt-2"])
+        let shopReceipt = GroceryExpense(id: "checkout", title: "Market", amount: 20, currency: "ILS", date: store.now,
+                                         includedReceiptIDs: ["receipt-1", "receipt-2"])
+        store.saveGroceryExpense(shopReceipt)
+        XCTAssertEqual(store.groceryExpenses.first { $0.id == "checkout" }?.includedReceiptIDs, ["receipt-2"])
+        XCTAssertTrue(store.weeklyUnpricedReceipts.isEmpty)
+        store.removeGroceryExpense(shopReceipt.id)
+        XCTAssertEqual(store.weeklyUnpricedReceipts.map(\.id), ["receipt-2"])
+    }
+
+    @MainActor
+    func testBudgetReplanKeepsManualMealsAndAppliesAndUndoesCheaperPlan() async throws {
+        let catalogKey = "lad.catalogURL"
+        let previousCatalog = UserDefaults.standard.object(forKey: catalogKey)
+        UserDefaults.standard.set(":", forKey: catalogKey)
+        defer { UserDefaults.standard.set(previousCatalog, forKey: catalogKey) }
+        let store = LadStore()
+        let member = FamilyMember(id: "adult", name: "Test", goal: "", portion: 1, allergies: [])
+        store.state = .initial(members: [member])
+        store.refreshClock(store.state.startDate)
+        for index in store.state.slots.indices {
+            let slot = store.state.slots[index]
+            if slot.kind == 0 && slot.day < 2 {
+                store.state.slots[index].recipeID = "pancakes"
+                store.state.slots[index].recipeChosenManually = slot.day == 1
+                store.state.slots[index].setBeverages([])
+            } else {
+                store.state.slots[index].memberIDs = []
+            }
+        }
+        var prices: [String: IngredientPrice] = [:]
+        for ingredient in store.visibleRecipes.flatMap(\.ingredients).map(IngredientMeasures.normalized) {
+            let price = IngredientPrice(productName: ingredient.name, packagePrice: ingredient.name == "Творог" ? 120 : 1,
+                                        packageQuantity: 100, packageUnit: ingredient.unit, currency: "ILS")
+            if price.isValid { prices[price.id] = price }
+        }
+        store.state.ingredientPrices = Array(prices.values)
+        let limit = ShoppingBudget(currency: "ILS", weeklyLimit: 100, level: .balanced)
+        store.saveShoppingBudget(limit)
+        store.saveGroceryExpense(GroceryExpense(title: "Market", amount: 20, currency: "ILS", date: store.now))
+        let before = store.shoppingBudgetProjection
+        await store.proposeBudgetReplan()
+        let preview = try XCTUnwrap(store.replanPreview)
+        let impact = try XCTUnwrap(preview.budgetImpact, preview.explanation)
+        XCTAssertEqual(preview.changes.map(\.slotID), ["0-0"])
+        XCTAssertLessThan(impact.after.projected, before.projected)
+        XCTAssertEqual(impact.after.spent, 20)
+        store.applyReplan(preview)
+        XCTAssertNotEqual(store.slot(0, 0).recipeID, "pancakes")
+        XCTAssertEqual(store.slot(1, 0).recipeID, "pancakes")
+        XCTAssertEqual(store.shoppingBudgetProjection.projected, impact.after.projected, accuracy: 0.001)
+        store.undoReplan()
+        XCTAssertEqual(store.slot(0, 0).recipeID, "pancakes")
+        let nextWeek = DemoState.nextWeek(after: store.state, now: store.now.addingTimeInterval(7 * 86_400))
+        XCTAssertEqual(nextWeek.shoppingBudget, limit)
+        XCTAssertEqual(nextWeek.groceryExpenses?.count, 1)
+        XCTAssertNil(store.cloudSnapshot().state.shoppingBudget)
+        XCTAssertNil(store.cloudSnapshot().state.groceryExpenses)
     }
 
     @MainActor

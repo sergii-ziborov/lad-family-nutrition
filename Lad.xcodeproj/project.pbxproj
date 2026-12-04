@@ -28,6 +28,7 @@
 		4761909DCB6B41AC1A9ECA5F /* MenuVarietyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */; };
 		4966402423B24652F252167F /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = B028926E435194A5F318F249 /* Fixtures */; };
 		49E102C048FC36EB6BB8D933 /* StoreProductSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 381173086254493D54167575 /* StoreProductSearchTests.swift */; };
+		4AE22BFD24EE1D05821D01B1 /* ShoppingBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D14BDC43985F9B15E35830A /* ShoppingBudget.swift */; };
 		5460FA1A748961D7C0F39F77 /* PlanningCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EC9B287E7DAFD2026279AA0 /* PlanningCoreTests.swift */; };
 		58C4AC0EE69D9F7F5516D682 /* ingredient-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 2E76DE52A0AA7239F4510F82 /* ingredient-catalog.json */; };
 		5CF98137EF527EDF1E850D32 /* OptionalSnack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67D04208055407CF79D4E177 /* OptionalSnack.swift */; };
@@ -58,6 +59,7 @@
 		CA31139AE4904F5F0D7041B9 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD494BF28DC421C7BA2967FD /* Localizable.strings */; };
 		CCD7D8D30C8FFD0BA20C3C97 /* reference-prices.json in Resources */ = {isa = PBXBuildFile; fileRef = 943A30589B659A4EC3957FCB /* reference-prices.json */; };
 		CE0C10A95E86CEC2F06EF7A3 /* IngredientViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EA335052A0B3BDEE34B2A4B /* IngredientViews.swift */; };
+		DF2B5E3061012B59D85815D7 /* ShoppingBudgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28AF44BB2D360B50E9687D34 /* ShoppingBudgetViews.swift */; };
 		E247B536367EB9F5019D8F1D /* AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DFF771723B5CA0622F309D /* AppServices.swift */; };
 		E2B0FA662A5659107AEC1604 /* PlanningViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7A89682C45A9A37DD989FC /* PlanningViews.swift */; };
 		E600592C1357FDDADD45A5A3 /* PantryShoppingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F050FE7C9068806AC41BE6 /* PantryShoppingViews.swift */; };
@@ -94,6 +96,7 @@
 		1863A58CF1729F79EB8D5BC9 /* ContentPacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPacks.swift; sourceTree = "<group>"; };
 		2355F2CA77F47CBE0F22C64D /* BodyMeasurements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyMeasurements.swift; sourceTree = "<group>"; };
 		245F88EED09A0C0CD765AF55 /* CookingTimersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingTimersTests.swift; sourceTree = "<group>"; };
+		28AF44BB2D360B50E9687D34 /* ShoppingBudgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingBudgetViews.swift; sourceTree = "<group>"; };
 		2B6D9C7BD4E2D5B345F2BC1D /* NutritionStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStats.swift; sourceTree = "<group>"; };
 		2E76DE52A0AA7239F4510F82 /* ingredient-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ingredient-catalog.json"; sourceTree = "<group>"; };
 		2EA335052A0B3BDEE34B2A4B /* IngredientViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientViews.swift; sourceTree = "<group>"; };
@@ -135,6 +138,7 @@
 		943A30589B659A4EC3957FCB /* reference-prices.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "reference-prices.json"; sourceTree = "<group>"; };
 		988633A586A6A7F59615775A /* nutrient-reference.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "nutrient-reference.json"; sourceTree = "<group>"; };
 		98FD770D90E7F8C7293D26A6 /* StoreProductSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreProductSearch.swift; sourceTree = "<group>"; };
+		9D14BDC43985F9B15E35830A /* ShoppingBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingBudget.swift; sourceTree = "<group>"; };
 		AD55781EDF689BD5AB9D3687 /* LiveShelfPrices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveShelfPrices.swift; sourceTree = "<group>"; };
 		B028926E435194A5F318F249 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Fixtures; path = LadTests/Fixtures; sourceTree = SOURCE_ROOT; };
 		B298F201D42F92705ABC99E8 /* shelf-prices.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "shelf-prices.json"; sourceTree = "<group>"; };
@@ -253,6 +257,8 @@
 				943A30589B659A4EC3957FCB /* reference-prices.json */,
 				8B1A60D9E07D82EAB307A606 /* ReferencePrices.swift */,
 				B298F201D42F92705ABC99E8 /* shelf-prices.json */,
+				9D14BDC43985F9B15E35830A /* ShoppingBudget.swift */,
+				28AF44BB2D360B50E9687D34 /* ShoppingBudgetViews.swift */,
 				5CC898CB0882E71DA53B96FB /* starter-photos.lpk */,
 				98FD770D90E7F8C7293D26A6 /* StoreProductSearch.swift */,
 				4B8390BED154DCA65066DE45 /* WaterBalance.swift */,
@@ -417,6 +423,8 @@
 				EB077033BEBE71044EC51477 /* ProfileSetup.swift in Sources */,
 				8CED400ADD7CEA61C66826D0 /* ProgressPhotos.swift in Sources */,
 				B964D4D34C5269417BB5069E /* ReferencePrices.swift in Sources */,
+				4AE22BFD24EE1D05821D01B1 /* ShoppingBudget.swift in Sources */,
+				DF2B5E3061012B59D85815D7 /* ShoppingBudgetViews.swift in Sources */,
 				0E7EBB7D4AAFDA25C924E45D /* StoreProductSearch.swift in Sources */,
 				64C68CBE4A472FB69D037E16 /* WaterBalance.swift in Sources */,
 			);
@@ -525,7 +533,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 46;
+				CURRENT_PROJECT_VERSION = 47;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -661,7 +669,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 46;
+				CURRENT_PROJECT_VERSION = 47;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

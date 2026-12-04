@@ -193,6 +193,8 @@ struct PersonalCloudSnapshot: Codable {
         // cloud snapshot is applied. It is never part of a CloudKit upload.
         result.state.weightEntries = local.state.weightEntries
         result.state.phoneProfiles = local.state.phoneProfiles
+        result.state.shoppingBudget = local.state.shoppingBudget
+        result.state.groceryExpenses = local.state.groceryExpenses
         result.state.activeCourseIDs = CourseAliases.canonical(result.state.activeCourseIDs ?? [CourseAliases.mediterranean])
         // Reconcile meal marks against merged facts, including removed facts.
         for slot in result.state.slots {

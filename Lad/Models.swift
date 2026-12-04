@@ -599,6 +599,7 @@ struct MealSlot: Identifiable, Codable {
     /// will not replace a true value. Nil means an older plan that stays put
     /// until the day's inputs change.
     var recipeChosenManually: Bool? = nil
+    var budgetRecipeID: String? = nil
     var preparedDishIDs: [String: String]? = nil
     var chronologicalOrder: Int { CourseSnacks.mealOrder.firstIndex(of: kind) ?? 4 }
 
@@ -641,6 +642,8 @@ struct DemoState: Codable {
     var activeCourseIDs: Set<String>? = nil
     var mealSchedule: MealSchedule? = nil
     var purchaseReceipts: [PurchaseReceipt]? = nil
+    var shoppingBudget: ShoppingBudget? = nil
+    var groceryExpenses: [GroceryExpense]? = nil
     var diaryEntries: [DiaryEntry]? = nil
     var diaryDeletedAt: [String: Date]? = nil
     var preparedDishes: [PreparedDish]? = nil
@@ -782,6 +785,8 @@ struct DemoState: Codable {
         fresh.supplementsByMember = previous.supplementsByMember
         fresh.mealSchedule = previous.mealSchedule
         fresh.purchaseReceipts = previous.purchaseReceipts
+        fresh.shoppingBudget = previous.shoppingBudget
+        fresh.groceryExpenses = previous.groceryExpenses
         fresh.diaryEntries = previous.diaryEntries
         fresh.diaryDeletedAt = previous.diaryDeletedAt
         fresh.preparedDishes = previous.preparedDishes
@@ -877,6 +882,8 @@ struct PlannedChange: Identifiable {
     var previousExtraRecipeIDs: [String]? = nil
     var nextExtraRecipeIDs: [String]? = nil
     var extrasChanged: Bool = false
+    var previousBudgetRecipeID: String? = nil
+    var previousManualChoice: Bool? = nil
     var id: String { slotID }
 }
 
@@ -895,6 +902,7 @@ struct ReplanPreview: Identifiable {
     let lateCorrectionSlotIDs: Set<String>
     let reviewRecipeIDs: Set<String>
     let ruleWarnings: [CourseRuleWarning]
+    var budgetImpact: ShoppingBudgetImpact? = nil
 }
 
 struct AvoidedRecipe: Equatable {
@@ -946,6 +954,7 @@ struct AvoidedRecipe: Equatable {
     var maintainsDayMenu = false
     private var isFillingDayMenu = false
     @Published var replanPreview: ReplanPreview?
+    @Published private(set) var isReplanningBudget = false
     @Published private(set) var canUndoReplan = false
     private var lastAppliedChanges: [PlannedChange] = []
     private var lastAppliedAvoid: AvoidedRecipe?
@@ -1620,7 +1629,7 @@ struct AvoidedRecipe: Equatable {
         savePantryItem(emptied)
         proposeReplan(affectedBy: item.name)
     }
-    func addPurchasedToPantry(_ need: ShoppingNeed, quantity: Double, commandID: String) {
+    func addPurchasedToPantry(_ need: ShoppingNeed, quantity: Double, commandID: String, paid: Double? = nil, currency: String? = nil) {
         guard quantity > 0, quantity.isFinite else { return }
         var next = state
         var receipts = next.purchaseReceipts ?? []
@@ -1632,6 +1641,10 @@ struct AvoidedRecipe: Equatable {
         receipts.append(PurchaseReceipt(id: commandID, productName: need.name, quantity: quantity,
                                         unit: need.unit, purchasedAt: now))
         next.purchaseReceipts = receipts
+        if let paid, let currency, paid.isFinite, paid >= 0 {
+            next.groceryExpenses = (next.groceryExpenses ?? []) + [GroceryExpense(id: commandID, title: need.name,
+                                                                                 amount: paid, currency: currency, date: now)]
+        }
         state = next
     }
     var privateCatalogURL: String { PrivateRecipeAccess.savedURL ?? "" }
@@ -2053,7 +2066,16 @@ struct AvoidedRecipe: Equatable {
                              lateCorrectionSlotID: String? = nil,
                              outsideCourseSlotID: String? = nil,
                              lateCorrectionSlotIDs: Set<String> = [], reviewRecipeIDs: Set<String> = [],
-                             emptyMessage: String = "Подходящей замены с меньшим числом недостающих продуктов не нашлось. Текущее меню остаётся, список покупок уже обновлён.") -> ReplanPreview {
+                             emptyMessage: String = "Подходящей замены с меньшим числом недостающих продуктов не нашлось. Текущее меню остаётся, список покупок уже обновлён.",
+                             budgetImpact: ShoppingBudgetImpact? = nil) -> ReplanPreview {
+        let changes = changes.map { change in
+            var change = change
+            if let slot = state.slots.first(where: { $0.id == change.slotID }) {
+                change.previousBudgetRecipeID = slot.budgetRecipeID
+                change.previousManualChoice = slot.recipeChosenManually
+            }
+            return change
+        }
         var proposedSlots = state.slots
         for change in changes {
             if let index = proposedSlots.firstIndex(where: { $0.id == change.slotID }) {
@@ -2064,12 +2086,15 @@ struct AvoidedRecipe: Equatable {
                 if change.extrasChanged { proposedSlots[index].extraRecipeIDs = change.nextExtraRecipeIDs }
             }
         }
-        let before = Dictionary(uniqueKeysWithValues: shoppingNeeds.map { ($0.id, $0) })
+        let before = Dictionary(uniqueKeysWithValues: (budgetImpact == nil ? shoppingNeeds : openWeekShoppingNeeds).map { ($0.id, $0) })
+        let proposedIDs = proposedSlots.sorted { ($0.day, $0.chronologicalOrder) < ($1.day, $1.chronologicalOrder) }.map(\.id)
         let afterNeeds = PlanningCore.resolvePlan(slots: proposedSlots, members: state.members, recipes: allRecipes,
                                                   pantry: pantry, startDate: state.startDate, now: now,
                                                   eatenIDs: state.eatenIDs, skippedIDs: state.skippedSlotIDs ?? [],
-                                                  schedule: mealSchedule, preparedDishes: state.preparedDishes ?? [], diary: diary).shoppingNeeds
-        let after = Dictionary(uniqueKeysWithValues: afterNeeds.map { ($0.id, $0) })
+                                                  schedule: mealSchedule, preparedDishes: state.preparedDishes ?? [], diary: diary,
+                                                  reservePast: budgetImpact == nil)
+        let after = Dictionary(uniqueKeysWithValues: (budgetImpact == nil ? afterNeeds.shoppingNeeds : afterNeeds.shoppingNeeds(for: proposedIDs))
+            .map { ($0.id, $0) })
         let delta = Set(before.keys).union(after.keys).sorted().compactMap { id -> String? in
             let oldAmount = before[id]?.missing ?? 0
             let newAmount = after[id]?.missing ?? 0
@@ -2087,7 +2112,7 @@ struct AvoidedRecipe: Equatable {
                              pendingAvoid: pendingAvoid, emptyMessage: L10n.text(emptyMessage), expectedRevision: stateRevision,
                              expectedCatalogRevision: catalogRevision, lateCorrectionSlotID: lateCorrectionSlotID,
                              outsideCourseSlotID: outsideCourseSlotID, lateCorrectionSlotIDs: lateCorrectionSlotIDs,
-                             reviewRecipeIDs: reviewRecipeIDs, ruleWarnings: ruleWarnings)
+                             reviewRecipeIDs: reviewRecipeIDs, ruleWarnings: ruleWarnings, budgetImpact: budgetImpact)
     }
     /// Fill still-open meals for today and the rest of the week from likes,
     /// dislikes, earlier meals and the weight gap. A dish the person chose stays.
@@ -2105,7 +2130,7 @@ struct AvoidedRecipe: Equatable {
             guard let index = planned.firstIndex(where: { $0.day == day && $0.kind == kind }) else { continue }
             let slot = planned[index]
             let eaten = state.eatenIDs.contains { $0.hasPrefix("\(slot.id)-") }
-            let locked = slot.recipeChosenManually == true || eaten || isSkipped(slot) ||
+            let locked = slot.recipeChosenManually == true || slot.budgetRecipeID == slot.recipeID || eaten || isSkipped(slot) ||
                 slot.memberIDs.isEmpty || isPastWindow(slot)
             if locked || (slot.recipeID != Recipe.unplanned.id && state.autoDayMenuStamp == stamp && !forced.contains(slot.id)) {
                 if slot.recipeID != Recipe.unplanned.id {
@@ -2130,6 +2155,7 @@ struct AvoidedRecipe: Equatable {
             used.insert(choice.id)
             planned[index].recipeID = choice.id
             planned[index].recipeChosenManually = false
+            planned[index].budgetRecipeID = nil
             var extras: [String] = []
             if [1, 2].contains(kind), let course = weightPlanningCourse {
                 let rawID = choice.id.replacingOccurrences(of: "private:", with: "")
@@ -2406,8 +2432,185 @@ struct AvoidedRecipe: Equatable {
         }
         replanPreview = makePreview(title: L10n.format("%@ закончился", L10n.text(ingredientName)), explanation: "Запас обновлён, покупки пересчитаны. Ниже — только возможные изменения будущего меню. Уже отмеченные съеденными блюда не меняются.", changes: changes)
     }
+    var shoppingBudget: ShoppingBudget {
+        if let saved = state.shoppingBudget { return saved }
+        let currency = ["IL": "ILS", "UA": "UAH", "US": "USD"][referencePriceCountry] ??
+            personalIngredientPrices.first(where: { $0.isValid && $0.deletedAt == nil })?.currency ?? Locale.current.currency?.identifier ?? "USD"
+        return ShoppingBudget(currency: currency)
+    }
+
+    var groceryExpenses: [GroceryExpense] {
+        (state.groceryExpenses ?? []).sorted { ($0.date, $0.id) > ($1.date, $1.id) }
+    }
+
+    private func isInShoppingWeek(_ date: Date) -> Bool {
+        let start = Calendar.current.startOfDay(for: state.startDate)
+        let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
+        return date >= start && date < end
+    }
+
+    var weeklyGroceryExpenses: [GroceryExpense] { groceryExpenses.filter { isInShoppingWeek($0.date) } }
+
+    var weeklyUnpricedReceipts: [PurchaseReceipt] {
+        let recorded = Set(groceryExpenses.flatMap(\.recordedReceiptIDs))
+        return (state.purchaseReceipts ?? []).filter { !recorded.contains($0.id) && isInShoppingWeek($0.purchasedAt) }
+            .sorted { $0.purchasedAt > $1.purchasedAt }
+    }
+
+    func receiptsForGroceryExpense(_ expense: GroceryExpense) -> [PurchaseReceipt] {
+        let alreadyRecorded = Set(groceryExpenses.filter { $0.id != expense.id }.flatMap(\.recordedReceiptIDs))
+        let previouslyIncluded = groceryExpenses.first { $0.id == expense.id }?.includedReceiptIDs ?? []
+        return (state.purchaseReceipts ?? []).filter { receipt in
+            !alreadyRecorded.contains(receipt.id) && receipt.id != expense.id &&
+                (previouslyIncluded.contains(receipt.id) || Calendar.current.isDate(receipt.purchasedAt, inSameDayAs: expense.date))
+        }.sorted { $0.purchasedAt > $1.purchasedAt }
+    }
+
+    func saveGroceryExpense(_ expense: GroceryExpense) {
+        guard expense.amount.isFinite, expense.amount >= 0,
+              expense.currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil,
+              !expense.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        var expenses = state.groceryExpenses ?? []
+        guard !expenses.contains(where: { $0.id != expense.id && $0.recordedReceiptIDs.contains(expense.id) }) else { return }
+        var expense = expense
+        if let included = expense.includedReceiptIDs {
+            expense.includedReceiptIDs = included.intersection(receiptsForGroceryExpense(expense).map(\.id))
+        }
+        if let index = expenses.firstIndex(where: { $0.id == expense.id }) { expenses[index] = expense }
+        else { expenses.append(expense) }
+        state.groceryExpenses = expenses
+    }
+
+    func removeGroceryExpense(_ id: String) {
+        state.groceryExpenses?.removeAll { $0.id == id }
+    }
+
+    private var openWeekShoppingNeeds: [ShoppingNeed] {
+        shoppingPlanRequirements.shoppingNeeds(for: state.slots.map(\.id))
+    }
+
+    private var pendingManualShoppingCount: Int {
+        state.extraShopping.filter { !state.boughtNames.contains($0) }.count
+    }
+
+    var shoppingBudgetProjection: ShoppingBudgetProjection {
+        ShoppingBudgetProjection(budget: shoppingBudget, expenses: weeklyGroceryExpenses, unpaidReceipts: weeklyUnpricedReceipts.count,
+                                 needs: openWeekShoppingNeeds, prices: ingredientPrices, manualCount: pendingManualShoppingCount)
+    }
+
+    func saveShoppingBudget(_ budget: ShoppingBudget) {
+        guard state.shoppingBudget != budget else { return }
+        state.shoppingBudget = budget
+    }
+
+    func proposeBudgetReplan() async {
+        guard !isReplanningBudget else { return }
+        isReplanningBudget = true
+        defer { isReplanningBudget = false }
+        for _ in 0..<2 {
+            if let preview = await budgetReplanPreview() {
+                replanPreview = preview
+                return
+            }
+            if Task.isCancelled { return }
+        }
+        replanPreview = makePreview(title: "План изменился", explanation: "Запасы, семья или каталог изменились после подбора.",
+                                    changes: [], emptyMessage: "Обновите предложение, чтобы увидеть актуальный вариант.")
+    }
+
+    private func budgetReplanPreview() async -> ReplanPreview? {
+        let before = shoppingBudgetProjection
+        let prices = ingredientPrices
+        let priceQuotes = prices.map(ShoppingBudgetPriceQuote.init)
+        let target = before.budget.level.target(for: before.remainingEstimate, remaining: before.availableToSpend)
+        let title = "Меню под бюджет"
+        let explanation = "Подбор использует запасы и известные цены. Изменения вступят в силу после подтверждения."
+        let noChanges = before.availableToSpend == nil && before.budget.level == .balanced
+            ? "Задайте лимит или выберите уровень экономии."
+            : "Подходящих замен с меньшей сметой не найдено."
+        let alreadyWithin = before.budget.level == .balanced && (before.difference ?? -1) >= 0 &&
+            (before.missingPrices == 0 || before.remainingEstimate > 0)
+        guard hasSelectedCourses, before.remainingEstimate > target + 0.005 else {
+            let fits = before.isIncomplete ? "По известным ценам меню укладывается в лимит." : "Текущее меню укладывается в лимит."
+            return makePreview(title: title, explanation: explanation, changes: [], emptyMessage: alreadyWithin ? fits : noChanges,
+                               budgetImpact: ShoppingBudgetImpact(before: before, after: before, priceQuotes: priceQuotes))
+        }
+
+        let original = state.slots
+        let revision = stateRevision
+        let catalogue = catalogRevision
+        let recipes = allRecipes
+        let byID = recipesByID
+        let members = state.members
+        let pantry = pantry
+        let start = state.startDate
+        let now = now
+        let eaten = state.eatenIDs
+        let skipped = state.skippedSlotIDs ?? []
+        let schedule = mealSchedule
+        let dishes = state.preparedDishes ?? []
+        let diary = diary
+        let courses = selectedCourses
+        let expenses = weeklyGroceryExpenses
+        let unpaid = weeklyUnpricedReceipts.count
+        let manual = pendingManualShoppingCount
+        let budget = before.budget
+        var options: [String: [String]] = [:]
+        var costs: [String: RecipeCost] = [:]
+        for slot in original where !isPastWindow(slot) && !isSkipped(slot) && !slot.memberIDs.isEmpty &&
+            slot.recipeChosenManually != true && (slot.preparedDishIDs ?? [:]).isEmpty &&
+            !eaten.contains(where: { $0.hasPrefix("\(slot.id)-") }) {
+            guard let current = byID[slot.recipeID], current.isPlanEligible else { continue }
+            let people = participating(slot)
+            let candidates: [(recipe: Recipe, missing: Int, cost: Double)] = eligibleRecipes(for: slot).compactMap { recipe in
+                guard recipe.isPlanEligible, recipe.id != current.id,
+                      DietCautions.cautions(for: [recipe], people: people).isEmpty else { return nil }
+                let cost = costs[recipe.id] ?? FoodCost.recipe(recipe, prices: prices)
+                costs[recipe.id] = cost
+                return (recipe, cost.missingNames.count + cost.totals.keys.filter { $0 != budget.currency }.count,
+                        cost.totals[budget.currency] ?? .infinity)
+            }
+            let shortlist = candidates.sorted {
+                ($0.missing, $0.cost, $0.recipe.id) < ($1.missing, $1.cost, $1.recipe.id)
+            }.prefix(8).map(\.recipe)
+            let used = Set(original.filter { $0.day == slot.day && $0.id != slot.id }.flatMap(\.allRecipeIDs))
+            options[slot.id] = rankedRecipes(shortlist, slot: slot, usedToday: used, plannedSlots: original).map(\.id)
+        }
+
+        let choices = options
+        let task = Task.detached(priority: .userInitiated) {
+            func project(_ slots: [MealSlot]) -> ShoppingBudgetProjection {
+                let plan = PlanningCore.resolvePlan(slots: slots, members: members, recipes: recipes,
+                                                     pantry: pantry, startDate: start, now: now, eatenIDs: eaten,
+                                                     skippedIDs: skipped, schedule: schedule, preparedDishes: dishes,
+                                                     diary: diary, recipesByID: byID, reservePast: false)
+                return ShoppingBudgetProjection(budget: budget, expenses: expenses, unpaidReceipts: unpaid,
+                                                needs: plan.shoppingNeeds(for: slots.map(\.id)), prices: prices, manualCount: manual)
+            }
+            let hasRules = courses.contains { !($0.rules ?? []).isEmpty }
+            let previousWarnings = hasRules ? Dictionary(CourseRuleEngine.warnings(courses: courses, slots: original, recipes: recipes,
+                                                                                   schedule: schedule, skippedIDs: skipped)
+                .filter { !$0.isConflict }.map { ($0.id, $0.excess) }, uniquingKeysWith: max) : [:]
+            let proposed = ShoppingBudgetPlanner.cheaperSlots(original, options: choices, target: target, allowed: { slots in
+                !hasRules || CourseRuleEngine.warnings(courses: courses, slots: slots, recipes: recipes, schedule: schedule, skippedIDs: skipped)
+                    .allSatisfy { $0.isConflict || $0.excess <= (previousWarnings[$0.id] ?? 0) }
+            }, projection: project)
+            return (proposed, project(proposed))
+        }
+        let (proposed, after) = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        guard !Task.isCancelled, revision == stateRevision, catalogue == catalogRevision,
+              priceQuotes == ingredientPrices.map(ShoppingBudgetPriceQuote.init) else { return nil }
+        let changes = zip(original, proposed).compactMap { old, new -> PlannedChange? in
+            guard old.recipeID != new.recipeID else { return nil }
+            return PlannedChange(slotID: old.id, previousID: old.recipeID, nextID: new.recipeID)
+        }
+        return makePreview(title: title, explanation: explanation, changes: changes, emptyMessage: noChanges,
+                           budgetImpact: ShoppingBudgetImpact(before: before, after: after, priceQuotes: priceQuotes))
+    }
+
     func applyReplan(_ preview: ReplanPreview) {
-        guard preview.expectedRevision == stateRevision, preview.expectedCatalogRevision == catalogRevision else {
+        guard preview.expectedRevision == stateRevision, preview.expectedCatalogRevision == catalogRevision,
+              preview.budgetImpact.map({ $0.priceQuotes == ingredientPrices.map(ShoppingBudgetPriceQuote.init) }) ?? true else {
             replanPreview = makePreview(title: "План изменился", explanation: "Запасы, семья или каталог изменились после подбора.",
                                         changes: [], emptyMessage: "Обновите предложение, чтобы увидеть актуальный вариант.")
             return
@@ -2452,7 +2655,8 @@ struct AvoidedRecipe: Equatable {
                 }
             }
             next.slots[index].recipeID = change.nextID
-            next.slots[index].recipeChosenManually = true
+            next.slots[index].recipeChosenManually = preview.budgetImpact == nil
+            next.slots[index].budgetRecipeID = preview.budgetImpact == nil ? nil : change.nextID
             if change.beverageChanged {
                 next.slots[index].setBeverages(change.nextBeverageIDs ?? [], manuallySelected: change.nextBeveragesManual)
             }
@@ -2490,7 +2694,8 @@ struct AvoidedRecipe: Equatable {
         for change in lastAppliedChanges {
             guard let index = next.slots.firstIndex(where: { $0.id == change.slotID && $0.recipeID == change.nextID }) else { return }
             next.slots[index].recipeID = change.previousID
-            next.slots[index].recipeChosenManually = nil
+            next.slots[index].recipeChosenManually = change.previousManualChoice
+            next.slots[index].budgetRecipeID = change.previousBudgetRecipeID
             if change.beverageChanged {
                 next.slots[index].setBeverages(change.previousBeverageIDs ?? [], manuallySelected: change.previousBeveragesManual)
             }
