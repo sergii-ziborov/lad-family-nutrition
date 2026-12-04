@@ -594,6 +594,7 @@ struct RecipeDetailView: View {
     let recipe: Recipe
     var slot: MealSlot? = nil
     @State private var showCooking = false
+    @State private var showDishShopping = false
     @State private var showReady = false
     @State private var justCooked = false
     @State private var showAllNutrients = false
@@ -608,6 +609,7 @@ struct RecipeDetailView: View {
         let portions = CookingGuide.cookingPortions(recipe, planned: planned)
         let servingsLabel = CookingGuide.servingsLabel(portions, isPlanned: planned != nil)
         let multiplier = portions / recipe.baseServings
+        let shoppingNeeds = store.shoppingNeeds(for: recipe, servings: portions, slot: slot)
         ScrollViewReader { scroll in
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 21) {
@@ -643,6 +645,18 @@ struct RecipeDetailView: View {
                 }
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeading(title: "Ингредиенты", trailing: servingsLabel)
+                    if !shoppingNeeds.isEmpty {
+                        Button { showDishShopping = true } label: {
+                            HStack(spacing: 10) {
+                                Label("Докупить по блюду", systemImage: "basket")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer(minLength: 4)
+                                Text(L10n.format("Позиций · %d", shoppingNeeds.count)).font(.caption)
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                            }.foregroundStyle(Palette.sage).padding(12)
+                                .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 13))
+                        }.buttonStyle(.plain)
+                    }
                     if !recipe.knownAllergens.isEmpty {
                         Label(L10n.format("Аллергены: %@", recipe.knownAllergens.map(L10n.text).joined(separator: ", ")),
                               systemImage: "leaf")
@@ -742,6 +756,9 @@ struct RecipeDetailView: View {
                 if let source = recipe.source { RecipeSourceCredit(source: source) }
             }.padding(.horizontal, 21).padding(.top, 12).padding(.bottom, 120)
         }.background(Palette.canvas.ignoresSafeArea()).navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showDishShopping) {
+                DishShoppingSheet(recipe: recipe, servings: portions, slot: slot)
+            }
             .sheet(isPresented: $showCooking, onDismiss: { if justCooked { showReady = true } }) {
                 CookingView(recipe: recipe, portions: portions, servingsLabel: servingsLabel) { justCooked = true }
             }

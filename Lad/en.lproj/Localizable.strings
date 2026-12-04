@@ -3133,3 +3133,30 @@
 "Вес, г" = "Weight, g";
 
 "Фото упаковок: Open Food Facts (CC BY-SA). Остальные изображения иллюстрируют категорию." = "Package photos: Open Food Facts (CC BY-SA). Other images illustrate the category.";
+
+"Список покупок" = "Shopping list";
+"Найти в списке" = "Find in list";
+"В списке ничего не найдено" = "No matching items";
+"Выберите курс, чтобы составить список по меню." = "Choose a course to make a shopping list from the menu.";
+"Покупок по меню нет" = "No groceries needed for the menu";
+"Куплено · %d" = "Bought · %d";
+"Докупить · %d" = "To buy · %d";
+"Вся неделя" = "Whole week";
+"День покупок" = "Shopping day";
+"Поделиться списком покупок" = "Share shopping list";
+"Отметить покупку: %@" = "Record purchase of %@";
+"Уточнить" = "Check amount";
+"Покупки — %@" = "Shopping — %@";
+"Купили, %@" = "Bought, %@";
+"Уточните количество перед покупкой" = "Check the amount before buying";
+"Фактическое количество добавится в холодильник." = "The amount bought is added to your pantry.";
+"Как посчитано" = "How this was calculated";
+"В холодильник" = "Add to pantry";
+"Оценка по количеству · %@" = "Estimated cost · %@";
+"Без оценки · %d" = "Unpriced items · %d";
+"Нет цен для оценки" = "No prices available";
+"Итог в магазине зависит от фасовки." = "Checkout total depends on pack sizes.";
+"Докупить нечего" = "You have everything you need";
+"Покупки для блюда" = "Recipe shopping list";
+"Докупить по блюду" = "Shop for this recipe";
+"Позиций · %d" = "Items · %d";

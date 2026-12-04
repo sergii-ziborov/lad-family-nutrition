@@ -84,6 +84,30 @@ struct RecipeCost {
     var hasPrices: Bool { !totals.isEmpty }
 }
 
+struct ShoppingEstimate {
+    let itemCosts: [String: IngredientCost]
+    let totals: [String: Double]
+    let unpricedCount: Int
+
+    init(needs: [ShoppingNeed], prices: [IngredientPrice], manualCount: Int = 0) {
+        var itemCosts: [String: IngredientCost] = [:]
+        var totals: [String: Double] = [:]
+        for need in needs {
+            let ingredient = Ingredient(name: need.name, amount: need.missing, unit: need.unit, category: need.category)
+            guard let cost = FoodCost.ingredient(ingredient, prices: prices) else { continue }
+            itemCosts[need.id] = cost
+            totals[cost.currency, default: 0] += cost.amount
+        }
+        self.itemCosts = itemCosts
+        self.totals = totals
+        self.unpricedCount = needs.count - itemCosts.count + manualCount
+    }
+
+    var displayTotal: String {
+        totals.keys.sorted().map { "≈ " + FoodCost.money(totals[$0] ?? 0, currency: $0) }.joined(separator: " · ")
+    }
+}
+
 enum FoodCost {
     private static func pricingMeasure(_ ingredient: Ingredient) -> Ingredient {
         // Preserve physical pack units. Pantry's old 1 g/ml convention must

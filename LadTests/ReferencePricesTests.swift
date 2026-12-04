@@ -107,6 +107,26 @@ final class ReferencePricesTests: XCTestCase {
         XCTAssertNil(FoodCost.price(for: "Неизвестный продукт", prices: prices))
     }
 
+    func testShoppingEstimatePricesOnlyMissingQuantitiesWithKnownPackPrices() throws {
+        let needs = [
+            ShoppingNeed(id: "rice", name: "Рис", unit: "г", category: "Бакалея", required: 250, available: 150,
+                         amountUnknown: false, aiEstimated: false, sourceSlots: []),
+            ShoppingNeed(id: "milk", name: "Молоко", unit: "мл", category: "Молочные продукты", required: 100, available: 0,
+                         amountUnknown: false, aiEstimated: false, sourceSlots: []),
+            ShoppingNeed(id: "unpriced", name: "Неизвестный продукт", unit: "г", category: "Бакалея", required: 100, available: 0,
+                         amountUnknown: false, aiEstimated: false, sourceSlots: [])
+        ]
+        let prices = [
+            IngredientPrice(productName: "Рис", packagePrice: 10, packageQuantity: 500, packageUnit: "г", currency: "ILS"),
+            IngredientPrice(productName: "Молоко", packagePrice: 3, packageQuantity: 1000, packageUnit: "мл", currency: "USD")
+        ]
+        let estimate = ShoppingEstimate(needs: needs, prices: prices, manualCount: 1)
+        XCTAssertEqual(try XCTUnwrap(estimate.totals["ILS"]), 2, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(estimate.totals["USD"]), 0.3, accuracy: 0.001)
+        XCTAssertNil(estimate.itemCosts["unpriced"])
+        XCTAssertEqual(estimate.unpricedCount, 2)
+    }
+
     func testDeletedPersonalPriceFallsBackWithoutResurrectingTheOldRecord() throws {
         let catalog = ReferencePriceCatalog.bundled
         var old = IngredientPrice(productName: "Молоко", packagePrice: 2, packageQuantity: 1000, packageUnit: "мл", currency: "USD")

@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct ShoppingView: View {
+    private enum ShoppingPeriod { case today, week }
+
     @EnvironmentObject var store: LadStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var section = 0
     @State private var search = ""
     @State private var editorItem: PantryItem?
@@ -9,19 +12,22 @@ struct ShoppingView: View {
     @State private var manualName = ""
     @State private var showManual = false
     @State private var visibleSuggestionCount = 24
-    /// Nil shows the whole week; a number shows that plan day only.
-    @State private var shoppingDay: Int?
+    @State private var shoppingPeriod = ShoppingPeriod.today
+    @State private var weekDay: Int?
+    @State private var shoppingQuery = ""
+    @State private var showPurchased = false
 
     init() {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--screenshot-shopping") {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--screenshot-shopping") || arguments.contains("--screenshot-shopping-day") {
             _section = State(initialValue: 1)
         }
-        if ProcessInfo.processInfo.arguments.contains("--screenshot-shopping-day") {
+        if arguments.contains("--screenshot-shopping-week") {
             _section = State(initialValue: 1)
-            _shoppingDay = State(initialValue: 1)
+            _shoppingPeriod = State(initialValue: .week)
         }
-        if ProcessInfo.processInfo.arguments.contains("--screenshot-ingredients") {
+        if arguments.contains("--screenshot-ingredients") {
             _section = State(initialValue: 2)
         }
         #endif
@@ -39,34 +45,41 @@ struct ShoppingView: View {
             }
     }
     private var visibleSuggestions: [Ingredient] { Array(suggestions.prefix(visibleSuggestionCount)) }
-    private var toBuy: [ShoppingNeed] {
-        if let shoppingDay { return dayNeeds(shoppingDay) }
-        return store.shoppingNeeds.filter { $0.missing > 0.001 || $0.amountUnknown }
+    private var selectedShoppingDay: Int? {
+        shoppingPeriod == .today ? store.currentDay : weekDay.flatMap { $0 >= store.currentDay ? $0 : nil }
     }
-    /// What the open meals of one day still need after stock already set
-    /// aside for earlier meals. Past, eaten and skipped meals are left out.
-    private func dayNeeds(_ day: Int) -> [ShoppingNeed] {
-        let plan = store.planRequirements
-        var totals: [String: (line: ResolvedIngredient, required: Double, allocated: Double, unknown: Bool, slots: [String])] = [:]
-        for slot in store.state.slots where slot.day == day {
-            guard let result = plan.slots[slot.id],
-                  result.availability == .active || result.availability == .needsReview else { continue }
-            for line in result.ingredients {
-                var entry = totals[line.id] ?? (line, 0, 0, false, [])
-                if let required = line.required { entry.required += required } else { entry.unknown = true }
-                entry.allocated += line.allocated
-                entry.unknown = entry.unknown || line.uncertain
-                if !entry.slots.contains(slot.id) { entry.slots.append(slot.id) }
-                totals[line.id] = entry
-            }
+
+    private var shoppingSlots: [MealSlot] {
+        store.state.slots.filter { slot in
+            (selectedShoppingDay.map { slot.day == $0 } ?? (slot.day >= store.currentDay)) && !store.isPastWindow(slot)
+        }.sorted { ($0.day, $0.chronologicalOrder) < ($1.day, $1.chronologicalOrder) }
+    }
+
+    private var toBuy: [ShoppingNeed] {
+        store.shoppingPlanRequirements.shoppingNeeds(for: shoppingSlots.map(\.id)).sorted {
+            L10n.text($0.name).localizedStandardCompare(L10n.text($1.name)) == .orderedAscending
         }
-        return totals.map { id, entry in
-            ShoppingNeed(id: id, name: entry.line.name, unit: entry.line.unit, category: entry.line.category,
-                         required: entry.required, available: entry.allocated, amountUnknown: entry.unknown,
-                         aiEstimated: false, sourceSlots: entry.slots)
+    }
+
+    private var manualItems: [String] {
+        let selectedDate = selectedShoppingDay.map(store.date(ofDay:))
+        return store.state.extraShopping.filter { name in
+            guard let selectedDate else { return true }
+            guard let due = store.state.manualShoppingDays?[name] else { return false }
+            return Calendar.current.compare(due, to: selectedDate, toGranularity: .day) != .orderedDescending
         }
-        .filter { $0.missing > 0.001 || $0.amountUnknown }
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private var purchases: [PurchaseReceipt] {
+        let calendar = Calendar.current
+        let from = calendar.startOfDay(for: selectedShoppingDay.map(store.date(ofDay:)) ?? store.state.startDate)
+        let until = calendar.date(byAdding: .day, value: selectedShoppingDay == nil ? 7 : 1, to: from) ?? from
+        return (store.state.purchaseReceipts ?? []).filter { $0.purchasedAt >= from && $0.purchasedAt < until }
+            .sorted { $0.purchasedAt > $1.purchasedAt }
+    }
+
+    private func matchesShoppingQuery(_ name: String) -> Bool {
+        ProductNames.matches(name, query: shoppingQuery) || ProductNames.matches(L10n.text(name), query: shoppingQuery)
     }
 
     var body: some View {
@@ -84,20 +97,21 @@ struct ShoppingView: View {
             }.padding(.horizontal, 21).padding(.top, 20).padding(.bottom, 35)
         }.background(Palette.canvas.ignoresSafeArea())
             .onChange(of: search) { _, _ in visibleSuggestionCount = 24 }
+            .onChange(of: shoppingPeriod) { _, _ in shoppingQuery = ""; showPurchased = false }
+            .onChange(of: weekDay) { _, _ in shoppingQuery = ""; showPurchased = false }
+            .onChange(of: store.state.startDate) { _, _ in weekDay = nil; showPurchased = false }
             .onChange(of: store.allRecipes.count) { _, _ in visibleSuggestionCount = 24 }
             .onAppear { store.maintainsDayMenu = true; store.scheduleDayMenuFill() }
             .sheet(item: $editorItem) { item in PantryEditor(item: item) }
-            .sheet(item: $purchaseNeed) { need in PurchaseEntrySheet(need: need) }
+            .sheet(item: $purchaseNeed) { need in PurchaseEntrySheet(need: need, sources: store.shoppingSources(need)) }
             .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
             .alert("Добавить вручную", isPresented: $showManual) {
                 TextField("Например, яблоки", text: $manualName)
                 Button("Добавить") {
-                    let name = manualName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !name.isEmpty && !store.state.extraShopping.contains(name) { store.state.extraShopping.append(name) }
-                    manualName = ""
+                    addManualItem()
                 }
                 Button("Отмена", role: .cancel) { manualName = "" }
-            } message: { Text("Ручные покупки не пропадают при пересчёте меню.") }
+            }
     }
 
     private var pantryContent: some View {
@@ -181,153 +195,200 @@ struct ShoppingView: View {
         }
     }
 
-    private var shoppingDayChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                dayChip(title: L10n.text("Неделя"), detail: L10n.text("всё"), selected: shoppingDay == nil) { shoppingDay = nil }
-                ForEach(0..<7, id: \.self) { day in
-                    dayChip(title: store.dayLabels[day], detail: store.dayNumber(day), selected: shoppingDay == day,
-                            today: day == store.currentDay, past: day < store.currentDay) { shoppingDay = day }
-                }
-            }
-        }
-    }
-
-    private func dayChip(title: String, detail: String, selected: Bool, today: Bool = false, past: Bool = false,
-                         action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                Text(detail).font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1)
-            }
-            .frame(minWidth: 44).padding(.horizontal, 8).padding(.vertical, 8)
-            .foregroundStyle(selected ? .white : (today ? Palette.terracotta : Palette.ink))
-            .background(selected ? Palette.sage : .white, in: RoundedRectangle(cornerRadius: 14))
-            .opacity(past && !selected ? 0.55 : 1)
-        }.buttonStyle(.plain)
-    }
-
-    @ViewBuilder private func dayMenu(_ day: Int) -> some View {
-        let kinds = store.mealKinds(on: day)
-        SectionHeading(title: "Меню дня", trailing: store.dateLabel(day).uppercased())
-        if kinds.isEmpty || kinds.allSatisfy({ store.recipe(store.slot(day, $0)).isUnplanned }) {
-            Text("На этот день блюда ещё не выбраны. Выберите курс в каталоге — неделя заполнится сама.")
-                .font(.system(size: 12)).foregroundStyle(Palette.muted)
-        }
-        ForEach(kinds, id: \.self) { kind in
-            let slot = store.slot(day, kind)
-            let recipe = store.recipe(slot)
-            NavigationLink { RecipeDetailView(recipe: recipe, slot: slot) } label: {
-                HStack(spacing: 11) {
-                    RecipePicture(recipe: recipe, thumbnail: true).frame(width: 46, height: 46).clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(store.kinds[kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.1)
-                            .foregroundStyle(Palette.terracotta)
-                        Text(L10n.text(recipe.title)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        let extras = store.recipes(slot).dropFirst().filter { !$0.isBeverage }
-                        Text(store.isSkipped(slot) ? L10n.text("Приём пропущен") :
-                                (extras.isEmpty ? L10n.format("%d за столом", store.participating(slot).count) :
-                                    L10n.format("%d за столом · + %@", store.participating(slot).count,
-                                                extras.map { L10n.text($0.title) }.joined(separator: ", "))))
-                            .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(Palette.sage)
-                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
-            }.buttonStyle(.plain).disabled(recipe.isUnplanned)
-        }
-    }
-
     private var shoppingContent: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            shoppingDayChips
-            HStack(spacing: 12) {
-                Image(systemName: "basket.fill").font(.system(size: 24)).foregroundStyle(Palette.sage)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.format("%d продуктов докупить", toBuy.count))
-                        .font(.system(size: 17, weight: .semibold, design: .serif))
-                    Text(shoppingDay.map { L10n.format("На %@: блюда дня минус то, что уже есть дома", store.dateLabel($0)) }
-                         ?? L10n.text("Потребность на неделю минус известный запас дома"))
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+        let pendingManual = manualItems.filter { !store.state.boughtNames.contains($0) }
+        let completedManual = manualItems.filter { store.state.boughtNames.contains($0) }
+        let visibleManual = pendingManual.filter(matchesShoppingQuery)
+        let receipts = purchases
+        let completed = completedManual.count + receipts.count
+        let needs = toBuy
+        let count = needs.count + pendingManual.count
+        let estimate = ShoppingEstimate(needs: needs, prices: store.ingredientPrices, manualCount: pendingManual.count)
+        let groups = shoppingGroups(needs.filter { matchesShoppingQuery($0.name) })
+        let heading = L10n.format("Покупки — %@", selectedShoppingDay.map(store.dateLabel) ?? L10n.text("Неделя"))
+        let share = shoppingShareText(title: heading, needs: needs, estimate: estimate, manual: pendingManual)
+        let requirements = store.shoppingPlanRequirements
+        let incomplete = shoppingSlots.contains {
+            requirements.slots[$0.id]?.availability == .unavailable && !store.recipe($0).isUnplanned
+        }
+        return LazyVStack(alignment: .leading, spacing: 13) {
+            Picker("Список покупок", selection: $shoppingPeriod) {
+                Text("Сегодня").tag(ShoppingPeriod.today)
+                Text("Неделя").tag(ShoppingPeriod.week)
+            }.pickerStyle(.segmented)
+            shoppingHeader(count: count, share: share)
+            if count > 0 { ShoppingPriceSummary(estimate: estimate) }
+            if count > 10 || !shoppingQuery.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
+                    TextField("Найти в списке", text: $shoppingQuery).autocorrectionDisabled()
+                    if !shoppingQuery.isEmpty {
+                        Button { shoppingQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted)
+                        }.buttonStyle(.plain).accessibilityLabel(L10n.text("Очистить"))
+                    }
+                }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 13))
+            }
+            if incomplete {
+                Label("Часть закрытых блюд не загружена. Расчёт покупок неполный.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(Palette.terracotta)
+            }
+            if completed > 0 {
+                DisclosureGroup(isExpanded: $showPurchased) {
+                    ForEach(completedManual.filter(matchesShoppingQuery), id: \.self) { name in
+                        manualRow(name)
+                    }
+                    ForEach(receipts.filter { matchesShoppingQuery($0.productName) }) { receipt in
+                        receiptRow(receipt)
+                    }
+                } label: {
+                    Label(L10n.format("Куплено · %d", completed), systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 15))
+                    .tint(Palette.sage)
+            }
+            if !visibleManual.isEmpty {
+                shoppingGroup("Добавлено вручную") {
+                    ForEach(visibleManual, id: \.self) { name in
+                        manualRow(name)
+                        if name != visibleManual.last { Divider().padding(.leading, 16) }
+                    }
                 }
-                Spacer()
-                Button { showManual = true } label: {
-                    Image(systemName: "plus").foregroundStyle(.white).frame(width: 40, height: 40)
-                        .background(Palette.sage, in: Circle())
-                }.accessibilityLabel(L10n.text("Добавить покупку вручную"))
-            }.padding(17).background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 18))
-            if store.state.slots.contains(where: { store.recipe($0).isUnavailable }) {
-                Label("Часть закрытых блюд не загружена. Расчёт покупок неполный.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12)).foregroundStyle(Palette.terracotta)
+            }
+            ForEach(groups, id: \.name) { group in
+                shoppingGroup(L10n.text(group.name)) {
+                    ForEach(group.items) { need in
+                        ShoppingProductRow(need: need, cost: estimate.itemCosts[need.id]) { purchaseNeed = need }
+                        if need.id != group.items.last?.id { Divider().padding(.leading, 16) }
+                    }
+                }
+            }
+            if groups.isEmpty && visibleManual.isEmpty {
+                if !shoppingQuery.isEmpty {
+                    emptyList("В списке ничего не найдено", icon: "magnifyingglass")
+                } else if !store.hasSelectedCourses {
+                    emptyList("Выберите курс, чтобы составить список по меню.", icon: "calendar")
+                } else if !incomplete {
+                    emptyList("Покупок по меню нет", icon: "checkmark.circle")
+                }
             }
             if store.canUndoReplan {
                 Button("Отменить последнее изменение меню") { store.undoReplan() }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
+                    .font(.caption.weight(.semibold)).foregroundStyle(Palette.sage)
             }
-            if let shoppingDay { dayMenu(shoppingDay) }
-            if shoppingDay == nil, !store.state.extraShopping.isEmpty {
-                SectionHeading(title: "Добавлено вручную")
-                ForEach(store.state.extraShopping, id: \.self) { name in
-                    HStack {
-                        Button {
-                            if store.state.boughtNames.contains(name) { store.state.boughtNames.remove(name) }
-                            else { store.state.boughtNames.insert(name) }
-                        } label: {
-                            Label(L10n.text(name), systemImage: store.state.boughtNames.contains(name) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(Palette.ink)
-                        }.buttonStyle(.plain)
-                        Spacer()
-                        Button { store.state.extraShopping.removeAll { $0 == name } } label: {
-                            Image(systemName: "trash").foregroundStyle(Palette.muted)
-                        }.accessibilityLabel(L10n.format("Удалить %@", L10n.text(name)))
-                    }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 15))
-                }
-            }
-            ForEach(Array(Set(toBuy.map(\.category))).sorted(), id: \.self) { category in
-                SectionHeading(title: L10n.text(category))
-                ForEach(toBuy.filter { $0.category == category }) { need in
-                    VStack(alignment: .leading, spacing: 7) {
-                        HStack(alignment: .top) {
-                            NavigationLink { IngredientDetailView(name: need.name) } label: {
-                                HStack(spacing: 10) {
-                                    IngredientPhoto(name: need.name).frame(width: 46, height: 46)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    Text(L10n.text(need.name)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                                }.contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            Spacer()
-                            Text(need.required > 0 ? "\(need.aiEstimated ? "≈" : "")\(format(need.missing)) \(L10n.text(need.unit))" : L10n.text("уточнить"))
-                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.sage)
-                        }
-                        if need.required > 0 {
-                            Text(L10n.format("Расчётная потребность %@ · выделено из запасов %@ %@",
-                                             format(need.required), format(need.available), L10n.text(need.unit)))
-                                .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                        }
-                        if need.amountUnknown {
-                            Label("Количество рецепта или остатка неизвестно — проверьте перед покупкой", systemImage: "questionmark.circle")
-                                .font(.system(size: 11)).foregroundStyle(Palette.terracotta)
-                        }
-                        Text(sourceLabel(need)).font(.system(size: 11)).foregroundStyle(Palette.muted)
-                        Button("Внести фактическую покупку") { purchaseNeed = need }
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
-                    }.padding(15).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                }
-            }
-            if toBuy.isEmpty {
-                Text(shoppingDay == nil ? "Нет рассчитанных покупок. Проверьте недоступные блюда и фактические остатки."
-                     : "На этот день докупать ничего не нужно.")
-                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
-            }
-            Text("Расчёт не учитывает фасовку, пищевые отходы и уже приготовленные блюда. Неизвестный остаток не считается полным запасом.")
-                .font(.system(size: 11)).foregroundStyle(Palette.muted)
         }
+    }
+
+    private func shoppingHeader(count: Int, share: String) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return layout {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.format("Докупить · %d", count))
+                    .font(.system(.title3, design: .serif, weight: .semibold)).foregroundStyle(Palette.ink)
+                if shoppingPeriod == .week {
+                    Menu {
+                        Button { weekDay = nil } label: {
+                            if selectedShoppingDay == nil { Label("Вся неделя", systemImage: "checkmark") }
+                            else { Text("Вся неделя") }
+                        }
+                        ForEach(store.currentDay..<7, id: \.self) { day in
+                            Button { weekDay = day } label: {
+                                if selectedShoppingDay == day { Label(store.dateLabel(day), systemImage: "checkmark") }
+                                else { Text(store.dateLabel(day)) }
+                            }
+                        }
+                    } label: {
+                        Label(selectedShoppingDay.map(store.dateLabel) ?? L10n.text("Вся неделя"), systemImage: "calendar")
+                            .font(.caption.weight(.medium)).foregroundStyle(Palette.sage)
+                    }.accessibilityLabel(L10n.text("День покупок"))
+                } else {
+                    Text(store.dateLabel(store.currentDay)).font(.caption).foregroundStyle(Palette.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                if count > 0 {
+                    ShareLink(item: share) {
+                        Image(systemName: "square.and.arrow.up").frame(width: 42, height: 44)
+                    }.accessibilityLabel(L10n.text("Поделиться списком покупок"))
+                }
+                Button { showManual = true } label: {
+                    Image(systemName: "plus").frame(width: 44, height: 44)
+                        .foregroundStyle(.white).background(Palette.sage, in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel(L10n.text("Добавить покупку вручную"))
+            }.foregroundStyle(Palette.sage)
+        }.padding(12).background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func shoppingGroup<Content: View>(_ title: String, @ViewBuilder rows: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.text(title)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.sage)
+                .accessibilityAddTraits(.isHeader)
+            LazyVStack(alignment: .leading, spacing: 0, content: rows)
+                .background(.white, in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
+    private func manualRow(_ name: String) -> some View {
+        let purchased = store.state.boughtNames.contains(name)
+        return Button {
+            if purchased { store.state.boughtNames.remove(name) }
+            else { store.state.boughtNames.insert(name) }
+        } label: {
+            HStack(spacing: 8) {
+                Text(L10n.text(name)).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(purchased ? Palette.muted : Palette.ink)
+                    .strikethrough(purchased)
+                Spacer()
+                Image(systemName: purchased ? "checkmark.circle.fill" : "circle")
+                    .font(.title3.weight(.medium)).foregroundStyle(Palette.sage)
+                    .frame(width: 44, height: 44).accessibilityHidden(true)
+            }.padding(.leading, 10).padding(.trailing, 4).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityAddTraits(purchased ? .isSelected : [])
+            .contextMenu {
+                Button("Удалить", systemImage: "trash", role: .destructive) {
+                    var next = store.state
+                    next.extraShopping.removeAll { $0 == name }
+                    next.boughtNames.remove(name)
+                    next.manualShoppingDays?.removeValue(forKey: name)
+                    store.state = next
+                }
+            }
+    }
+
+    private func receiptRow(_ receipt: PurchaseReceipt) -> some View {
+        HStack {
+            Label(L10n.text(receipt.productName), systemImage: "checkmark.circle")
+            Spacer(minLength: 6)
+            Text("\(format(receipt.quantity)) \(L10n.text(receipt.unit))").monospacedDigit()
+        }.font(.caption).foregroundStyle(Palette.muted).padding(.vertical, 7)
+    }
+
+    private func emptyList(_ title: String, icon: String) -> some View {
+        Label(L10n.text(title), systemImage: icon)
+            .font(.subheadline).foregroundStyle(Palette.muted)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(13)
+    }
+
+    private func addManualItem() {
+        let name = manualName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        manualName = ""
+        var next = store.state
+        let key = ProductNames.canonical(name)
+        let existing = next.extraShopping.first { ProductNames.canonical($0) == key }
+        let item = existing ?? name
+        if existing == nil { next.extraShopping.append(item) }
+        next.boughtNames.remove(item)
+        if let selectedShoppingDay {
+            next.manualShoppingDays = (next.manualShoppingDays ?? [:]).merging(
+                [item: store.date(ofDay: selectedShoppingDay)], uniquingKeysWith: { _, due in due }
+            )
+        }
+        store.state = next
     }
 
     private func stockLabel(_ item: PantryItem) -> String {
@@ -335,15 +396,172 @@ struct ShoppingView: View {
         if let date = item.expiresOn { return L10n.format("%@ · до %@", quantity, date.formatted(date: .abbreviated, time: .omitted)) }
         return quantity
     }
-    private func sourceLabel(_ need: ShoppingNeed) -> String {
+    private func format(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...(value < 1 ? 3 : 1))))
+    }
+}
+
+private extension LadStore {
+    func shoppingSources(_ need: ShoppingNeed) -> String? {
         let sources = need.sourceSlots.prefix(2).compactMap { id -> String? in
-            guard let slot = store.state.slots.first(where: { $0.id == id }) else { return nil }
-            return "\(store.dateLabel(slot.day)), \(store.kinds[slot.kind].lowercased())"
+            guard let slot = state.slots.first(where: { $0.id == id }) else { return nil }
+            return "\(dateLabel(slot.day)), \(kinds[slot.kind].lowercased())"
         }
+        guard !sources.isEmpty else { return nil }
         return L10n.format("Для: %@%@", sources.joined(separator: "; "),
                            need.sourceSlots.count > 2 ? L10n.format(" и ещё %d", need.sourceSlots.count - 2) : "")
     }
-    private func format(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
+}
+
+private extension ShoppingNeed {
+    var listedAmount: String {
+        guard missing > 0.001 else { return L10n.text("Уточнить") }
+        let digits = missing < 1 ? 3 : 1
+        return "\(aiEstimated ? "≈" : "")\(missing.formatted(.number.precision(.fractionLength(0...digits)))) \(L10n.text(unit))"
+    }
+}
+
+private func shoppingGroups(_ needs: [ShoppingNeed]) -> [(name: String, items: [ShoppingNeed])] {
+    Dictionary(grouping: needs, by: \.category).map { (name: $0.key, items: $0.value) }.sorted {
+        L10n.text($0.name).localizedStandardCompare(L10n.text($1.name)) == .orderedAscending
+    }
+}
+
+private func shoppingShareText(title: String, needs: [ShoppingNeed], estimate: ShoppingEstimate, manual: [String] = []) -> String {
+    var lines = [title]
+    if !estimate.totals.isEmpty {
+        lines.append(L10n.format("Оценка по количеству · %@", estimate.displayTotal))
+        lines.append(L10n.text("Итог в магазине зависит от фасовки."))
+    }
+    if estimate.unpricedCount > 0 { lines.append(L10n.format("Без оценки · %d", estimate.unpricedCount)) }
+    if !manual.isEmpty { lines += ["", L10n.text("Добавлено вручную")] + manual.map { "• " + L10n.text($0) } }
+    for category in shoppingGroups(needs) {
+        lines += ["", L10n.text(category.name)]
+        lines += category.items.map { need in
+            var detail = need.listedAmount
+            if need.amountUnknown && need.missing > 0.001 { detail += " · " + L10n.text("Уточнить") }
+            if let cost = estimate.itemCosts[need.id] { detail += " · ≈ " + FoodCost.money(cost.amount, currency: cost.currency) }
+            return "• \(L10n.text(need.name)) — \(detail)"
+        }
+    }
+    return lines.joined(separator: "\n")
+}
+
+private struct ShoppingPriceSummary: View {
+    let estimate: ShoppingEstimate
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "tag").foregroundStyle(Palette.sage).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                if estimate.totals.isEmpty {
+                    Text("Нет цен для оценки").font(.subheadline.weight(.medium))
+                } else {
+                    Text(L10n.format("Оценка по количеству · %@", estimate.displayTotal))
+                        .font(.subheadline.weight(.semibold))
+                    Text("Итог в магазине зависит от фасовки.").font(.caption).foregroundStyle(Palette.muted)
+                }
+                if estimate.unpricedCount > 0 && !estimate.totals.isEmpty {
+                    Text(L10n.format("Без оценки · %d", estimate.unpricedCount))
+                        .font(.caption).foregroundStyle(Palette.muted)
+                }
+            }
+            .foregroundStyle(Palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }.padding(10).background(.white, in: RoundedRectangle(cornerRadius: 13))
+    }
+}
+
+private struct ShoppingProductRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let need: ShoppingNeed
+    let cost: IngredientCost?
+    let purchase: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            NavigationLink { IngredientDetailView(name: need.name) } label: {
+                HStack(spacing: 9) {
+                    IngredientPhoto(name: need.name).frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 7)).accessibilityHidden(true)
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+                    layout {
+                        Text(L10n.text(need.name)).font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                            if need.amountUnknown {
+                                Label(need.listedAmount, systemImage: "questionmark.circle")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(Palette.terracotta)
+                            } else {
+                                Text(need.listedAmount).font(.subheadline.weight(.medium)).monospacedDigit()
+                                    .foregroundStyle(Palette.sage)
+                            }
+                            Text(cost.map { "≈ " + FoodCost.money($0.amount, currency: $0.currency) } ?? L10n.text("нет цены"))
+                                .font(.caption).foregroundStyle(Palette.muted)
+                        }.fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+                    }.foregroundStyle(Palette.ink)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Button(action: purchase) {
+                Image(systemName: "circle").font(.title3.weight(.medium))
+                    .foregroundStyle(Palette.sage).frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(L10n.format("Отметить покупку: %@", L10n.text(need.name)))
+        }.padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 4)
+    }
+}
+
+struct DishShoppingSheet: View {
+    @EnvironmentObject private var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+    let recipe: Recipe
+    let servings: Double
+    let slot: MealSlot?
+    @State private var purchaseNeed: ShoppingNeed?
+
+    var body: some View {
+        let needs = store.shoppingNeeds(for: recipe, servings: servings, slot: slot).sorted {
+            L10n.text($0.name).localizedStandardCompare(L10n.text($1.name)) == .orderedAscending
+        }
+        let estimate = ShoppingEstimate(needs: needs, prices: store.ingredientPrices)
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    Text(L10n.text(recipe.title))
+                        .font(.system(.title2, design: .serif, weight: .semibold)).foregroundStyle(Palette.ink)
+                    if needs.isEmpty {
+                        Label("Докупить нечего", systemImage: "checkmark.circle")
+                            .foregroundStyle(Palette.sage).padding(.vertical, 12)
+                    } else {
+                        ShoppingPriceSummary(estimate: estimate)
+                        LazyVStack(spacing: 0) {
+                            ForEach(needs) { need in
+                                ShoppingProductRow(need: need, cost: estimate.itemCosts[need.id]) { purchaseNeed = need }
+                                if need.id != needs.last?.id { Divider().padding(.leading, 16) }
+                            }
+                        }.background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                }.padding(18)
+            }.background(Palette.canvas.ignoresSafeArea())
+                .navigationTitle("Покупки для блюда").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Готово") { dismiss() } }
+                    if !needs.isEmpty {
+                        ToolbarItem(placement: .primaryAction) {
+                            ShareLink(item: shoppingShareText(title: L10n.format("Покупки — %@", L10n.text(recipe.title)),
+                                                            needs: needs, estimate: estimate))
+                                .accessibilityLabel(L10n.text("Поделиться списком покупок"))
+                        }
+                    }
+                }
+                .sheet(item: $purchaseNeed) { need in
+                    PurchaseEntrySheet(need: need, sources: store.shoppingSources(need))
+                }
+        }
+    }
 }
 
 struct PantryEditor: View {
@@ -425,6 +643,7 @@ private struct PurchaseEntrySheet: View {
     @EnvironmentObject var store: LadStore
     @Environment(\.dismiss) private var dismiss
     let need: ShoppingNeed
+    let sources: String?
     @State private var quantityText = ""
     @State private var validation = ""
     @State private var commandID = UUID().uuidString
@@ -432,12 +651,33 @@ private struct PurchaseEntrySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Что купили") {
+                Section {
                     Text(L10n.text(need.name))
-                    TextField(L10n.format("Фактическое количество, %@", L10n.text(need.unit)), text: $quantityText)
-                        .keyboardType(.decimalPad)
-                    Text("Запишите количество с упаковки или фактически купленное. Покупка создаст новую партию без унаследованного срока годности.")
-                        .font(.footnote).foregroundStyle(Palette.muted)
+                    LabeledContent {
+                        TextField(L10n.text("Количество"), text: $quantityText)
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    } label: {
+                        Text(L10n.format("Купили, %@", L10n.text(need.unit)))
+                    }
+                    if need.amountUnknown {
+                        Label("Уточните количество перед покупкой", systemImage: "questionmark.circle")
+                            .font(.caption).foregroundStyle(Palette.terracotta)
+                    }
+                } header: {
+                    Text("Что купили")
+                } footer: {
+                    Text("Фактическое количество добавится в холодильник.")
+                }
+                Section {
+                    DisclosureGroup("Как посчитано") {
+                        if need.required > 0 {
+                            Text(L10n.format("Расчётная потребность %@ · выделено из запасов %@ %@",
+                                             need.required.formatted(.number.precision(.fractionLength(0...1))),
+                                             need.available.formatted(.number.precision(.fractionLength(0...1))),
+                                             L10n.text(need.unit)))
+                        }
+                        if let sources { Text(sources) }
+                    }.font(.subheadline)
                 }
                 if !validation.isEmpty { Text(validation).foregroundStyle(Palette.terracotta) }
             }
@@ -445,7 +685,7 @@ private struct PurchaseEntrySheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Добавить") {
+                    Button("В холодильник") {
                         guard let amount = QuantityInput.parse(quantityText), amount > 0 else {
                             validation = "Укажите положительное количество."
                             return
@@ -458,7 +698,7 @@ private struct PurchaseEntrySheet: View {
         }
         .onAppear {
             quantityText = need.missing > 0.001
-                ? need.missing.formatted(.number.precision(.fractionLength(0...1))) : ""
+                ? need.missing.formatted(.number.grouping(.never).precision(.fractionLength(0...3))) : ""
         }
     }
 }

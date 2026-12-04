@@ -633,6 +633,8 @@ struct DemoState: Codable {
     var dislikes: Set<String>? = nil
     var avoidedRecipesBySlot: [String: Set<String>]? = nil
     var extraShopping: [String]
+    /// A due date for items added from a day list. Undated items belong to week view.
+    var manualShoppingDays: [String: Date]? = nil
     var supplementsByMember: [String: [String]]
     var takenSupplements: Set<String>
     var skippedSlotIDs: Set<String>? = nil
@@ -775,6 +777,8 @@ struct DemoState: Codable {
         fresh.pantryNames = previous.pantryNames
         fresh.pantryItems = previous.pantryItems
         fresh.extraShopping = previous.extraShopping
+        fresh.manualShoppingDays = previous.manualShoppingDays
+        fresh.boughtNames = previous.boughtNames.intersection(previous.extraShopping)
         fresh.supplementsByMember = previous.supplementsByMember
         fresh.mealSchedule = previous.mealSchedule
         fresh.purchaseReceipts = previous.purchaseReceipts
@@ -952,6 +956,7 @@ struct AvoidedRecipe: Equatable {
     private var recipeSourceRevision = 0
     private var recipeCache: (revision: Int, recipes: [Recipe], visible: [Recipe], byID: [String: Recipe])?
     private var planCache: (key: String, value: PlanRequirements)?
+    private var shoppingPlanCache: (key: String, value: PlanRequirements)?
     private var portionCache: (key: String, shares: [String: Double])?
     private var courseRecipeCache: (key: String, ids: Set<String>)?
     private var catalogRevision = 0
@@ -1444,7 +1449,25 @@ struct AvoidedRecipe: Equatable {
         planCache = (key, value)
         return value
     }
-    private func resolveCurrentPlan() -> PlanRequirements {
+    var shoppingPlanRequirements: PlanRequirements {
+        let key = "\(stateRevision)|\(recipeSourceRevision)|\(now.timeIntervalSinceReferenceDate)"
+        if let shoppingPlanCache, shoppingPlanCache.key == key { return shoppingPlanCache.value }
+        let value = resolveCurrentPlan(reservePast: false)
+        shoppingPlanCache = (key, value)
+        return value
+    }
+
+    func shoppingNeeds(for recipe: Recipe, servings: Double, slot: MealSlot?) -> [ShoppingNeed] {
+        guard !recipe.isBeverage, !recipe.isUnavailable else { return [] }
+        if let slot, let current = state.slots.first(where: { $0.id == slot.id }),
+           current.allRecipeIDs.contains(recipe.id), !isPastWindow(current), hasSelectedCourses {
+            let plan = resolveCurrentPlan(reservePast: false, shoppingDish: (current.id, recipe.id))
+            return plan.shoppingNeeds(for: [current.id])
+        }
+        return PlanningCore.shoppingNeeds(recipe: recipe, servings: servings, pantry: shoppingPlanRequirements.freePantry, now: now)
+    }
+
+    private func resolveCurrentPlan(reservePast: Bool = true, shoppingDish: (slotID: String, recipeID: String)? = nil) -> PlanRequirements {
         let effectiveSlots = hasSelectedCourses ? state.slots : state.slots.map { slot in
             var empty = slot
             empty.recipeID = Recipe.unplanned.id
@@ -1456,7 +1479,7 @@ struct AvoidedRecipe: Equatable {
                                  pantry: pantry, startDate: state.startDate, now: now,
                                  eatenIDs: state.eatenIDs, skippedIDs: state.skippedSlotIDs ?? [],
                                  schedule: mealSchedule, preparedDishes: state.preparedDishes ?? [], diary: diary,
-                                 recipesByID: recipesByID)
+                                 recipesByID: recipesByID, reservePast: reservePast, shoppingDish: shoppingDish)
     }
     var shoppingNeeds: [ShoppingNeed] {
         planRequirements.shoppingNeeds
@@ -1609,7 +1632,6 @@ struct AvoidedRecipe: Equatable {
         receipts.append(PurchaseReceipt(id: commandID, productName: need.name, quantity: quantity,
                                         unit: need.unit, purchasedAt: now))
         next.purchaseReceipts = receipts
-        next.boughtNames.remove(need.name)
         state = next
     }
     var privateCatalogURL: String { PrivateRecipeAccess.savedURL ?? "" }

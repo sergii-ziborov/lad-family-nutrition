@@ -494,6 +494,7 @@ struct ResolvedIngredient: Identifiable {
     let required: Double?
     let allocated: Double
     let uncertain: Bool
+    let aiEstimated: Bool
 
     var shortage: Double? { required.map { max(0, $0 - allocated) } }
     var isReady: Bool { required != nil && (shortage ?? 0) < 0.001 && !uncertain }
@@ -517,6 +518,37 @@ struct PlanRequirements {
     let shoppingNeeds: [ShoppingNeed]
     let inventoryEmpty: Bool
     let freePantry: [PantryItem]
+
+    /// Reuse stock already allocated in chronological order and show only
+    /// outstanding purchases for the chosen days.
+    func shoppingNeeds(for orderedSlotIDs: [String]) -> [ShoppingNeed] {
+        struct Amounts {
+            let line: ResolvedIngredient
+            var required = 0.0
+            var allocated = 0.0
+            var uncertain = false
+            var estimated = false
+            var sourceSlots: [String] = []
+        }
+        var totals: [String: Amounts] = [:]
+        for id in orderedSlotIDs {
+            guard let slot = slots[id], slot.availability == .active || slot.availability == .needsReview else { continue }
+            for line in slot.ingredients {
+                var item = totals[line.id] ?? Amounts(line: line)
+                item.required += line.required ?? 0
+                item.allocated += line.allocated
+                item.uncertain = item.uncertain || line.uncertain || line.required == nil
+                item.estimated = item.estimated || line.aiEstimated
+                if !line.isReady { item.sourceSlots.append(id) }
+                totals[line.id] = item
+            }
+        }
+        return totals.values.map { item in
+            ShoppingNeed(id: item.line.id, name: item.line.name, unit: item.line.unit, category: item.line.category,
+                         required: item.required, available: item.allocated, amountUnknown: item.uncertain,
+                         aiEstimated: item.estimated, sourceSlots: item.sourceSlots)
+        }.filter { $0.missing > 0.001 || $0.amountUnknown }
+    }
 }
 
 struct MealSchedule: Codable, Equatable {
@@ -1261,7 +1293,8 @@ enum PlanningCore {
                             eatenIDs: Set<String> = [], skippedIDs: Set<String> = [],
                             schedule: MealSchedule = .standard, preparedDishes: [PreparedDish] = [],
                             diary: [DiaryEntry] = [], recipesByID knownIndex: [String: Recipe]? = nil,
-                            stopBeforeSlotID: String? = nil, onlySlotID: String? = nil) -> PlanRequirements {
+                            stopBeforeSlotID: String? = nil, onlySlotID: String? = nil,
+                            reservePast: Bool = true, shoppingDish: (slotID: String, recipeID: String)? = nil) -> PlanRequirements {
         // Pantry is allocated in time order, so a slot's result depends only on
         // earlier slots. Ranking resolves the earlier slots once
         // (`stopBeforeSlotID`, then `freePantry`) and each candidate alone
@@ -1312,25 +1345,29 @@ enum PlanningCore {
             if slot.id == stopBeforeSlotID { break }
             if let onlySlotID, slot.id != onlySlotID { continue }
             let participants = slot.memberIDs.compactMap { membersByID[$0] }
+            let recipeIDs = shoppingDish.flatMap { $0.slotID == slot.id ? [$0.recipeID] : nil } ?? slot.allRecipeIDs
+            let mainID = recipeIDs.first ?? slot.recipeID
+            let isPast = MealTiming.isPastWindow(day: slot.day, kind: slot.kind, currentDay: currentDay,
+                                                now: now, schedule: schedule, calendar: calendar)
             let status: SlotAvailability
             if skippedIDs.contains(slot.id) { status = .skipped }
             else if participants.isEmpty { status = .noParticipants }
             else if participants.allSatisfy({ eatenIDs.contains("\(slot.id)-\($0.id)") }) { status = .eaten }
-            else if recipesByID[slot.recipeID]?.isBeverage == true { status = .unavailable }
-            else if slot.allRecipeIDs.contains(where: { recipesByID[$0] == nil || recipesByID[$0]?.isUnavailable == true }) { status = .unavailable }
-            else if slot.allRecipeIDs.contains(where: { recipesByID[$0]?.isPlanEligible == false }) { status = .needsReview }
-            else if MealTiming.isPastWindow(day: slot.day, kind: slot.kind, currentDay: currentDay,
-                                            now: now, schedule: schedule, calendar: calendar) { status = .past }
+            else if recipesByID[mainID]?.isBeverage == true { status = .unavailable }
+            else if recipeIDs.contains(where: { recipesByID[$0] == nil || recipesByID[$0]?.isUnavailable == true }) { status = .unavailable }
+            else if recipeIDs.contains(where: { recipesByID[$0]?.isPlanEligible == false }) { status = .needsReview }
+            else if isPast { status = .past }
             else { status = .active }
-            guard status == .active || status == .needsReview || status == .past,
-                  recipesByID[slot.recipeID] != nil else {
-                resolvedSlots[slot.id] = SlotRequirements(slotID: slot.id, recipeID: slot.recipeID, availability: status, ingredients: [])
+            guard (reservePast || !isPast), status == .active || status == .needsReview || status == .past,
+                  recipesByID[mainID] != nil else {
+                resolvedSlots[slot.id] = SlotRequirements(slotID: slot.id, recipeID: mainID, availability: status, ingredients: [])
+                if shoppingDish?.slotID == slot.id { break }
                 continue
             }
             let useDate = calendar.date(byAdding: .day, value: slot.day, to: firstDay) ?? firstDay
             var grouped: [String: (ingredient: Ingredient, amount: Double, unresolved: Bool, aiEstimated: Bool)] = [:]
             var readyUsed = 0.0
-            for dish in slot.allRecipeIDs.compactMap({ recipesByID[$0] }) {
+            for dish in recipeIDs.compactMap({ recipesByID[$0] }) {
               var portions = participants.filter { !eatenIDs.contains("\(slot.id)-\($0.id)") }.reduce(0.0) { sum, member in
                   if dish.isBeverage || dish.mealKinds.contains(3) { return sum + member.portion }
                   let cacheKey = "\(member.id)|\(slot.day)"
@@ -1384,7 +1421,7 @@ enum PlanningCore {
                 lines.append(ResolvedIngredient(id: id, name: group.ingredient.name, unit: group.ingredient.unit,
                                                 category: group.ingredient.category,
                                                 required: group.amount > 0 ? group.amount : nil,
-                                                allocated: allocated, uncertain: uncertain))
+                                                allocated: allocated, uncertain: uncertain, aiEstimated: group.aiEstimated))
                 var entry = totals[id] ?? Aggregate(ingredient: group.ingredient, required: 0, allocated: 0,
                                                     uncertain: false, aiEstimated: false, sourceSlots: [])
                 entry.required += group.amount
@@ -1394,8 +1431,9 @@ enum PlanningCore {
                 if !entry.sourceSlots.contains(slot.id) { entry.sourceSlots.append(slot.id) }
                 totals[id] = entry
             }
-            resolvedSlots[slot.id] = SlotRequirements(slotID: slot.id, recipeID: slot.recipeID,
+            resolvedSlots[slot.id] = SlotRequirements(slotID: slot.id, recipeID: mainID,
                                                       availability: status, ingredients: lines, preparedServings: readyUsed)
+            if shoppingDish?.slotID == slot.id { break }
         }
         let needs = totals.map { id, aggregate in
             ShoppingNeed(id: id, name: aggregate.ingredient.name, unit: aggregate.ingredient.unit,
@@ -1410,6 +1448,22 @@ enum PlanningCore {
         }
         return PlanRequirements(slots: resolvedSlots, shoppingNeeds: needs,
                                 inventoryEmpty: pantry.isEmpty, freePantry: freePantry)
+    }
+
+    static func shoppingNeeds(recipe: Recipe, servings: Double, pantry: [PantryItem], now: Date) -> [ShoppingNeed] {
+        guard !recipe.isUnavailable, !recipe.isBeverage, servings.isFinite, servings > 0, recipe.baseServings > 0 else { return [] }
+        let grouped = Dictionary(grouping: recipe.ingredients.map(IngredientMeasures.normalized)) { key($0.name, $0.unit) }
+        return grouped.compactMap { id, parts in
+            guard let ingredient = parts.first else { return nil }
+            let required = parts.compactMap(\.amount).filter { $0 > 0 }.reduce(0, +) * servings / recipe.baseServings
+            let stock = stock(for: ingredient, pantry: pantry, now: now)
+            let allocated = min(required, stock.known)
+            let uncertain = parts.contains { ($0.amount ?? 0) <= 0 } || (required - allocated > 0.001 && stock.uncertain)
+            guard required - allocated > 0.001 || uncertain else { return nil }
+            return ShoppingNeed(id: id, name: ingredient.name, unit: ingredient.unit, category: ingredient.category,
+                                required: required, available: allocated, amountUnknown: uncertain,
+                                aiEstimated: parts.contains { $0.aiEstimated == true }, sourceSlots: [])
+        }
     }
 
     static func shoppingNeeds(slots: [MealSlot], members: [FamilyMember], recipes: [Recipe], pantry: [PantryItem],
