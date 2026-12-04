@@ -3040,3 +3040,39 @@
 "Открыть мой дневник" = "Open my diary";
 "Не удалось сохранить профиль" = "Could not save the profile";
 "Дневник · %@" = "Diary · %@";
+
+"Приглашение для профиля «%@»" = "Invitation for the “%@” profile";
+"Заполните свой профиль. Позже его можно изменить в разделе «Семья»." = "Set up your profile. You can edit it later in Family.";
+"Создать свой профиль" = "Create my profile";
+"Первые замеры" = "First measurements";
+"Укажите те замеры, которые хотите записать сегодня." = "Enter any measurements you want to record today.";
+"Достаточно имени. Остальные поля можно заполнить позже." = "A name is enough. You can fill in the other fields later.";
+
+/* Body measurement diagram */
+"Бедро без стороны" = "Thigh (side unspecified)";
+"Левое бедро" = "Left thigh";
+"Правое бедро" = "Right thigh";
+"Левая голень" = "Left calf";
+"Правая голень" = "Right calf";
+"Корпус" = "Torso";
+"Руки" = "Arms";
+"Ноги" = "Legs";
+"Период сравнения" = "Comparison period";
+"Зона замеров" = "Measurement area";
+"Нет замеров" = "No measurements";
+"В прежних записях сторона не указана." = "Older entries did not specify a side.";
+"Последний замер: %@" = "Latest measurement: %@";
+"Первый и последний замер за период: %@ → %@" = "First and last in this period: %@ → %@";
+"По линии наиболее выступающей части груди. Держите ленту горизонтально." = "Wrap the tape around the fullest part of the chest, keeping it level.";
+"Посередине между нижним ребром и верхним краем тазовой кости." = "Place the tape midway between the lowest rib and the top of the hip bone.";
+"Вокруг живота на уровне пупка. Стойте прямо и дышите спокойно." = "Wrap the tape around the abdomen at navel level. Stand upright and breathe normally.";
+"По самой широкой линии бёдер и ягодиц, стопы вместе." = "Measure around the widest part of the hips and buttocks, with feet together.";
+"Посередине между плечом и локтем. Рука свободно опущена." = "Measure midway between the shoulder and elbow, with the arm relaxed at your side.";
+"В середине верхней части ноги. Повторяйте замер на той же высоте." = "Measure around the middle of the thigh. Use the same level each time.";
+"Вокруг самой широкой части икры." = "Measure around the widest part of the calf.";
+
+"Не удалось открыть черновик профиля." = "Could not open the profile draft.";
+"Не удалось сохранить черновик на этом iPhone." = "Could not save the draft on this iPhone.";
+"Не удалось удалить сохранённый черновик." = "Could not clear the saved draft.";
+"Продолжить заполнение" = "Continue setup";
+"Черновик сохраняется на этом iPhone. Можно продолжить позже." = "Your draft is saved on this iPhone. You can continue later.";

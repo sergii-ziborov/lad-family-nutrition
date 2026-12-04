@@ -19,13 +19,16 @@ enum ReleasePolicy {
 }
 
 enum LocalPersonalFile {
-    static func url() throws -> URL {
+    static func directory() throws -> URL {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { throw CocoaError(.fileNoSuchFile) }
         var folder = base.appendingPathComponent("lad-personal-local", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
         var resources = URLResourceValues(); resources.isExcludedFromBackup = true
         try folder.setResourceValues(resources)
-        return folder.appendingPathComponent("state.json")
+        return folder
+    }
+    static func url() throws -> URL {
+        try directory().appendingPathComponent("state.json")
     }
     static func read() throws -> Data? {
         let file = try url()

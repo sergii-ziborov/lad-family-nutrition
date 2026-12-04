@@ -69,30 +69,22 @@ extension LadStore {
     }
 
     func existingProfile(for invite: FamilyPhoneInvite) -> FamilyMember? {
-        if let owner = state.phoneOwner { return owner }
+        if !state.requiresProfileSetup, let owner = state.phoneOwner { return owner }
         let matches = state.members.filter { $0.name.trimmingCharacters(in: .whitespacesAndNewlines)
             .caseInsensitiveCompare(invite.memberName.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame }
         return matches.count == 1 ? matches.first : nil
     }
 
+    func canAcceptPhoneInvitation(_ invite: FamilyPhoneInvite) -> Bool {
+        !protectedStateReadFailed && invite.isValid && state.phoneProfiles?.sentInvites.values.contains(invite.id) != true
+    }
+
     func acceptPhoneInvitation(_ invite: FamilyPhoneInvite) -> Bool {
-        guard !protectedStateReadFailed, invite.isValid,
-              !((state.phoneProfiles?.sentInvites.values.contains(invite.id)) ?? false) else { return false }
+        guard canAcceptPhoneInvitation(invite), var profiles = state.phoneProfiles, let owner = state.phoneOwner else { return false }
         var next = state
-        let member: FamilyMember
-        if let existing = existingProfile(for: invite) {
-            member = existing
-        } else {
-            member = FamilyMember(id: UUID().uuidString,
-                                  name: invite.memberName.trimmingCharacters(in: .whitespacesAndNewlines),
-                                  goal: "Без цели по весу", portion: 1, allergies: [])
-            next.addProfile(member)
-        }
-        var profiles = next.phoneProfiles ?? PhoneProfiles(ownerID: member.id)
-        profiles.ownerID = member.id
         profiles.receivedInvite = invite.id
         next.phoneProfiles = profiles
-        next.selectedMemberID = member.id
+        next.selectedMemberID = owner.id
         state = next
         return true
     }
@@ -113,10 +105,8 @@ struct PhoneInvitationSheet: View {
                 Text("Приглашение")
                     .font(.system(.largeTitle, design: .serif, weight: .semibold))
                 Text(invite.memberName).font(.title3.weight(.semibold)).foregroundStyle(Palette.sage)
-                if let member = store.existingProfile(for: invite) {
+                if let member = store.state.phoneOwner {
                     Text(L10n.format("На этом iPhone приглашение будет связано с профилем «%@».", member.name))
-                } else {
-                    Text("На этом iPhone появится ваш личный профиль для замеров.")
                 }
                 Text("Замеры, меню и дневник ведутся отдельно на каждом iPhone.")
                     .font(.subheadline).foregroundStyle(Palette.muted)

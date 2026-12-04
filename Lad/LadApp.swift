@@ -13,6 +13,7 @@ extension EnvironmentValues {
 
 @main struct LadApp: App {
     @StateObject private var store = LadStore()
+    @StateObject private var profileSetup = ProfileSetupSession()
     @StateObject private var purchases = AppPurchases.shared
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(L10n.languageKey) private var language = "system"
@@ -38,13 +39,15 @@ extension EnvironmentValues {
             .onOpenURL { url in
                 if url.isFileURL && url.pathExtension.lowercased() == FamilyPhoneInvite.fileExtension { openInvitation(url) }
             }
-            .sheet(item: $phoneInvite) { invite in PhoneInvitationSheet(invite: invite) }
+            .sheet(item: $phoneInvite) { PhoneInvitationSheet(invite: $0) }
             .alert("Не удалось открыть приглашение", isPresented: $inviteFailed) { Button("Готово", role: .cancel) {} }
             .environmentObject(store)
+            .environmentObject(profileSetup)
             .environment(\.locale, Locale(identifier: language == "system" ? L10n.languageCode : language))
             .tint(Palette.sage)
             .preferredColorScheme(.light)
             .onChange(of: scenePhase) { _, phase in
+                if phase == .active && store.state.requiresProfileSetup { profileSetup.retryRead() }
                 if phase == .active && !store.state.requiresProfileSetup {
                     store.refreshClock(); store.personalServicesForeground()
                     Task {
@@ -56,6 +59,7 @@ extension EnvironmentValues {
             }
             .task(id: store.state.requiresProfileSetup) {
                 guard !store.state.requiresProfileSetup else { return }
+                profileSetup.clear()
                 store.startPersonalServices()
                 await purchases.start()
                 await store.refreshCourseCatalog()
@@ -71,8 +75,15 @@ extension EnvironmentValues {
     }
 
     private func openInvitation(_ url: URL) {
-        do { phoneInvite = try FamilyPhoneInvite.open(url) }
-        catch { inviteFailed = true }
+        do {
+            let invite = try FamilyPhoneInvite.open(url)
+            guard store.canAcceptPhoneInvitation(invite) else { inviteFailed = true; return }
+            if store.state.requiresProfileSetup {
+                guard !profileSetup.cannotRead else { inviteFailed = true; return }
+                let member = store.existingProfile(for: invite) ?? .profileDraft(name: invite.memberName)
+                profileSetup.begin(member, invitation: invite)
+            } else { phoneInvite = invite }
+        } catch { inviteFailed = true }
     }
 }
 

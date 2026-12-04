@@ -1,7 +1,8 @@
 import Foundation
 
-enum BodyMetric: String, CaseIterable, Identifiable {
+enum BodyMetric: String, Codable, CaseIterable, Identifiable {
     case weight, chest, waist, abdomen, hips, leftArm, rightArm, thigh
+    case leftThigh, rightThigh, leftCalf, rightCalf
 
     var id: String { rawValue }
     var title: String {
@@ -13,18 +14,69 @@ enum BodyMetric: String, CaseIterable, Identifiable {
         case .hips: "Бёдра"
         case .leftArm: "Левая рука"
         case .rightArm: "Правая рука"
-        case .thigh: "Бедро"
+        case .thigh: "Бедро без стороны"
+        case .leftThigh: "Левое бедро"
+        case .rightThigh: "Правое бедро"
+        case .leftCalf: "Левая голень"
+        case .rightCalf: "Правая голень"
         }
     }
 
     var unit: String { L10n.text(self == .weight ? "кг" : "см") }
     var range: ClosedRange<Double> { self == .weight ? 10...500 : 5...400 }
+    static var circumferenceMetrics: [Self] { allCases.filter { $0 != .weight } }
+    static var newCircumferenceMetrics: [Self] { circumferenceMetrics.filter { $0 != .thigh } }
+
+    var tapePlacement: String? {
+        switch self {
+        case .weight: nil
+        case .chest: "По линии наиболее выступающей части груди. Держите ленту горизонтально."
+        case .waist: "Посередине между нижним ребром и верхним краем тазовой кости."
+        case .abdomen: "Вокруг живота на уровне пупка. Стойте прямо и дышите спокойно."
+        case .hips: "По самой широкой линии бёдер и ягодиц, стопы вместе."
+        case .leftArm, .rightArm: "Посередине между плечом и локтем. Рука свободно опущена."
+        case .thigh: nil
+        case .leftThigh, .rightThigh: "В середине верхней части ноги. Повторяйте замер на той же высоте."
+        case .leftCalf, .rightCalf: "Вокруг самой широкой части икры."
+        }
+    }
+
+    func parse(_ input: String) -> Double? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        guard let amount = Double(value), range.contains(amount) else { return nil }
+        return amount
+    }
+
+    var invalidAmountMessage: String {
+        L10n.format("Проверьте «%@»: от %@ до %@.", L10n.text(title), text(range.lowerBound), text(range.upperBound))
+    }
 
     func text(_ value: Double, signed: Bool = false) -> String {
         let rounded = (value * 10).rounded() / 10
         let number = (rounded == 0 ? 0 : rounded).formatted(.number
             .locale(Locale(identifier: L10n.languageCode)).precision(.fractionLength(0...1)))
         return (signed && rounded > 0 ? "+" : "") + number + " " + unit
+    }
+}
+
+struct BodyMetricTrend {
+    struct Point: Identifiable {
+        let id: String
+        let date: Date
+        let value: Double
+    }
+
+    let points: [Point]
+
+    init(metric: BodyMetric, entries: [BodyMeasurement]) {
+        points = entries.compactMap { entry in
+            entry[metric].map { Point(id: entry.id, date: entry.measuredAt, value: $0) }
+        }
+    }
+
+    var change: Double? {
+        guard points.count > 1, let first = points.first, let last = points.last else { return nil }
+        return last.value - first.value
     }
 }
 
@@ -66,7 +118,7 @@ enum BodyJournal {
     static func csv(_ entries: [BodyMeasurement], name: String) -> String {
         let iso = ISO8601DateFormatter()
         let locale = Locale(identifier: "en_US_POSIX")
-        let metrics = BodyMetric.allCases.filter { $0 != .weight }
+        let metrics = BodyMetric.circumferenceMetrics
         func cell(_ value: String) -> String {
             let safe = ["=", "+", "-", "@", "\t", "\r", "\n"].contains(where: { value.hasPrefix($0) }) ? "'" + value : value
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""

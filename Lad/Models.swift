@@ -1016,7 +1016,13 @@ struct AvoidedRecipe: Equatable {
                     let elapsed = Double(index)
                     let timestamp = date.addingTimeInterval((elapsed - 23) * 86_400)
                     let weight = 64.2 - elapsed * 0.055 + variation[index % variation.count]
-                    let circumferences = ["waist": 82 - elapsed * 0.1, "chest": 95 - elapsed * 0.05]
+                    let circumferences = [
+                        "waist": 82 - elapsed * 0.1, "chest": 95 - elapsed * 0.05,
+                        "abdomen": 88 - elapsed * 0.13, "hips": 104 - elapsed * 0.055,
+                        "leftArm": 29 + elapsed * 0.02, "rightArm": 29.5 + elapsed * 0.021,
+                        "leftThigh": 56 - elapsed * 0.035, "rightThigh": 56.5 - elapsed * 0.041,
+                        "leftCalf": 36 - elapsed * 0.008, "rightCalf": 36.5 - elapsed * 0.01,
+                    ]
                     return BodyMeasurement(id: "demo-weight-\(index)", memberID: memberID, measuredAt: timestamp,
                                            kilograms: weight, circumferences: circumferences)
                 }
@@ -2733,17 +2739,32 @@ struct AvoidedRecipe: Equatable {
         // A locked/protected file must never be replaced by a fresh plan.
         guard !protectedStateReadFailed else { return }
         do {
-            if ReleasePolicy.isStoreRelease {
-                try LocalPersonalFile.save(state)
-                UserDefaults.standard.removeObject(forKey: "lad-demo-v3")
-            } else {
-                UserDefaults.standard.set(try JSONEncoder().encode(state), forKey: "lad-demo-v3")
-            }
+            try writeLocalState(state)
             if markChanged && !isApplyingCloudSnapshot {
                 personalStateModifiedAt = .now
                 UserDefaults.standard.set(personalStateModifiedAt, forKey: "lad.personalModifiedAt")
             }
             if servicesStarted && !isApplyingCloudSnapshot { personalDataChanged() }
         } catch { storageWarning = L10n.text("Не удалось сохранить изменения. Не закрывайте приложение и попробуйте ещё раз.") }
+    }
+
+    func commitProfileSetup(_ profileState: DemoState) -> Bool {
+        // Confirm that the profile reached disk before the setup screen clears its draft.
+        do { try writeLocalState(profileState) }
+        catch {
+            storageWarning = L10n.text("Не удалось сохранить изменения. Не закрывайте приложение и попробуйте ещё раз.")
+            return false
+        }
+        state = profileState
+        return true
+    }
+
+    private func writeLocalState(_ snapshot: DemoState) throws {
+        if ReleasePolicy.isStoreRelease {
+            try LocalPersonalFile.save(snapshot)
+            UserDefaults.standard.removeObject(forKey: "lad-demo-v3")
+        } else {
+            UserDefaults.standard.set(try JSONEncoder().encode(snapshot), forKey: "lad-demo-v3")
+        }
     }
 }

@@ -4,23 +4,86 @@ import SwiftUI
 @testable import Lad
 
 final class PlanningCoreTests: XCTestCase {
+    @MainActor func testFirstLaunchDraftRestoresPartialValuesAndFormPosition() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = ProfileSetupDraftFile(url: { folder.appendingPathComponent("setup.json") })
+        let session = ProfileSetupSession(file: file)
+        XCTAssertNil(session.draft)
+        XCTAssertFalse(session.cannotRead)
+
+        let invitation = FamilyPhoneInvite(id: UUID(), memberName: "Олена")
+        session.begin(.profileDraft(name: invitation.memberName), invitation: invitation)
+        var draft = try XCTUnwrap(session.draft)
+        draft.member.allergies = ["Молоко"]
+        draft.age = "3"
+        draft.weight = "68,"
+        draft.measurements = [.waist: "75,5", .leftArm: "30,"]
+        draft.expanded = [.measurements, .allergens]
+        draft.section = .measurements
+        draft.scrollOffset = 624
+        session.save(draft, scrolling: true)
+        // A lifecycle flush persists the latest offset even during a drag.
+        session.save(draft)
+
+        let reopened = ProfileSetupSession(file: file)
+        XCTAssertEqual(reopened.draft, draft)
+        reopened.begin(.profileDraft(name: "Олена"), invitation: invitation)
+        XCTAssertEqual(reopened.draft, draft)
+        XCTAssertTrue(DemoState.initial(members: []).requiresProfileSetup)
+        reopened.begin(.profileDraft(name: "Новое имя"))
+        reopened.save(draft)
+        XCTAssertEqual(try file.read()?.member.name, "Новое имя")
+        reopened.clear()
+        XCTAssertNil(try file.read())
+    }
+
     @MainActor func testFirstLaunchCreatesOnlyTheNamedOwnerAndKeepsItAfterRelaunch() throws {
         let store = LadStore()
         store.state = .initial(selectAllAvailableCourses: true, members: [])
         XCTAssertTrue(store.state.requiresProfileSetup)
         XCTAssertTrue(store.state.members.isEmpty)
         XCTAssertTrue(store.state.slots.allSatisfy { $0.memberIDs.isEmpty })
-        XCTAssertFalse(store.completeProfileSetup(name: "  ", age: nil, height: nil, weight: nil))
-        XCTAssertFalse(store.completeProfileSetup(name: "Олена", age: 30, height: .infinity, weight: nil))
-        XCTAssertTrue(store.completeProfileSetup(name: " Олена ", age: nil, height: nil, weight: nil))
+        XCTAssertFalse(store.completeProfileSetup(.profileDraft(name: "  ")))
+        var draft = FamilyMember.profileDraft(name: " Олена ")
+        draft.ageYears = 30
+        draft.heightCm = .infinity
+        XCTAssertFalse(store.completeProfileSetup(draft))
+        draft.heightCm = 164
+        draft.weightKg = 68.5
+        draft.goal = "Снижение"
+        draft.energySex = .female
+        draft.energyActivity = .active
+        draft.energyContext = .standard
+        draft.automaticPortions = true
+        draft.allergies = ["Молоко"]
+        draft.dietConditions = [.noSugar]
+        XCTAssertFalse(store.completeProfileSetup(draft, circumferences: [.waist: -1]))
+        XCTAssertTrue(store.completeProfileSetup(draft, circumferences: [.waist: 76.5, .chest: 92]))
         let owner = try XCTUnwrap(store.state.phoneOwner)
         XCTAssertEqual(store.state.members.map(\.name), ["Олена"])
         XCTAssertEqual(store.currentMember.id, owner.id)
+        XCTAssertEqual(owner.goal, "Снижение")
+        XCTAssertEqual(owner.energyActivity, .active)
+        XCTAssertEqual(owner.allergies, ["Молоко"])
+        XCTAssertTrue(owner.conditions.contains(.noSugar))
         XCTAssertTrue(store.state.slots.allSatisfy { $0.memberIDs == [owner.id] })
-        XCTAssertFalse(store.completeProfileSetup(name: "Другое имя", age: nil, height: nil, weight: nil))
+        XCTAssertFalse(store.completeProfileSetup(.profileDraft(name: "Другое имя")))
+        let baseline = try XCTUnwrap(BodyJournal.entries(store.state, memberID: owner.id).first)
+        XCTAssertEqual(baseline.kilograms, 68.5)
+        XCTAssertEqual(baseline[.waist], 76.5)
+        XCTAssertEqual(BodyJournal.entries(store.state, memberID: owner.id).count, 1)
+        var edit = owner
+        edit.weightKg = 67
+        edit.name = "Лена"
+        store.updateMember(edit)
         let persisted = try JSONDecoder().decode(DemoState.self, from: JSONEncoder().encode(store.state))
         XCTAssertFalse(persisted.requiresProfileSetup)
         XCTAssertEqual(persisted.phoneOwner?.id, owner.id)
+        XCTAssertEqual(persisted.phoneOwner?.name, "Лена")
+        XCTAssertEqual(BodyJournal.entries(persisted, memberID: owner.id).last?.kilograms, 67)
+        XCTAssertEqual(BodyJournal.entries(persisted, memberID: owner.id).first?[.waist], 76.5)
     }
 
     @MainActor func testUpgradeRemovesOnlyUnusedExampleProfiles() throws {
@@ -44,7 +107,8 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertEqual(existing.members.map(\.id), ["anna", "igor"])
         XCTAssertTrue(existing.slots.allSatisfy { !$0.memberIDs.contains("mila") })
         store.state = existing
-        XCTAssertTrue(store.completeProfileSetup(name: "", age: nil, height: nil, weight: nil, existingID: "igor"))
+        let existingOwner = try XCTUnwrap(existing.members.first { $0.id == "igor" })
+        XCTAssertTrue(store.completeProfileSetup(existingOwner))
         XCTAssertEqual(store.state.phoneOwner?.id, "igor")
         XCTAssertEqual(BodyJournal.entries(store.state, memberID: "igor").first?.kilograms, 78)
         XCTAssertEqual(store.state.members[0].name, "Мой профиль")
@@ -134,6 +198,24 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertNil(store.cloudSnapshot().state.phoneProfiles)
     }
 
+    func testBodyTrendsKeepEachSideAndLegacyThighSeparate() throws {
+        let date = Date(timeIntervalSince1970: 0)
+        let older = BodyMeasurement(memberID: "owner", measuredAt: date,
+                                    circumferences: ["thigh": 55, "leftThigh": 57, "waist": 79])
+        let newer = BodyMeasurement(memberID: "owner", measuredAt: date.addingTimeInterval(86_400),
+                                    circumferences: ["leftThigh": 56.5, "rightThigh": 58, "rightCalf": 38])
+        let entries = try JSONDecoder().decode([BodyMeasurement].self, from: JSONEncoder().encode([older, newer]))
+        XCTAssertTrue(entries.allSatisfy(\.isValid))
+        XCTAssertEqual(BodyMetricTrend(metric: .leftThigh, entries: entries).change, -0.5)
+        XCTAssertEqual(BodyMetricTrend(metric: .rightThigh, entries: entries).points.map(\.value), [58])
+        XCTAssertEqual(BodyMetricTrend(metric: .thigh, entries: entries).points.map(\.value), [55])
+        XCTAssertNil(BodyMetricTrend(metric: .rightThigh, entries: entries).change)
+        XCTAssertEqual(BodyMetricTrend(metric: .waist, entries: entries).points.map(\.value), [79])
+        XCTAssertTrue(BodyMetricTrend(metric: .leftCalf, entries: entries).points.isEmpty)
+        XCTAssertFalse(BodyMetric.newCircumferenceMetrics.contains(.thigh))
+        XCTAssertTrue(BodyJournal.csv(entries, name: "Owner").contains("thigh_cm,leftThigh_cm,rightThigh_cm,leftCalf_cm,rightCalf_cm"))
+    }
+
     @MainActor func testPhoneInviteLinksTheRecipientWithoutMovingPersonalRecords() throws {
         let sender = LadStore()
         sender.state = .initial()
@@ -153,12 +235,20 @@ final class PlanningCoreTests: XCTestCase {
 
         let receiver = LadStore()
         receiver.state = .initial()
-        XCTAssertTrue(receiver.acceptPhoneInvitation(received))
+        XCTAssertFalse(receiver.acceptPhoneInvitation(received))
+        var receiverProfile = try XCTUnwrap(receiver.existingProfile(for: received))
+        receiverProfile.heightCm = 179
+        XCTAssertTrue(receiver.completeProfileSetup(receiverProfile, circumferences: [.leftArm: 33], invitation: received))
         XCTAssertEqual(receiver.state.phoneOwner?.id, recipient.id)
+        XCTAssertEqual(receiver.state.phoneOwner?.heightCm, 179)
         XCTAssertEqual(receiver.state.phoneProfiles?.receivedInvite, invite.id)
         XCTAssertTrue(receiver.acceptPhoneInvitation(received))
         XCTAssertEqual(receiver.state.members.count, 3)
-        XCTAssertTrue(BodyJournal.entries(receiver.state, memberID: recipient.id).isEmpty)
+        let measurements = BodyJournal.entries(receiver.state, memberID: recipient.id)
+        XCTAssertEqual(measurements.count, 1)
+        XCTAssertNil(measurements.first?.kilograms)
+        XCTAssertEqual(measurements.first?[.leftArm], 33)
+        XCTAssertTrue(BodyJournal.entries(sender.state, memberID: senderID).isEmpty)
         XCTAssertEqual(sender.state.phoneOwner?.id, senderID)
     }
 
@@ -241,8 +331,10 @@ final class PlanningCoreTests: XCTestCase {
         for language in ["ru", "en", "uk"] {
             UserDefaults.standard.set(language, forKey: L10n.languageKey)
             for count in [0, 1, 24] {
-                store.state.weightEntries = (0..<count).map {
-                    BodyMeasurement(memberID: "adult", measuredAt: store.now.addingTimeInterval(Double(-$0) * 86400), kilograms: 60 + Double($0) * 0.1)
+                store.state.weightEntries = (0..<count).map { day in
+                    let elapsed = Double(day)
+                    return BodyMeasurement(memberID: "adult", measuredAt: store.now.addingTimeInterval(-elapsed * 86_400),
+                                           kilograms: 60 + elapsed * 0.1, circumferences: ["waist": 78 + elapsed * 0.12])
                 }
                 let controller = UIHostingController(rootView: BodyMeasurementsView().environmentObject(store)
                     .environment(\.locale, Locale(identifier: language)))

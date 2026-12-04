@@ -451,7 +451,15 @@ struct MealTimesSheet: View {
 }
 
 struct MemberEditor: View {
+    struct Setup {
+        let draft: ProfileSetupDraft
+        let openInvitation: (URL) -> Void
+        var goBack: (() -> Void)? = nil
+    }
+
     @EnvironmentObject var store: LadStore
+    @EnvironmentObject private var setupSession: ProfileSetupSession
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State var member: FamilyMember
     @State private var ageText = ""
@@ -466,7 +474,15 @@ struct MemberEditor: View {
     @State private var showHealth = false
     @State private var invitation: DiaryExport?
     @State private var invitationFailed = false
-    private var isOwner: Bool { store.state.phoneOwner?.id == member.id }
+    @State private var showInvitationImporter = false
+    @State private var showMeasurements = false
+    @State private var initialMeasurements: [BodyMetric: String] = [:]
+    @State private var setupFailed = false
+    @State private var formOffset = 0
+    @State private var hasRestoredScroll = false
+    @State private var setupSection: ProfileSetupDraft.Section?
+    let setup: Setup?
+    private var isOwner: Bool { setup != nil || store.state.phoneOwner?.id == member.id }
     private var liveWeight: Double? { store.state.members.first { $0.id == member.id }?.weightKg }
     private let goals = ["Баланс", "Поддержание", "Снижение", "Набор", "Без цели по весу"]
     private let vitaminOptions: [(String, String)] = [
@@ -479,37 +495,63 @@ struct MemberEditor: View {
     private let allergens = ["Молоко", "Яйцо", "Рыба", "Злаки с глютеном", "Пшеница", "Рожь", "Ячмень", "Овёс",
                              "Ракообразные", "Арахис", "Соя", "Орехи", "Сельдерей", "Горчица",
                              "Кунжут", "Диоксид серы и сульфиты", "Люпин", "Моллюски"]
+
+    init(member: FamilyMember, setup: Setup? = nil) {
+        let draft = setup?.draft ?? ProfileSetupDraft(member: member)
+        self.setup = setup
+        _member = State(initialValue: draft.member)
+        _ageText = State(initialValue: draft.age)
+        _energyText = State(initialValue: draft.energy)
+        _heightText = State(initialValue: draft.height)
+        _weightText = State(initialValue: draft.weight)
+        _allergenQuery = State(initialValue: draft.allergenQuery)
+        _initialMeasurements = State(initialValue: draft.measurements)
+        _showMeasurements = State(initialValue: draft.expanded.contains(.measurements))
+        _showAllergens = State(initialValue: draft.expanded.contains(.allergens))
+        _showHealth = State(initialValue: draft.expanded.contains(.health))
+        _showCalculation = State(initialValue: draft.expanded.contains(.calculation))
+        _showEnergyGoal = State(initialValue: draft.expanded.contains(.goal))
+        _showVitamins = State(initialValue: draft.expanded.contains(.vitamins))
+        _setupSection = State(initialValue: draft.section)
+        _formOffset = State(initialValue: draft.scrollOffset)
+    }
     private var visibleAllergens: [String] {
         guard !allergenQuery.isEmpty else { return allergens }
         return allergens.filter { $0.localizedStandardContains(allergenQuery) ||
             L10n.text($0).localizedStandardContains(allergenQuery) }
     }
     private func quantity(_ text: String, range: ClosedRange<Double>) -> Double? {
-        guard let value = Double(text.replacingOccurrences(of: ",", with: ".")), range.contains(value) else { return nil }
+        guard let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")),
+              range.contains(value) else { return nil }
         return value
     }
+    private var age: Int? { Int(ageText.trimmingCharacters(in: .whitespacesAndNewlines)) }
     private var measurementIssue: String? {
-        if !ageText.isEmpty && (Int(ageText).map { (0...120).contains($0) } != true) {
+        if !ageText.isEmpty && (age.map { (0...120).contains($0) } != true) {
             return L10n.text("Проверьте возраст: от 0 до 120 полных лет.")
         }
         if !heightText.isEmpty && quantity(heightText, range: 50...250) == nil {
             return L10n.text("Проверьте рост: от 50 до 250 см.")
         }
-        if !weightText.isEmpty && quantity(weightText, range: 10...500) == nil {
+        if !weightText.isEmpty && BodyMetric.weight.parse(weightText) == nil {
             return L10n.text("Проверьте вес: от 10 до 500 кг.")
         }
-        if (Int(ageText) ?? 0) >= 18, !energyText.isEmpty,
-           Int(energyText).map({ (1000...5000).contains($0) }) != true {
+        if (age ?? 0) >= 18, !energyText.isEmpty, !member.hidesEnergyNumbers,
+           quantity(energyText, range: 1000...5000).flatMap({ Int(exactly: $0) }) == nil {
             return L10n.text("Проверьте ориентир: от 1000 до 5000 ккал/день.")
+        }
+        for metric in BodyMetric.circumferenceMetrics {
+            if let value = initialMeasurements[metric], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               metric.parse(value) == nil { return metric.invalidAmountMessage }
         }
         return nil
     }
     private var previewMember: FamilyMember {
         var value = member
-        value.ageYears = Int(ageText)
+        value.ageYears = age
         value.heightCm = quantity(heightText, range: 50...250)
-        value.weightKg = quantity(weightText, range: 10...500)
-        value.dailyEnergyTarget = Int(energyText)
+        value.weightKg = BodyMetric.weight.parse(weightText)
+        value.dailyEnergyTarget = quantity(energyText, range: 1000...5000).flatMap { Int(exactly: $0) }
         return value
     }
     private func labeledInput(_ label: String, text: Binding<String>, decimal: Bool = false) -> some View {
@@ -524,111 +566,207 @@ struct MemberEditor: View {
     }
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    profileHeader.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
-                }
-                Section("Профиль и порции") {
-                    TextField(L10n.text("Имя"), text: $member.name)
-                    labeledInput("Возраст, полных лет", text: $ageText)
-                    labeledInput("Рост, см", text: $heightText, decimal: true)
-                    labeledInput(isOwner ? "Вес, кг" : "Вес для порций, кг", text: $weightText, decimal: true)
-                }
-                Section {
-                    DisclosureGroup(isExpanded: $showAllergens) {
-                        TextField(L10n.text("Поиск аллергена"), text: $allergenQuery)
-                            .textInputAutocapitalization(.never)
-                        ForEach(visibleAllergens, id: \.self) { allergen in
-                            Toggle(L10n.text(allergen), isOn: Binding(
-                                get: { member.allergies.contains(allergen) },
-                                set: { enabled in
-                                    if enabled && !member.allergies.contains(allergen) { member.allergies.append(allergen) }
-                                    else if !enabled { member.allergies.removeAll { $0 == allergen } }
-                                }
-                            )).tint(Palette.sage)
-                        }
-                        Text("Ограничения учитываются по составу блюда. Для конкретной марки продукта учитывайте аллергены на упаковке.")
-                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                    } label: { Label("Исключить аллергены", systemImage: "leaf") }
-                    Text(member.allergies.isEmpty ? L10n.text("Не выбраны") : member.allergies.map(L10n.text).joined(separator: ", "))
-                        .font(.system(size: 12)).foregroundStyle(member.allergies.isEmpty ? Palette.muted : Palette.terracotta)
-                }
-                healthSettings
-                portionSettings
-                if (Int(ageText) ?? 0) >= 18 && !member.hidesEnergyNumbers {
+            ScrollViewReader { proxy in
+                Form {
                     Section {
-                        DisclosureGroup("Ориентир питания", isExpanded: $showEnergyGoal) {
-                            Picker("Ориентир", selection: $member.goal) {
-                                ForEach(goals, id: \.self) { Text(L10n.text($0)) }
+                        Group {
+                            if let setup { ProfileSetupHeader(invitedName: setup.draft.invitation?.memberName) }
+                            else { profileHeader }
+                        }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    }
+                    Section("Профиль и порции") {
+                        TextField(L10n.text("Имя или псевдоним"), text: $member.name)
+                            .textContentType(.givenName).textInputAutocapitalization(.words).id(ProfileSetupDraft.Section.details)
+                        labeledInput("Возраст, полных лет", text: $ageText)
+                        labeledInput("Рост, см", text: $heightText, decimal: true)
+                        labeledInput(isOwner ? "Вес, кг" : "Вес для порций, кг", text: $weightText, decimal: true)
+                    }
+                    if setup != nil { firstMeasurements }
+                    Section {
+                        DisclosureGroup(isExpanded: $showAllergens) {
+                            TextField(L10n.text("Поиск аллергена"), text: $allergenQuery)
+                                .textInputAutocapitalization(.never)
+                            ForEach(visibleAllergens, id: \.self) { allergen in
+                                Toggle(L10n.text(allergen), isOn: Binding(
+                                    get: { member.allergies.contains(allergen) },
+                                    set: { enabled in
+                                        if enabled && !member.allergies.contains(allergen) { member.allergies.append(allergen) }
+                                        else if !enabled { member.allergies.removeAll { $0 == allergen } }
+                                    }
+                                )).tint(Palette.sage)
                             }
-                            labeledInput("Ручной ориентир, ккал/день", text: $energyText)
-                            Text("Ручной ориентир заменяет расчёт. Снижение — 85% тарелки, набор — 115%. Это размер порции в семье, не назначение диеты.")
+                            Text("Ограничения учитываются по составу блюда. Для конкретной марки продукта учитывайте аллергены на упаковке.")
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        } label: { Label("Исключить аллергены", systemImage: "leaf") }
+                            .id(ProfileSetupDraft.Section.allergens)
+                        Text(member.allergies.isEmpty ? L10n.text("Не выбраны") : member.allergies.map(L10n.text).joined(separator: ", "))
+                            .font(.system(size: 12)).foregroundStyle(member.allergies.isEmpty ? Palette.muted : Palette.terracotta)
+                    }
+                    healthSettings
+                    portionSettings
+                    if (age ?? 0) >= 18 && !member.hidesEnergyNumbers {
+                        Section {
+                            DisclosureGroup("Ориентир питания", isExpanded: $showEnergyGoal) {
+                                Picker("Ориентир", selection: $member.goal) {
+                                    ForEach(goals, id: \.self) { Text(L10n.text($0)) }
+                                }
+                                labeledInput("Ручной ориентир, ккал/день", text: $energyText)
+                                Text("Ручной ориентир заменяет расчёт. Снижение — 85% тарелки, набор — 115%. Это размер порции в семье, не назначение диеты.")
+                                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            }.id(ProfileSetupDraft.Section.goal)
+                        }
+                        Section {
+                            DisclosureGroup("Учитывать витамины при подборе", isExpanded: $showVitamins) {
+                            ForEach(vitaminOptions.indices, id: \.self) { index in
+                                let (key, label) = vitaminOptions[index]
+                                Toggle(L10n.text(label), isOn: Binding(
+                                    get: { member.preferredVitaminKeys?.contains(key) == true },
+                                    set: { enabled in
+                                        var selected = member.preferredVitaminKeys ?? []
+                                        if enabled { selected.insert(key) } else { selected.remove(key) }
+                                        member.preferredVitaminKeys = selected
+                                    }
+                                )).tint(Palette.sage)
+                                NutrientRoleLine(key: key)
+                            }
+                            Text("Приоритет при выборе блюд.")
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            }.id(ProfileSetupDraft.Section.vitamins)
+                            let selected = vitaminOptions.filter { member.preferredVitaminKeys?.contains($0.0) == true }
+                            Text(selected.isEmpty ? L10n.text("Не выбраны") : selected.map { L10n.text($0.1) }.joined(separator: ", "))
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
                     }
-                    Section {
-                        DisclosureGroup("Учитывать витамины при подборе", isExpanded: $showVitamins) {
-                        ForEach(vitaminOptions.indices, id: \.self) { index in
-                            let (key, label) = vitaminOptions[index]
-                            Toggle(L10n.text(label), isOn: Binding(
-                                get: { member.preferredVitaminKeys?.contains(key) == true },
-                                set: { enabled in
-                                    var selected = member.preferredVitaminKeys ?? []
-                                    if enabled { selected.insert(key) } else { selected.remove(key) }
-                                    member.preferredVitaminKeys = selected
-                                }
-                            )).tint(Palette.sage)
-                            NutrientRoleLine(key: key)
-                        }
-                        Text("Приоритет при выборе блюд.")
-                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                        }
-                        let selected = vitaminOptions.filter { member.preferredVitaminKeys?.contains($0.0) == true }
-                        Text(selected.isEmpty ? L10n.text("Не выбраны") : selected.map { L10n.text($0.1) }.joined(separator: ", "))
-                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    if let measurementIssue {
+                        Text(measurementIssue).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
                     }
-                }
-                if let measurementIssue {
-                    Text(measurementIssue).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
-                }
-            }.scrollContentBackground(.hidden).background(Palette.canvas)
-                .navigationTitle(L10n.text("Профиль")).navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { Button("Отмена") { dismiss() } }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Сохранить") {
-                            member.ageYears = Int(ageText).flatMap { (0...120).contains($0) ? $0 : nil }
-                            member.dailyEnergyTarget = (member.ageYears ?? 0) >= 18 ? Int(energyText).flatMap { (1000...5000).contains($0) ? $0 : nil } : nil
-                            if (member.ageYears ?? 0) < 18 { member.preferredVitaminKeys = nil }
-                            member.heightCm = quantity(heightText, range: 50...250)
-                            member.weightKg = quantity(weightText, range: 10...500)
-                            if (member.ageYears ?? 0) < 19, member.automaticPortions == true { member.automaticPortions = nil }
-                            if let age = member.ageYears, age < 18 { member.goal = "Без цели по весу" }
-                            if member.hidesEnergyNumbers {
-                                member.goal = "Без цели по весу"
-                                member.dailyEnergyTarget = nil
-                                if member.automaticPortions == true { member.automaticPortions = nil }
-                            }
-                            if member.dietConditions?.isEmpty == true { member.dietConditions = nil }
-                            store.updateMember(member)
-                            dismiss()
-                        }.bold().disabled(measurementIssue != nil)
+                    if setup != nil { setupActions }
+                }.scrollContentBackground(.hidden)
+                    .background {
+                        if let setup {
+                            ProfileSetupScroll(savedOffset: setup.draft.scrollOffset) {
+                                hasRestoredScroll = true
+                            } onScroll: { offset in
+                                if scenePhase == .active { formOffset = offset }
+                            }.accessibilityHidden(true)
+                        }
                     }
-                }
-                .sheet(item: $invitation) { DiaryShareSheet(export: $0) }
-                .alert("Не удалось создать приглашение", isPresented: $invitationFailed) { Button("Готово", role: .cancel) {} }
+                    .background(Palette.canvas)
+                    .task {
+                        guard let section = setup?.draft.section else { return }
+                        try? await Task.sleep(for: .milliseconds(180))
+                        guard !Task.isCancelled, !hasRestoredScroll else { return }
+                        proxy.scrollTo(section == .calculation ? .portions : section, anchor: .top)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .navigationTitle(L10n.text("Профиль")).navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        if let goBack = setup?.goBack {
+                            ToolbarItem(placement: .topBarLeading) { Button("Назад") { persistDraft(); goBack() } }
+                        } else if setup == nil {
+                            ToolbarItem(placement: .topBarLeading) { Button("Отмена") { dismiss() } }
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(L10n.text(setup == nil ? "Сохранить" : "Готово"), action: save).bold().disabled(!canSave)
+                        }
+                    }
+                    .sheet(item: $invitation) { DiaryShareSheet(export: $0) }
+                    .alert("Не удалось создать приглашение", isPresented: $invitationFailed) { Button("Готово", role: .cancel) {} }
+                    .alert("Не удалось сохранить профиль", isPresented: $setupFailed) { Button("Готово", role: .cancel) {} }
+                    .fileImporter(isPresented: $showInvitationImporter, allowedContentTypes: [FamilyPhoneInvite.fileType]) { result in
+                        if case .success(let url) = result { setup?.openInvitation(url) }
+                    }
+            }
         }.onAppear {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--screenshot-health") { showHealth = true }
             #endif
-            ageText = member.ageYears.map(String.init) ?? ""
-            energyText = member.dailyEnergyTarget.map(String.init) ?? ""
-            heightText = member.heightCm.map { String($0) } ?? ""
-            weightText = member.weightKg.map { String($0) } ?? ""
-        }.onChange(of: ageText) { _, value in
-            if let age = Int(value), age < 18 { member.goal = "Без цели по весу" }
+        }.onChange(of: age) { _, value in
+            if let value, value < 18 { member.goal = "Без цели по весу" }
         }.onChange(of: liveWeight) { previous, current in
             if weightText == (previous.map { String($0) } ?? "") { weightText = current.map { String($0) } ?? "" }
+        }.onChange(of: expandedSections) { old, new in
+            if let changed = old.symmetricDifference(new).first { setupSection = changed }
+        }.onChange(of: draftProgress) { previous, progress in
+            guard let progress, store.state.requiresProfileSetup else { return }
+            var samePosition = previous
+            samePosition?.scrollOffset = progress.scrollOffset
+            setupSession.save(progress, scrolling: samePosition == progress && scenePhase == .active)
+        }.onChange(of: scenePhase) { _, phase in
+            if phase != .active { persistDraft() }
+        }
+    }
+
+    private var expandedSections: Set<ProfileSetupDraft.Section> {
+        let sections: [(ProfileSetupDraft.Section, Bool)] = [
+            (.measurements, showMeasurements), (.allergens, showAllergens), (.health, showHealth),
+            (.calculation, showCalculation), (.goal, showEnergyGoal), (.vitamins, showVitamins),
+        ]
+        return Set(sections.compactMap { $0.1 ? $0.0 : nil })
+    }
+
+    private var draftProgress: ProfileSetupDraft? {
+        guard var draft = setup?.draft else { return nil }
+        draft.member = member
+        draft.age = ageText
+        draft.height = heightText
+        draft.weight = weightText
+        draft.energy = energyText
+        draft.allergenQuery = allergenQuery
+        draft.measurements = initialMeasurements
+        draft.expanded = expandedSections
+        draft.section = setupSection
+        draft.scrollOffset = formOffset
+        return draft
+    }
+
+    private func persistDraft() {
+        if let draftProgress, store.state.requiresProfileSetup { setupSession.save(draftProgress) }
+    }
+
+    private var firstMeasurements: some View {
+        Section {
+            DisclosureGroup(isExpanded: $showMeasurements) {
+                ForEach(BodyMetric.newCircumferenceMetrics) { metric in
+                    BodyMetricField(metric: metric, values: $initialMeasurements)
+                }
+            } label: { Label("Первые замеры", systemImage: "ruler") }
+                .id(ProfileSetupDraft.Section.measurements)
+        } footer: { Text("Укажите те замеры, которые хотите записать сегодня.") }
+    }
+
+    private var setupActions: some View {
+        Section {
+            Button(action: save) { Label("Открыть мой дневник", systemImage: "arrow.right").font(.headline) }
+                .disabled(!canSave).id(ProfileSetupDraft.Section.finish)
+            Button { showInvitationImporter = true } label: { Label("Открыть приглашение", systemImage: "envelope.open") }
+            if let warning = setupSession.warning { Text(warning).font(.caption).foregroundStyle(Palette.terracotta) }
+            if let warning = store.storageWarning { Text(warning).font(.caption).foregroundStyle(Palette.terracotta) }
+        } footer: { Text("Черновик сохраняется на этом iPhone. Можно продолжить позже.") }
+    }
+
+    private var canSave: Bool {
+        !store.protectedStateReadFailed && (setup == nil || !setupSession.cannotRead)
+            && measurementIssue == nil && FamilyMember.validProfileName(member.name) != nil
+    }
+
+    private func save() {
+        guard canSave, let name = FamilyMember.validProfileName(member.name) else { return }
+        var profile = previewMember.normalizedProfile
+        profile.name = name
+        if let setup {
+            let values = Dictionary(uniqueKeysWithValues: initialMeasurements.compactMap { metric, value in
+                metric.parse(value).map { (metric, $0) }
+            })
+            persistDraft()
+            guard store.completeProfileSetup(profile, circumferences: values, invitation: setup.draft.invitation) else {
+                setupFailed = true
+                return
+            }
+            setupSession.clear()
+        } else {
+            store.updateMember(profile)
+            dismiss()
         }
     }
 
@@ -675,7 +813,7 @@ struct MemberEditor: View {
     /// Conditions that change the diet for a long time. Each one only adds
     /// warnings to the menu; celiac disease and lactose go to the allergens.
     private var healthSettings: some View {
-        let age = Int(ageText)
+        let age = self.age
         let marked = DietCondition.allCases.filter { member.conditions.contains($0) }
         return Section {
             DisclosureGroup(isExpanded: $showHealth) {
@@ -702,6 +840,7 @@ struct MemberEditor: View {
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             } label: { Label("Здоровье и особенности питания", systemImage: "heart.text.square") }
+                .id(ProfileSetupDraft.Section.health)
             Text(marked.isEmpty ? L10n.text("Не отмечено") : marked.map { L10n.text($0.label) }.joined(separator: ", "))
                 .font(.system(size: 12)).foregroundStyle(marked.isEmpty ? Palette.muted : Palette.terracotta)
         }
@@ -709,12 +848,12 @@ struct MemberEditor: View {
     private var portionSettings: some View {
         let preview = previewMember
         let manual = PersonalPortions.isExplicitManual(preview)
-        let age = Int(ageText) ?? 0
+        let age = self.age ?? 0
         return Section {
             Toggle("Задать вручную", isOn: Binding(
                 get: { member.automaticPortions == false },
                 set: { member.automaticPortions = $0 ? false : nil }
-            )).tint(Palette.sage)
+            )).tint(Palette.sage).id(ProfileSetupDraft.Section.portions)
             if manual {
                 HStack {
                     Text("Размер порции")
