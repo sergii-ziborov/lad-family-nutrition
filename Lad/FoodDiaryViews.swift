@@ -45,6 +45,7 @@ struct TodayDiaryCard: View {
 struct DiaryEntryEditor: View {
     @EnvironmentObject var store: LadStore
     @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .subheadline) private var eaterColumnWidth: CGFloat = 124
     @State var entry: DiaryEntry
     @State private var showFoods = false
     @State private var showManual = false
@@ -169,26 +170,40 @@ struct DiaryEntryEditor: View {
     }
     private var peopleSection: some View {
         Section("Кто ел") {
-            ChipFlow(spacing: 7) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: eaterColumnWidth), spacing: 8)],
+                      alignment: .leading, spacing: 8) {
                 ForEach(store.state.members) { member in
                     let included = eaters.contains(member.id)
-                    Button {
-                        if included {
-                            eaters.remove(member.id)
-                            if entry.memberID == member.id,
-                               let next = store.state.members.first(where: { eaters.contains($0.id) }) { editPerson(next.id) }
-                        } else {
-                            eaters.insert(member.id)
-                            editPerson(member.id)
+                    Button { toggleEater(member.id) } label: {
+                        HStack(spacing: 6) {
+                            Text(member.name)
+                                .font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .layoutPriority(1)
+                            Spacer(minLength: 0)
+                            Image(systemName: included ? "checkmark.circle.fill" : "circle")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(included ? Palette.sage : Palette.muted)
+                                .accessibilityHidden(true)
                         }
-                    } label: {
-                        Label(member.name, systemImage: included ? "checkmark.circle.fill" : "circle")
-                            .font(.subheadline.weight(.medium)).padding(.horizontal, 10).frame(minHeight: 40)
-                            .foregroundStyle(included ? .white : Palette.ink)
-                            .background(included ? Palette.sage : Palette.paleSage, in: Capsule())
-                    }.buttonStyle(.plain).accessibilityAddTraits(included ? .isSelected : [])
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .frame(minHeight: 44)
+                        .background(included ? Palette.paleSage : Palette.canvas, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(included ? Palette.sage.opacity(0.35) : Palette.line)
+                                .allowsHitTesting(false)
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(included ? .isSelected : [])
                 }
             }
+            .padding(.vertical, 4)
             if eaters.count > 1 {
                 Picker("Чья порция", selection: Binding(get: { entry.memberID }, set: editPerson)) {
                     ForEach(store.state.members.filter { eaters.contains($0.id) }) { member in
@@ -196,6 +211,17 @@ struct DiaryEntryEditor: View {
                     }
                 }
             }
+        }
+    }
+
+    private func toggleEater(_ id: String) {
+        if eaters.remove(id) != nil {
+            if entry.memberID == id, let next = store.state.members.first(where: { eaters.contains($0.id) }) {
+                editPerson(next.id)
+            }
+        } else {
+            eaters.insert(id)
+            editPerson(id)
         }
     }
 
