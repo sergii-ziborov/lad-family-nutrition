@@ -1,7 +1,7 @@
 {
   "en-US": {
     "name": "Ladlekin: Family Meal Planner",
-    "whatsNew": "The diary shows your scheduled meal times next to breakfast, lunch, dinner, and snacks.",
+    "whatsNew": "See shopping and spending by month. My Progress adds mood and wellbeing check-ins, goal tracking, an activity calendar and animated achievements. The diary also shows scheduled meal times.",
     "subtitle": "Home cooking, portions & costs",
     "promotionalText": "New: one-tap timers right inside recipe steps, water tracking and a weekly vitamin summary. 199 home-cooked dishes offline: menus, portions and costs for the family.",
     "keywords": "recipes,grocery,list,budget,calorie,counter,nutrition,vitamins,water,timer,dinner,kids,prep,healthy",
@@ -9,7 +9,7 @@
   },
   "ru": {
     "name": "Ladlekin: Меню для семьи",
-    "whatsNew": "В дневнике рядом с завтраком, обедом, ужином и перекусом теперь видно время по вашему расписанию.",
+    "whatsNew": "Покупки и расходы за месяц. В «Моём прогрессе» появились отметки настроения и самочувствия, цели, карта активности и анимированные достижения. Дневник показывает время еды по расписанию.",
     "subtitle": "Домашняя еда, порции, покупки",
     "promotionalText": "Новое: таймеры прямо в шагах рецепта, учёт воды и итог недели по витаминам. 199 домашних блюд офлайн: меню, порции и стоимость для всей семьи.",
     "keywords": "рецепты,план питания,кбжу,калории,экономия,бюджет,продукты,список,таймер,пп,ужин,завтрак,обед,вода",
@@ -17,7 +17,7 @@
   },
   "uk": {
     "name": "Ladlekin: Меню для родини",
-    "whatsNew": "У щоденнику поруч зі сніданком, обідом, вечерею та перекусом тепер видно час за вашим розкладом.",
+    "whatsNew": "Покупки й витрати за місяць. У «Моєму прогресі» з’явилися позначки настрою й самопочуття, цілі, карта активності й анімовані досягнення. Щоденник показує час прийомів їжі за розкладом.",
     "subtitle": "Домашня їжа, порції, покупки",
     "promotionalText": "Нове: таймери просто в кроках рецепта, облік води й підсумок тижня з вітамінів. 199 домашніх страв офлайн: меню, порції та вартість для всієї родини.",
     "keywords": "рецепти,план харчування,кбжв,калорії,економія,бюджет,продукти,список,таймер,вечеря,сніданок,вода",

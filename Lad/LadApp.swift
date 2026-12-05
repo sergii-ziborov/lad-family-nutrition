@@ -15,11 +15,13 @@ extension EnvironmentValues {
     @StateObject private var store = LadStore()
     @StateObject private var profileSetup = ProfileSetupSession()
     @StateObject private var purchases = AppPurchases.shared
+    @StateObject private var personalProgress = PersonalProgressStore()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(L10n.languageKey) private var language = "system"
     @State private var showsSplash = true
     @State private var phoneInvite: FamilyPhoneInvite?
     @State private var inviteFailed = false
+    @State private var foregroundVisitOwner: String?
     var body: some Scene {
         WindowGroup {
             ZStack {
@@ -43,10 +45,13 @@ extension EnvironmentValues {
             .alert("Не удалось открыть приглашение", isPresented: $inviteFailed) { Button("Готово", role: .cancel) {} }
             .environmentObject(store)
             .environmentObject(profileSetup)
+            .environmentObject(personalProgress)
             .environment(\.locale, Locale(identifier: language == "system" ? L10n.languageCode : language))
             .tint(Palette.sage)
             .preferredColorScheme(.light)
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .background { foregroundVisitOwner = nil }
+                if phase == .active { recordForegroundVisit() }
                 if phase == .active && store.state.requiresProfileSetup { profileSetup.retryRead() }
                 if phase == .active && !store.state.requiresProfileSetup {
                     store.refreshClock(); store.personalServicesForeground()
@@ -57,6 +62,7 @@ extension EnvironmentValues {
                     }
                 }
             }
+            .onChange(of: store.state.phoneOwner?.id) { _, _ in recordForegroundVisit() }
             .task(id: store.state.requiresProfileSetup) {
                 guard !store.state.requiresProfileSetup else { return }
                 profileSetup.clear()
@@ -71,6 +77,17 @@ extension EnvironmentValues {
                 if proof == nil { store.returnToFreeCatalog() }
                 Task { await store.refreshCourseCatalog() }
             }
+        }
+    }
+
+    private func recordForegroundVisit() {
+        #if DEBUG
+        guard !ProcessInfo.processInfo.arguments.contains("--screenshots") else { return }
+        #endif
+        guard scenePhase == .active, !store.state.requiresProfileSetup, !store.protectedStateReadFailed,
+              let owner = store.state.phoneOwner, foregroundVisitOwner != owner.id else { return }
+        if personalProgress.recordVisit(for: owner.id, now: .now, foodDays: store.progressFoodDays(for: owner.id)) {
+            foregroundVisitOwner = owner.id
         }
     }
 
@@ -119,7 +136,7 @@ struct AppShell: View {
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "legal", "stats", "meal", "paywall"] where args.contains("--screenshot-" + page) { return page }
+        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "paywall"] where args.contains("--screenshot-" + page) { return page }
         #endif
         return nil
     }
@@ -144,6 +161,7 @@ struct AppShell: View {
                 else if screenshotPage == "ingredient" { IngredientDetailView(name: "Йогурт греческий") }
                 else if screenshotPage == "price-editor" { IngredientPriceEditor(name: "Йогурт греческий") }
                 else if screenshotPage == "weight" { BodyMeasurementsView() }
+                else if screenshotPage == "progress", let owner = store.state.phoneOwner { PersonalProgressView(ownerID: owner.id) }
                 else if screenshotPage == "legal" { LegalDocumentView(page: .privacy) }
                 else if screenshotPage == "stats" { NutritionStatsView() }
                 else if screenshotPage == "paywall" { FullFamilySheet() }
@@ -392,6 +410,13 @@ struct TodayView: View {
             Spacer(minLength: 8)
             Menu {
                 Button { showMealTimes = true } label: { Label(L10n.text("Время еды"), systemImage: "clock") }
+                if store.state.phoneOwner?.id == store.currentMember.id {
+                    NavigationLink {
+                        PersonalProgressView(ownerID: store.currentMember.id)
+                    } label: {
+                        Label("Мой прогресс", systemImage: "chart.line.uptrend.xyaxis")
+                    }
+                }
                 Button { showLeftovers = true } label: {
                     Label(L10n.format("Готовая еда и остатки: %d", store.preparedDishes.count), systemImage: "takeoutbag.and.cup.and.straw")
                 }

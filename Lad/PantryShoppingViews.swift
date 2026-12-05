@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ShoppingView: View {
-    private enum ShoppingPeriod { case today, week }
+    private enum ShoppingPeriod { case today, week, month }
 
     @EnvironmentObject var store: LadStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -29,6 +29,10 @@ struct ShoppingView: View {
             _section = State(initialValue: 1)
             _shoppingPeriod = State(initialValue: .week)
         }
+        if arguments.contains("--screenshot-shopping-month") {
+            _section = State(initialValue: 1)
+            _shoppingPeriod = State(initialValue: .month)
+        }
         if arguments.contains("--screenshot-ingredients") {
             _section = State(initialValue: 2)
         }
@@ -47,13 +51,24 @@ struct ShoppingView: View {
             }
     }
     private var visibleSuggestions: [Ingredient] { Array(suggestions.prefix(visibleSuggestionCount)) }
+    private var shoppingMonth: ShoppingMonth? {
+        shoppingPeriod == .month ? ShoppingMonth(containing: store.now) : nil
+    }
+    private var monthLabel: String {
+        L10n.monthTitle(store.now)
+    }
     private var selectedShoppingDay: Int? {
-        shoppingPeriod == .today ? store.currentDay : weekDay.flatMap { $0 >= store.currentDay ? $0 : nil }
+        switch shoppingPeriod {
+        case .today: store.currentDay
+        case .week: weekDay.flatMap { $0 >= store.currentDay ? $0 : nil }
+        case .month: nil
+        }
     }
 
     private var shoppingSlots: [MealSlot] {
         store.state.slots.filter { slot in
             (selectedShoppingDay.map { slot.day == $0 } ?? (slot.day >= store.currentDay)) && !store.isPastWindow(slot)
+                && (shoppingMonth?.contains(store.date(ofDay: slot.day)) ?? true)
         }.sorted { ($0.day, $0.chronologicalOrder) < ($1.day, $1.chronologicalOrder) }
     }
 
@@ -66,6 +81,13 @@ struct ShoppingView: View {
     private var manualItems: [String] {
         let selectedDate = selectedShoppingDay.map(store.date(ofDay:))
         return store.state.extraShopping.filter { name in
+            if let shoppingMonth {
+                let due = store.state.manualShoppingDays?[name]
+                if store.state.boughtNames.contains(name) {
+                    return store.state.manualShoppingCompletedAt?[name].map(shoppingMonth.contains) ?? false
+                }
+                return shoppingMonth.includesPendingItem(due: due)
+            }
             guard let selectedDate else { return true }
             guard let due = store.state.manualShoppingDays?[name] else { return false }
             return Calendar.current.compare(due, to: selectedDate, toGranularity: .day) != .orderedDescending
@@ -73,6 +95,10 @@ struct ShoppingView: View {
     }
 
     private var purchases: [PurchaseReceipt] {
+        if let shoppingMonth {
+            return (store.state.purchaseReceipts ?? []).filter { shoppingMonth.contains($0.purchasedAt) }
+                .sorted { $0.purchasedAt > $1.purchasedAt }
+        }
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: selectedShoppingDay.map(store.date(ofDay:)) ?? store.state.startDate)
         let until = calendar.date(byAdding: .day, value: selectedShoppingDay == nil ? 7 : 1, to: from) ?? from
@@ -214,7 +240,8 @@ struct ShoppingView: View {
         let count = needs.count + pendingManual.count
         let estimate = ShoppingEstimate(needs: needs, prices: store.ingredientPrices, manualCount: pendingManual.count)
         let groups = shoppingGroups(needs.filter { matchesShoppingQuery($0.name) })
-        let heading = L10n.format("Покупки — %@", selectedShoppingDay.map(store.dateLabel) ?? L10n.text("Неделя"))
+        let heading = L10n.format("Покупки — %@", selectedShoppingDay.map(store.dateLabel)
+                                  ?? (shoppingPeriod == .month ? monthLabel : L10n.text("Неделя")))
         let share = shoppingShareText(title: heading, needs: needs, estimate: estimate, manual: pendingManual)
         let requirements = store.shoppingPlanRequirements
         let incomplete = shoppingSlots.contains {
@@ -224,8 +251,12 @@ struct ShoppingView: View {
             Picker("Список покупок", selection: $shoppingPeriod) {
                 Text("Сегодня").tag(ShoppingPeriod.today)
                 Text("Неделя").tag(ShoppingPeriod.week)
+                Text("Месяц").tag(ShoppingPeriod.month)
             }.pickerStyle(.segmented)
             shoppingHeader(count: count, share: share)
+            if let shoppingMonth {
+                monthBudget(shoppingMonth, needs: needs, receipts: receipts, manualCount: pendingManual.count)
+            }
             if shoppingPeriod == .week && selectedShoppingDay == nil {
                 ShoppingBudgetCard(projection: store.shoppingBudgetProjection) { showShoppingBudget = true }
                     .disabled(store.isReplanningBudget)
@@ -306,6 +337,30 @@ struct ShoppingView: View {
         }
     }
 
+    private func monthBudget(_ month: ShoppingMonth, needs: [ShoppingNeed], receipts: [PurchaseReceipt],
+                             manualCount: Int) -> some View {
+        let expenses = store.groceryExpenses
+        let recorded = Set(expenses.flatMap(\.recordedReceiptIDs))
+        let projection = ShoppingBudgetProjection(budget: ShoppingBudget(currency: store.shoppingBudget.currency),
+                                                  expenses: expenses.filter { month.contains($0.date) },
+                                                  unpaidReceipts: receipts.filter { !recorded.contains($0.id) }.count,
+                                                  needs: needs, prices: store.ingredientPrices, manualCount: manualCount)
+        let requirements = store.shoppingPlanRequirements
+        let lastPlannedDay = shoppingSlots.last { slot in
+            guard !store.recipe(slot).isUnplanned, let availability = requirements.slots[slot.id]?.availability else { return false }
+            return [.active, .needsReview, .unavailable].contains(availability)
+        }?.day
+        return VStack(alignment: .leading, spacing: 9) {
+            Label("Расходы за месяц", systemImage: "wallet.bifold").font(.subheadline.weight(.semibold))
+            ShoppingBudgetBreakdown(projection: projection)
+            Label(lastPlannedDay.map { L10n.format("Смета по меню до %@", store.dateLabel($0)) }
+                  ?? L10n.text("В этом месяце ещё нет будущего меню."), systemImage: "calendar")
+                .font(.caption).foregroundStyle(Palette.sage)
+        }.foregroundStyle(Palette.ink)
+            .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.paleSage.opacity(0.65), in: RoundedRectangle(cornerRadius: 14))
+    }
+
     private func shoppingHeader(count: Int, share: String) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -330,6 +385,8 @@ struct ShoppingView: View {
                         Label(selectedShoppingDay.map(store.dateLabel) ?? L10n.text("Вся неделя"), systemImage: "calendar")
                             .font(.caption.weight(.medium)).foregroundStyle(Palette.sage)
                     }.accessibilityLabel(L10n.text("День покупок"))
+                } else if shoppingPeriod == .month {
+                    Label(monthLabel, systemImage: "calendar").font(.caption.weight(.medium)).foregroundStyle(Palette.sage)
                 } else {
                     Text(store.dateLabel(store.currentDay)).font(.caption).foregroundStyle(Palette.muted)
                 }
@@ -361,8 +418,17 @@ struct ShoppingView: View {
     private func manualRow(_ name: String) -> some View {
         let purchased = store.state.boughtNames.contains(name)
         return Button {
-            if purchased { store.state.boughtNames.remove(name) }
-            else { store.state.boughtNames.insert(name) }
+            var next = store.state
+            if purchased {
+                next.boughtNames.remove(name)
+                next.manualShoppingCompletedAt?.removeValue(forKey: name)
+            } else {
+                next.boughtNames.insert(name)
+                var dates = next.manualShoppingCompletedAt ?? [:]
+                dates[name] = store.now
+                next.manualShoppingCompletedAt = dates
+            }
+            store.state = next
         } label: {
             HStack(spacing: 8) {
                 Text(L10n.text(name)).font(.subheadline.weight(.semibold))
@@ -381,6 +447,7 @@ struct ShoppingView: View {
                     next.extraShopping.removeAll { $0 == name }
                     next.boughtNames.remove(name)
                     next.manualShoppingDays?.removeValue(forKey: name)
+                    next.manualShoppingCompletedAt?.removeValue(forKey: name)
                     store.state = next
                 }
             }
@@ -410,9 +477,14 @@ struct ShoppingView: View {
         let item = existing ?? name
         if existing == nil { next.extraShopping.append(item) }
         next.boughtNames.remove(item)
+        next.manualShoppingCompletedAt?.removeValue(forKey: item)
         if let selectedShoppingDay {
             next.manualShoppingDays = (next.manualShoppingDays ?? [:]).merging(
                 [item: store.date(ofDay: selectedShoppingDay)], uniquingKeysWith: { _, due in due }
+            )
+        } else if shoppingPeriod == .month {
+            next.manualShoppingDays = (next.manualShoppingDays ?? [:]).merging(
+                [item: Calendar.current.startOfDay(for: store.now)], uniquingKeysWith: { _, due in due }
             )
         }
         store.state = next

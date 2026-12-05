@@ -1,5 +1,22 @@
 import Foundation
 
+struct ShoppingMonth {
+    let interval: DateInterval
+
+    init?(containing date: Date, calendar: Calendar = .current) {
+        guard let interval = calendar.dateInterval(of: .month, for: date) else { return nil }
+        self.interval = interval
+    }
+
+    func contains(_ date: Date) -> Bool {
+        date >= interval.start && date < interval.end
+    }
+
+    func includesPendingItem(due: Date?) -> Bool {
+        due.map { $0 < interval.end } ?? true
+    }
+}
+
 enum ShoppingSavingsLevel: String, Codable, CaseIterable, Identifiable {
     case balanced, economy, maximum
 

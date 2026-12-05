@@ -12,6 +12,8 @@ The App Store build stores personal records in an iOS-protected local file and e
 
 The camera and system photo picker are used for the iPhone owner’s measurement gallery. Photo copies are saved in a protected app folder on this phone. The gallery is excluded from backups. You can delete the copy from the Ladlekin gallery.
 
+My Progress keeps the iPhone owner’s mood and wellbeing check-ins, goals, achievements and daily app-open counts in protected storage on this phone, excluded from backups. These records stay on this device. You can edit or clear individual check-ins and delete goals in My Progress.
+
 ## Catalogue requests
 
 Opening and refreshing the public catalogue downloads course text and illustrations over HTTPS. The hosting provider and service necessarily receive an IP address and technical connection information. Routine access logging is disabled in the current server configuration; security or error diagnostics may contain technical request details. Do not enter private health information in catalogue addresses. Final privacy-label answers must match the deployed logging configuration. Body measurements, height, allergies and diary entries are not part of these catalogue requests.

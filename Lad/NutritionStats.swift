@@ -235,6 +235,9 @@ struct NutritionStatsView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 peoplePicker
+                if store.state.phoneOwner?.id == member.id {
+                    PersonalProgressLink(ownerID: member.id)
+                }
                 Picker("Источник", selection: $source) {
                     ForEach(IntakeSource.allCases) { Text(L10n.text($0.title)).tag($0) }
                 }.pickerStyle(.segmented)

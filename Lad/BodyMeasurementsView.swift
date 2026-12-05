@@ -93,6 +93,8 @@ struct BodyMeasurementsView: View {
                 }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18))
             }.buttonStyle(.plain)
 
+            PersonalProgressLink(ownerID: owner.id)
+
             VStack(alignment: .leading, spacing: 7) {
                 Text("Период сравнения").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)
                 Picker("Период сравнения", selection: $days) {

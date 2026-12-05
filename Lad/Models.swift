@@ -23,6 +23,11 @@ enum L10n {
     static func format(_ source: String, _ arguments: CVarArg...) -> String {
         String(format: text(source), locale: Locale(identifier: languageCode), arguments: arguments)
     }
+
+    static func monthTitle(_ date: Date) -> String {
+        let value = date.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: languageCode)))
+        return value.prefix(1).uppercased() + value.dropFirst()
+    }
 }
 
 // This source recipe and the newer quantified version describe the same dish.
@@ -636,6 +641,7 @@ struct DemoState: Codable {
     var extraShopping: [String]
     /// A due date for items added from a day list. Undated items belong to week view.
     var manualShoppingDays: [String: Date]? = nil
+    var manualShoppingCompletedAt: [String: Date]? = nil
     var supplementsByMember: [String: [String]]
     var takenSupplements: Set<String>
     var skippedSlotIDs: Set<String>? = nil
@@ -781,6 +787,7 @@ struct DemoState: Codable {
         fresh.pantryItems = previous.pantryItems
         fresh.extraShopping = previous.extraShopping
         fresh.manualShoppingDays = previous.manualShoppingDays
+        fresh.manualShoppingCompletedAt = previous.manualShoppingCompletedAt
         fresh.boughtNames = previous.boughtNames.intersection(previous.extraShopping)
         fresh.supplementsByMember = previous.supplementsByMember
         fresh.mealSchedule = previous.mealSchedule
