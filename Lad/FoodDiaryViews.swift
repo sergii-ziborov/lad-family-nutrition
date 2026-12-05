@@ -1,6 +1,66 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct SupplementLogSheet: View {
+    @EnvironmentObject private var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+    let memberID: String
+    @State private var showAdd = false
+    @State private var name = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let member = store.state.members.first(where: { $0.id == memberID }) {
+                    Section {
+                        ForEach(store.state.supplementsByMember[memberID] ?? [], id: \.self) { item in
+                            supplementRow(item)
+                        }
+                        Button { showAdd = true } label: {
+                            Label("Записать добавку", systemImage: "plus.circle.fill")
+                        }
+                    } header: {
+                        Text(member.name)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.canvas.ignoresSafeArea())
+            .navigationTitle("Мои добавки")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } }
+            }
+            .alert("Добавка", isPresented: $showAdd) {
+                TextField("Название и дозировка", text: $name)
+                Button("Записать") {
+                    let item = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    name = ""
+                    guard !item.isEmpty, store.state.members.contains(where: { $0.id == memberID }),
+                          !(store.state.supplementsByMember[memberID] ?? []).contains(item) else { return }
+                    store.state.supplementsByMember[memberID, default: []].append(item)
+                }
+                Button("Отмена", role: .cancel) { name = "" }
+            }
+        }
+    }
+
+    private func supplementRow(_ item: String) -> some View {
+        let key = "\(memberID)-\(item)-\(store.supplementStamp)"
+        let taken = store.state.takenSupplements.contains(key)
+        return Button {
+            if taken { store.state.takenSupplements.remove(key) }
+            else { store.state.takenSupplements.insert(key) }
+        } label: {
+            Label(item, systemImage: taken ? "checkmark.circle.fill" : "circle")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(Palette.ink)
+                .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(taken ? .isSelected : [])
+    }
+}
+
 struct TodayDiaryCard: View {
     @EnvironmentObject var store: LadStore
     @State private var draft: DiaryEntry?

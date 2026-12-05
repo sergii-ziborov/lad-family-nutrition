@@ -308,6 +308,7 @@ struct TodayView: View {
     @EnvironmentObject var store: LadStore
     @State private var showPersonPicker = false
     @State private var showMealTimes = false
+    @State private var showSupplements = false
     @State private var showLeftovers = false
     @State private var editingSlot: MealSlot?
     @State private var warning: String?
@@ -385,6 +386,7 @@ struct TodayView: View {
         .navigationDestination(isPresented: $showLeftovers) { PreparedFoodView() }
         .sheet(isPresented: $showPersonPicker) { PersonPickerSheet() .presentationDetents([.medium]) }
         .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
+        .sheet(isPresented: $showSupplements) { SupplementLogSheet(memberID: store.currentMember.id) }
         .sheet(item: $newEntry) { DiaryEntryEditor(entry: $0) }
         .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
         .sheet(item: $editingSlot) { slot in
@@ -418,6 +420,7 @@ struct TodayView: View {
             Spacer(minLength: 8)
             Menu {
                 Button { showMealTimes = true } label: { Label(L10n.text("Время еды"), systemImage: "clock") }
+                Button { showSupplements = true } label: { Label("Мои добавки", systemImage: "pills") }
                 if store.state.phoneOwner?.id == store.currentMember.id {
                     NavigationLink {
                         PersonalProgressView(ownerID: store.currentMember.id)

@@ -1,7 +1,7 @@
 {
   "en-US": {
     "name": "Ladlekin: Family Meal Planner",
-    "whatsNew": "Edit profiles and open invitations from the Family profiles screen. See shopping and spending by month, scheduled meal times, and mood, wellbeing, goals, activity and animated achievements in My Progress.",
+    "whatsNew": "A simpler Family tab brings together profiles, measurements, settings and links to legal documents. The diary shows meal times and provides quick access to your supplement log. See shopping by month and track your wellbeing, goals and achievements in My Progress.",
     "subtitle": "Home cooking, portions & costs",
     "promotionalText": "New: one-tap timers right inside recipe steps, water tracking and a weekly vitamin summary. 199 home-cooked dishes offline: menus, portions and costs for the family.",
     "keywords": "recipes,grocery,list,budget,calorie,counter,nutrition,vitamins,water,timer,dinner,kids,prep,healthy",
@@ -9,7 +9,7 @@
   },
   "ru": {
     "name": "Ladlekin: Меню для семьи",
-    "whatsNew": "Профили и приглашения собраны в «Составе семьи». В покупках есть расходы за месяц, в дневнике — расписание еды, а в «Моём прогрессе» — настроение, самочувствие, цели, карта активности и анимированные достижения.",
+    "whatsNew": "Во вкладке «Семья» проще найти профили, замеры, настройки и документы. В дневнике есть время еды и быстрый доступ к журналу добавок. Покупки можно смотреть за месяц, а в «Моём прогрессе» отслеживать самочувствие, цели и достижения.",
     "subtitle": "Домашняя еда, порции, покупки",
     "promotionalText": "Новое: таймеры прямо в шагах рецепта, учёт воды и итог недели по витаминам. 199 домашних блюд офлайн: меню, порции и стоимость для всей семьи.",
     "keywords": "рецепты,план питания,кбжу,калории,экономия,бюджет,продукты,список,таймер,пп,ужин,завтрак,обед,вода",
@@ -17,7 +17,7 @@
   },
   "uk": {
     "name": "Ladlekin: Меню для родини",
-    "whatsNew": "Профілі й запрошення зібрані в «Складі родини». У покупках є витрати за місяць, у щоденнику — розклад їжі, а в «Моєму прогресі» — настрій, самопочуття, цілі, карта активності й анімовані досягнення.",
+    "whatsNew": "На вкладці «Родина» простіше знайти профілі, заміри, налаштування та документи. У щоденнику є час прийомів їжі й швидкий доступ до журналу добавок. Покупки можна переглядати за місяць, а в «Моєму прогресі» стежити за самопочуттям, цілями й досягненнями.",
     "subtitle": "Домашня їжа, порції, покупки",
     "promotionalText": "Нове: таймери просто в кроках рецепта, облік води й підсумок тижня з вітамінів. 199 домашніх страв офлайн: меню, порції та вартість для всієї родини.",
     "keywords": "рецепти,план харчування,кбжв,калорії,економія,бюджет,продукти,список,таймер,вечеря,сніданок,вода",

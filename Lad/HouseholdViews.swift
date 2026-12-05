@@ -3,137 +3,100 @@ import SwiftUI
 struct FamilyView: View {
     @EnvironmentObject var store: LadStore
     let openInvitation: (URL) -> Void
-    @State private var supplementName = ""
-    @State private var showSupplement = false
-    @State private var showMealTimes = false
-    @State private var showSettings = false
+    @State private var activeSheet: FamilySheet?
+
+    private enum FamilySheet: Identifiable {
+        case settings, documents(LegalPage?)
+
+        var id: String {
+            switch self {
+            case .settings: "settings"
+            case .documents(let page): page?.id ?? "documents"
+            }
+        }
+    }
+
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
                 PageTitle(eyebrow: "КАЖДОМУ СВОЁ", title: "Семья")
                 NavigationLink { FamilyProfilesView(openInvitation: openInvitation) } label: {
-                    HStack(spacing: 13) {
-                        Image(systemName: "person.2").font(.title3).frame(width: 43, height: 43)
-                            .foregroundStyle(Palette.sage).background(.white.opacity(0.72), in: Circle())
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Состав семьи").font(.system(.title3, design: .serif, weight: .semibold))
-                            Text(L10n.format("Профили · %d", store.state.members.count))
-                                .font(.caption).foregroundStyle(Palette.sage)
-                        }
-                        Spacer(minLength: 6)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
-                    }.foregroundStyle(Palette.ink).padding(15)
+                    familyRow("Состав семьи", detail: L10n.format("Профили · %d", store.state.members.count),
+                              icon: "person.2")
+                        .foregroundStyle(Palette.ink)
                         .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 19))
                 }.buttonStyle(.plain)
-                Button { showSettings = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "gearshape").font(.system(size: 21)).foregroundStyle(Palette.sage)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Мои настройки").font(.system(size: 15, weight: .semibold))
-                            Text("Язык, напоминания и цены").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Palette.sage)
-                    }.foregroundStyle(Palette.ink).padding(16)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                }.buttonStyle(.plain)
-                NavigationLink { FoodDiaryReport() } label: {
-                    Label("Дневник, отчёты и CSV", systemImage: "chart.bar.doc.horizontal")
-                        .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
-                }.buttonStyle(.plain).foregroundStyle(Palette.sage)
                 NavigationLink { BodyMeasurementsView() } label: {
-                    HStack(spacing: 13) {
-                        Image(systemName: "ruler").font(.title3).frame(width: 43, height: 43)
-                            .foregroundStyle(Palette.ink).background(Palette.paleSage, in: Circle())
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Мои замеры").font(.system(.title3, design: .serif, weight: .semibold))
-                            Text("Вес, обхваты и динамика").font(.caption).foregroundStyle(Palette.paleSage)
-                        }
-                        Spacer(minLength: 6)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                    }.foregroundStyle(.white).padding(15).background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 19))
+                    familyRow("Мои замеры", detail: L10n.text("Вес, обхваты и динамика"), icon: "ruler", featured: true)
+                        .foregroundStyle(.white)
+                        .background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 19))
                 }.buttonStyle(.plain)
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        Image(systemName: "iphone.gen3").foregroundStyle(Palette.sage)
-                        Text("Ваши данные").font(.system(size: 16, weight: .semibold))
-                    }
-                    Text(L10n.text(ReleasePolicy.isStoreRelease ? "Меню и дневник сохраняются на этом iPhone." : "Данные на iPhone. Синхронизацию можно включить в настройках."))
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                    Text(L10n.format("Локально сохранено прошлых недель: %d", store.archivedWeekCount))
-                        .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                    if let warning = store.storageWarning {
-                        Label(warning, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11)).foregroundStyle(Palette.terracotta)
-                    }
-                    if !ReleasePolicy.isStoreRelease {
-                        Text(L10n.text(store.familyCloudStatus)).font(.system(size: 11)).foregroundStyle(Palette.sage)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 19))
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeading(title: "Время приёмов в меню")
-                    Text(L10n.format("Завтрак до %@ · обед до %@ · ужин до %@",
-                                     store.mealCutoffText(for: 0), store.mealCutoffText(for: 1),
-                                     store.mealCutoffText(for: 2)))
-                        .font(.system(size: 12)).foregroundStyle(Palette.ink)
-                    Button("Изменить время") { showMealTimes = true }
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
-                }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 19))
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(title: L10n.format("Сегодня у %@", store.currentMember.name))
-                    let dayKinds = store.mealKinds(on: store.currentDay, forMember: store.currentMember.id)
-                    let eaten = dayKinds.filter { store.isEaten(store.slot(store.currentDay, $0)) }.count
-                    let planned = dayKinds.filter {
-                        let slot = store.slot(store.currentDay, $0)
-                        return slot.memberIDs.contains(store.currentMember.id) && !store.isSkipped(slot)
-                    }.count
-                    Text(L10n.format("Отмечено приёмов пищи: %d из %d", eaten, planned))
-                        .font(.system(size: 14)).foregroundStyle(Palette.ink)
-                    ProgressView(value: Double(eaten), total: Double(max(1, planned))).tint(Palette.sage)
-                }.padding(18).background(.white, in: RoundedRectangle(cornerRadius: 19))
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(title: "Мои добавки")
-                    Text("Личный журнал приёма добавок.")
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                    ForEach(store.state.supplementsByMember[store.currentMember.id] ?? [], id: \.self) { name in
-                        Button {
-                            let key = "\(store.currentMember.id)-\(name)-\(store.supplementStamp)"
-                            if store.state.takenSupplements.contains(key) { store.state.takenSupplements.remove(key) }
-                            else { store.state.takenSupplements.insert(key) }
-                        } label: {
-                            HStack {
-                                Image(systemName: store.state.takenSupplements.contains("\(store.currentMember.id)-\(name)-\(store.supplementStamp)") ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 22)).foregroundStyle(Palette.sage)
-                                Text(name).foregroundStyle(Palette.ink)
-                                Spacer()
-                                Text("Сегодня").font(.system(size: 11)).foregroundStyle(Palette.muted)
-                            }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 15))
-                        }
-                    }
-                    Button { showSupplement = true } label: {
-                        Label("Записать добавку", systemImage: "plus.circle.fill").font(.system(size: 14, weight: .semibold))
-                    }
+                Button { activeSheet = .settings } label: {
+                    familyRow("Мои настройки", detail: L10n.text("Язык, напоминания и цены"), icon: "gearshape")
+                        .foregroundStyle(Palette.ink)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 19))
+                }.buttonStyle(.plain)
+                if let warning = store.storageWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(Palette.terracotta)
                 }
-            }.padding(.horizontal, 21).padding(.top, 20).padding(.bottom, 35)
-        }.background(Palette.canvas.ignoresSafeArea())
-            .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
-            .sheet(isPresented: $showSettings) { LanguageSettingsSheet() }
-            .alert("Добавка", isPresented: $showSupplement) {
-                TextField("Название и дозировка", text: $supplementName)
-                Button("Записать") {
-                    let trimmed = supplementName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !trimmed.isEmpty && !(store.state.supplementsByMember[store.currentMember.id] ?? []).contains(trimmed) {
-                        store.state.supplementsByMember[store.currentMember.id, default: []].append(trimmed)
-                    }
-                    supplementName = ""
+                Divider().padding(.top, 4)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 15) { documentLinks }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 0) { documentLinks }
                 }
-                Button("Отмена", role: .cancel) { supplementName = "" }
-            } message: { Text("Прототип не проверяет состав, дозы и взаимодействия.") }
+                .padding(.horizontal, 3)
+            }.padding(.horizontal, 21).padding(.top, 20).padding(.bottom, 24)
+        }
+        .background(Palette.canvas.ignoresSafeArea())
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .settings: LanguageSettingsSheet()
+            case .documents(let page): AppDocumentsSheet(page: page)
+            }
+        }
+        #if DEBUG
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--screenshot-family-terms") { activeSheet = .documents(.terms) }
+            if args.contains("--screenshot-family-documents") { activeSheet = .documents(nil) }
+        }
+        #endif
+    }
+
+    private func familyRow(_ title: String, detail: String, icon: String, featured: Bool = false) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon).font(.title3).frame(width: 43, height: 43)
+                .foregroundStyle(Palette.sage).background(featured ? Palette.paleSage : Palette.canvas, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L10n.text(title)).font(.system(.title3, design: .serif, weight: .semibold))
+                Text(detail).font(.caption).foregroundStyle(featured ? Palette.paleSage : Palette.sage)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+        }.padding(15).contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var documentLinks: some View {
+        Button("Условия") { activeSheet = .documents(.terms) }
+            .accessibilityLabel(L10n.text("Условия использования"))
+            .buttonStyle(FamilyDocumentLink())
+        Button("Конфиденциальность") { activeSheet = .documents(.privacy) }
+            .buttonStyle(FamilyDocumentLink())
+        Button("О приложении") { activeSheet = .documents(nil) }
+            .buttonStyle(FamilyDocumentLink())
+    }
+}
+
+private struct FamilyDocumentLink: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Palette.sage)
+            .opacity(configuration.isPressed ? 0.65 : 1)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -277,6 +240,7 @@ struct LanguageSettingsSheet: View {
     @AppStorage(PersonalSettings.notifications) private var notifications = false
     @AppStorage(PersonalSettings.iCloud) private var cloud = false
     @State private var notificationBusy = false
+    @State private var showDocuments = false
     @ObservedObject private var advertising = AdvertisingService.shared
     var body: some View {
         NavigationStack {
@@ -357,6 +321,8 @@ struct LanguageSettingsSheet: View {
                         Button("Синхронизировать сейчас") { Task { await store.syncPersonalCloud() } }.disabled(store.isCloudSyncing)
                     }
                     }
+                    Text(L10n.format("Локально сохранено прошлых недель: %d", store.archivedWeekCount))
+                        .font(.caption).foregroundStyle(Palette.muted)
                 } footer: {
                     Text(L10n.text(ReleasePolicy.isStoreRelease
                          ? "Экспортируйте записи через «Поделиться»."
@@ -366,9 +332,9 @@ struct LanguageSettingsSheet: View {
                     NavigationLink { FoodDiaryReport() } label: { Label("Дневник, отчёты и CSV", systemImage: "square.and.arrow.up") }
                     NavigationLink { BodyMeasurementsView() } label: { Label("Мои замеры", systemImage: "ruler") }
                 }
-                Section("О приложении") {
-                    ForEach(LegalPage.allCases) { page in
-                        NavigationLink { LegalDocumentView(page: page) } label: { Text(page.title) }
+                Section {
+                    Button { showDocuments = true } label: {
+                        Label("О приложении", systemImage: "doc.text")
                     }
                 }
                 if advertising.privacyOptionsRequired {
@@ -384,6 +350,7 @@ struct LanguageSettingsSheet: View {
             if !PersonalSettings.cloudAvailable { store.cloudSyncStatus = "iCloud недоступен в этой сборке" }
         }
         .onChange(of: language) { _, _ in store.personalPreferenceChanged() }
+        .sheet(isPresented: $showDocuments) { AppDocumentsSheet() }
     }
 
     private var countryPriceRecords: [ReferencePriceRecord] {
@@ -436,6 +403,32 @@ struct LanguageSettingsSheet: View {
     }
 }
 
+private struct AppDocumentsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    var page: LegalPage? = nil
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let page {
+                    LegalDocumentView(page: page)
+                } else {
+                    List(LegalPage.allCases) { document in
+                        NavigationLink { LegalDocumentView(page: document) } label: { Text(document.title) }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(Palette.canvas.ignoresSafeArea())
+                    .navigationTitle("О приложении")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } }
+            }
+        }
+    }
+}
+
 struct LegalDocumentView: View {
     let page: LegalPage
     var body: some View {
@@ -444,9 +437,10 @@ struct LegalDocumentView: View {
                 ForEach(Array(page.text(language: L10n.languageCode).components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, paragraph in
                     if paragraph.hasPrefix("#") {
                         Text(paragraph.trimmingCharacters(in: CharacterSet(charactersIn: "# \n")))
-                            .font(.system(size: 20, weight: .semibold, design: .serif))
+                            .font(.system(.title3, design: .serif, weight: .semibold))
+                            .accessibilityAddTraits(.isHeader)
                     } else {
-                        Text(.init(paragraph)).font(.system(size: 14)).textSelection(.enabled)
+                        Text(.init(paragraph)).font(.body).textSelection(.enabled)
                     }
                 }
                 if page == .terms { Link("Apple Standard EULA", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) }

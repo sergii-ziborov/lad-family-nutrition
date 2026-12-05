@@ -1266,7 +1266,8 @@
 "Запись исчезнет из истории. Текущий вес в профиле не изменится." = "The record will be removed from history. The current profile weight will not change.";
 "Проверьте вес, дату и заметку (до 1000 символов)." = "Check the weight, date and note (up to 1,000 characters).";
 "Не удалось экспортировать данные" = "Could not export the data";
-"О приложении" = "About Lad";
+"О приложении" = "About";
+"Условия" = "Terms";
 "Условия использования" = "Terms of Use";
 "Конфиденциальность" = "Privacy";
 "Авторам курсов" = "For Course Authors";
