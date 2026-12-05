@@ -93,7 +93,8 @@ enum NutrientNorms {
 
     /// Energy the person's plate is sized to, when the profile gives one.
     static func energy(for member: FamilyMember) -> Double? {
-        WeightGap.targets(for: member)?.energy ?? PersonalPortions.profileDailyEnergy(member)
+        guard !member.hidesEnergyNumbers else { return nil }
+        return PersonalPortions.energyTarget(member) ?? PersonalPortions.profileDailyEnergy(member)
     }
 }
 

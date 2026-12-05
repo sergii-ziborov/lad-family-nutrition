@@ -1009,7 +1009,7 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertEqual(share(beatrice), 0.65 * 1.25, accuracy: 0.0001)
         XCTAssertEqual(people.map { share($0) }.reduce(0, +), 4.125, accuracy: 0.0001, "about four servings for the family, not eight")
         XCTAssertEqual(share(beatrice) / share(sergey), 0.65, accuracy: 0.0001)
-        XCTAssertEqual(PersonalPortions.profileDailyEnergy(beatrice) ?? 0, 1300, accuracy: 0.001)
+        XCTAssertNil(PersonalPortions.profileDailyEnergy(beatrice), "an age-based plate does not establish a calorie target")
         // A hearty menu still shrinks the plate to the day's energy.
         let hearty = portionMeal(kcal: 800)
         let heartyDay = (0..<3).map { MealSlot(id: "0-\($0)", day: 0, kind: $0, recipeID: hearty.id, memberIDs: people.map(\.id)) }
@@ -1187,7 +1187,7 @@ final class PlanningCoreTests: XCTestCase {
                        PersonalPortions.profileShare(member) * 1.25, accuracy: 0.0001)
     }
 
-    func testIncompleteMenuAndUnknownCaloriesKeepManualPortions() {
+    func testIncompleteMenuUsesProfilePlateWithoutRedistributingDailyCalories() {
         let member = portionProfile()
         let food = portionMeal()
         let slots = portionDay(food)
@@ -1202,7 +1202,75 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertNil(PersonalPortions.foodMultiplier(member: member, day: 0, slots: excluded,
                                                      recipes: [food], skippedIDs: []))
         XCTAssertEqual(PersonalPortions.multiplier(member: member, recipe: food, day: 0,
-                                                   slots: Array(slots.prefix(2)), recipes: [food], skippedIDs: []), member.portion)
+                                                   slots: Array(slots.prefix(2)), recipes: [food], skippedIDs: []),
+                       PersonalPortions.profileShare(member))
+        var manual = member
+        manual.automaticPortions = false
+        manual.portion = 0.75
+        XCTAssertEqual(PersonalPortions.multiplier(member: manual, recipe: food, day: 0,
+                                                   slots: Array(slots.prefix(2)), recipes: [food], skippedIDs: []), 0.75)
+    }
+
+    func testGoalAwareCaloriesDeductFixedSnackBeforeSizingFood() throws {
+        var member = portionProfile()
+        member.goal = "Снижение"
+        member.energyContext = nil
+        let food = portionMeal(kcal: 600)
+        let snack = Recipe(id: "snack", title: "Snack", caption: "", image: "", cuisine: "", minutes: 1,
+                           kcal: 200, protein: nil, allergens: [], ingredients: [], steps: [], mealKinds: [3])
+        var slots = portionDay(food)
+        slots.append(MealSlot(id: "0-3", day: 0, kind: 3, recipeID: snack.id, memberIDs: [member.id]))
+        let recipes = [food, snack]
+        let target = 2021 * 0.85
+        XCTAssertEqual(try XCTUnwrap(PersonalPortions.energyTarget(member)), target, accuracy: 0.01)
+        XCTAssertEqual(NutrientNorms.energy(for: member), PersonalPortions.energyTarget(member))
+        XCTAssertEqual(try XCTUnwrap(WeightGap.targets(for: member)).energy, target, accuracy: 0.01)
+        let share = PersonalPortions.multiplier(member: member, recipe: food, day: 0, slots: slots, recipes: recipes, skippedIDs: [])
+        XCTAssertEqual(1800 * share + 200, target, accuracy: 0.01)
+        XCTAssertEqual(PersonalPortions.multiplier(member: member, recipe: snack, day: 0, slots: slots, recipes: recipes, skippedIDs: []), 1)
+    }
+
+    @MainActor
+    func testPersonalGuideAndMenuStaySeparateAndUseTheRequestedProfile() throws {
+        let store = LadStore()
+        var first = portionProfile()
+        first.ageYears = 35
+        first.heightCm = 175
+        first.weightKg = 110
+        first.goal = "Снижение"
+        first.energyActivity = .lowActive
+        var second = portionProfile()
+        second.id = "other"
+        second.name = "Other"
+        second.ageYears = 39
+        second.heightCm = 184
+        second.weightKg = 115
+        second.energySex = .male
+        second.energyActivity = .lowActive
+        second.automaticPortions = nil
+        store.state = .initial(members: [first, second])
+        store.refreshClock(store.state.startDate)
+        let chosen = Array(store.allRecipes.filter { !$0.isBeverage && $0.kcal != nil && !$0.isUnavailable }.prefix(3))
+        store.state.slots = chosen.enumerated().map { kind, recipe in
+            MealSlot(id: "0-\(kind)", day: 0, kind: kind, recipeID: recipe.id, memberIDs: [first.id, second.id])
+        }
+        XCTAssertEqual(try XCTUnwrap(NutrientNorms.energy(for: first)), 2397.697, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(NutrientNorms.energy(for: second)), 3404.4, accuracy: 0.01)
+        XCTAssertEqual(PersonalPortions.profileShare(second), 1.6)
+        let firstPlan = try XCTUnwrap(store.plannedDayEnergy(for: first, day: 0))
+        let secondPlan = try XCTUnwrap(store.plannedDayEnergy(for: second, day: 0))
+        XCTAssertLessThan(firstPlan, secondPlan)
+        XCTAssertLessThan(secondPlan, try XCTUnwrap(NutrientNorms.energy(for: second)))
+        let breakfast = try XCTUnwrap(store.state.slots.first)
+        let breakfastRecipe = try XCTUnwrap(chosen.first)
+        XCTAssertEqual(store.diaryDraft(for: breakfast, member: second).kcal,
+                       breakfastRecipe.kcal.map { Double($0) * store.portion(for: second, recipe: breakfastRecipe, slot: breakfast) })
+
+        second.energyActivity = nil
+        XCTAssertNil(NutrientNorms.energy(for: second))
+        second.dailyEnergyTarget = 4000
+        XCTAssertEqual(NutrientNorms.energy(for: second), 4000)
+        XCTAssertEqual(PersonalPortions.profileShare(second), 1.6)
     }
 
     func testAutomaticPortionsOptInPreservesManualTargetAndLegacyData() throws {
@@ -3831,14 +3899,15 @@ extension PlanningCoreTests {
         var reducing = portionProfile()
         reducing.goal = "Снижение"
         let fitted = try XCTUnwrap(PersonalPortions.foodMultiplier(member: reducing, day: 0, slots: portionDay(food), recipes: [food], skippedIDs: []))
-        XCTAssertEqual(fitted, 2021 / 1350, accuracy: 0.0001)
+        XCTAssertEqual(fitted, 2021 * 0.85 / 1350, accuracy: 0.0001)
         XCTAssertEqual(PersonalPortions.multiplier(member: reducing, recipe: food, day: 0, slots: portionDay(food), recipes: [food], skippedIDs: []),
-                       min(fitted * 0.85, PersonalPortions.menuCeiling(reducing)), accuracy: 0.0001)
-        XCTAssertEqual(try XCTUnwrap(PersonalPortions.energyTarget(reducing)), 2021, accuracy: 0.01)
+                       min(fitted, PersonalPortions.menuCeiling(reducing)), accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(PersonalPortions.energyTarget(reducing)), 2021 * 0.85, accuracy: 0.01)
         var incomplete = portionDay(food)
         incomplete.removeLast()
         XCTAssertNil(PersonalPortions.foodMultiplier(member: reducing, day: 0, slots: incomplete, recipes: [food], skippedIDs: []))
-        XCTAssertEqual(PersonalPortions.multiplier(member: reducing, recipe: food, day: 0, slots: incomplete, recipes: [food], skippedIDs: []), 0.85, accuracy: 0.0001)
+        XCTAssertEqual(PersonalPortions.multiplier(member: reducing, recipe: food, day: 0, slots: incomplete, recipes: [food], skippedIDs: []),
+                       PersonalPortions.profileShare(reducing), accuracy: 0.0001)
     }
 
     func testWeightGapUsesBodyWeightAndLeavesChildrenUnset() throws {

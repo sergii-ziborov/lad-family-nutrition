@@ -56,9 +56,8 @@ enum PersonalPortions {
     // adolescent EER, including the energy cost of growth from that chapter.
     // Body composition is neither requested nor inferred. Pregnancy,
     // breastfeeding and a specialist diet are excluded from both equations.
-    // `energyTarget` and `foodMultiplier` stay on the adult opt-in path.
-    // The plate size is a separate share so a filled age or goal still
-    // changes the portion when that path does not run.
+    // A profile energy estimate is separate from the size of an authored plate.
+    // A fallback plate can be sized by age and goal without an energy estimate.
     static let sourceURL = URL(string: "https://www.nationalacademies.org/read/26818/chapter/7")!
     /// Label reference used only to turn a daily energy figure into a
     /// fraction of the authored adult serving. It is not a personal target.
@@ -68,7 +67,7 @@ enum PersonalPortions {
               let height = member.heightCm, height.isFinite, (50...250).contains(height),
               let weight = member.weightKg, weight.isFinite, (10...500).contains(weight),
               let sex = member.energySex, let activity = member.energyActivity,
-              member.energyContext == .standard else { return nil }
+              member.energyContext == .standard, !isSpecialContext(member) else { return nil }
         let coefficients: (Double, Double, Double, Double)
         switch (sex, activity) {
         case (.male, .inactive): coefficients = (753.07, -10.83, 6.50, 14.10)
@@ -91,8 +90,7 @@ enum PersonalPortions {
               let height = member.heightCm, height.isFinite, (50...250).contains(height),
               let weight = member.weightKg, weight.isFinite, (10...500).contains(weight),
               let sex = member.energySex, let activity = member.energyActivity,
-              member.energyContext != .pregnancyOrLactation,
-              member.energyContext != .specialDiet else { return nil }
+              !isSpecialContext(member) else { return nil }
         let coefficients: (Double, Double, Double, Double)
         switch (sex, activity) {
         case (.male, .inactive): coefficients = (-447.51, 3.68, 13.01, 13.15)
@@ -118,9 +116,7 @@ enum PersonalPortions {
         return value.isFinite && value > 0 ? value : nil
     }
 
-    /// Energy used for the plate. Nil context uses the ordinary adult equation
-    /// here only. `estimatedEnergy` itself still requires an explicit standard
-    /// context, so the menu target and the day fit do not change.
+    /// A profile with no special diet recorded can use the ordinary equation.
     static func plateEnergy(_ member: FamilyMember) -> Double? {
         guard !isSpecialContext(member) else { return nil }
         var ordinary = member
@@ -130,7 +126,7 @@ enum PersonalPortions {
     }
 
     static func isSpecialContext(_ member: FamilyMember) -> Bool {
-        member.energyContext == .pregnancyOrLactation || member.energyContext == .specialDiet
+        member.conditions.contains(.pregnancy) || member.energyContext == .specialDiet
     }
 
     /// The app used to store `false` for every child. A slider that is still
@@ -145,7 +141,7 @@ enum PersonalPortions {
     /// the person did not type their own daily calories. Not a prescribed diet.
     static func goalScale(_ member: FamilyMember) -> Double {
         guard (member.ageYears ?? 0) >= 18 else { return 1 }
-        if let manual = member.dailyEnergyTarget, (1000...5000).contains(manual) { return 1 }
+        if manualEnergyTarget(member) != nil { return 1 }
         switch member.goal {
         case "Снижение": return 0.85
         case "Набор": return 1.15
@@ -167,10 +163,7 @@ enum PersonalPortions {
     }
 
     static func usesCalculatedShare(_ member: FamilyMember) -> Bool {
-        if isExplicitManual(member) || isSpecialContext(member) { return false }
-        if member.ageYears != nil { return true }
-        if let manual = member.dailyEnergyTarget, (1000...5000).contains(manual) { return true }
-        return plateEnergy(member) != nil
+        !isExplicitManual(member) && !isSpecialContext(member) && (member.ageYears ?? 0) >= 2
     }
 
     /// Fraction of the authored serving. Manual mode and excluded life stages
@@ -178,11 +171,8 @@ enum PersonalPortions {
     /// equation and the goal scale.
     static func profileShare(_ member: FamilyMember) -> Double {
         if isExplicitManual(member) || isSpecialContext(member) { return member.portion }
-        if let manual = member.dailyEnergyTarget, (member.ageYears ?? 0) >= 18, (1000...5000).contains(manual) {
-            return clampShare(Double(manual) / referenceEnergy, upper: 1.6)
-        }
-        if let energy = plateEnergy(member) {
-            return clampShare(energy * goalScale(member) / referenceEnergy, upper: 1.6)
+        if let energy = profileDailyEnergy(member) {
+            return clampShare(energy / referenceEnergy, upper: 1.6)
         }
         if let age = member.ageYears, let band = ageBandShare(age) {
             return clampShare(band * goalScale(member), upper: 1.6)
@@ -190,12 +180,16 @@ enum PersonalPortions {
         return clampShare(member.portion * goalScale(member), upper: 1.6)
     }
 
-    /// The day the profile share stands for, once the plate follows the menu.
-    /// Nil when the stored slider is used as is (manual, special, under 2).
+    /// Only a user-entered target or an estimate from the required profile
+    /// inputs. The reference calories and serving limits never become a target.
     static func profileDailyEnergy(_ member: FamilyMember) -> Double? {
         guard usesCalculatedShare(member) else { return nil }
-        if let age = member.ageYears, age < 2 { return nil }
-        return profileShare(member) * referenceEnergy
+        return manualEnergyTarget(member) ?? plateEnergy(member).map { $0 * goalScale(member) }
+    }
+
+    private static func manualEnergyTarget(_ member: FamilyMember) -> Double? {
+        guard (member.ageYears ?? 0) >= 18, let value = member.dailyEnergyTarget, (1000...5000).contains(value) else { return nil }
+        return Double(value)
     }
 
     static func percent(_ share: Double) -> Int {
@@ -208,10 +202,9 @@ enum PersonalPortions {
     }
 
     static func energyTarget(_ member: FamilyMember) -> Double? {
-        if (member.ageYears ?? 0) >= 18, let manual = member.dailyEnergyTarget, (1000...5000).contains(manual) {
-            return Double(manual)
-        }
-        return member.automaticPortions == true ? estimatedEnergy(member) : nil
+        guard !member.hidesEnergyNumbers else { return nil }
+        if let target = manualEnergyTarget(member) { return target }
+        return (member.ageYears ?? 0) >= 19 ? profileDailyEnergy(member) : nil
     }
 
     static func recipeIndex(_ recipes: [Recipe]) -> [String: Recipe] {
@@ -225,7 +218,7 @@ enum PersonalPortions {
 
     static func foodMultiplier(member: FamilyMember, day: Int, slots: [MealSlot], byID: [String: Recipe],
                                skippedIDs: Set<String>) -> Double? {
-        guard member.automaticPortions == true, estimatedEnergy(member) != nil,
+        guard member.automaticPortions == true, (member.ageYears ?? 0) >= 19, !isSpecialContext(member),
               let target = energyTarget(member) else { return nil }
         let meals = slots.filter { $0.day == day && $0.memberIDs.contains(member.id) && !skippedIDs.contains($0.id) }
         // Do not redistribute a whole day's energy into an incomplete plan.
@@ -267,12 +260,12 @@ enum PersonalPortions {
                           byID: [String: Recipe], skippedIDs: Set<String>) -> Double {
         if isExplicitManual(member) || isSpecialContext(member) { return member.portion }
         if let fitted = foodMultiplier(member: member, day: day, slots: slots, byID: byID, skippedIDs: skippedIDs) {
-            return min(menuCeiling(member), clampShare(fitted * goalScale(member), upper: 3))
+            return min(menuCeiling(member), fitted)
         }
-        // A partial day is not rescaled onto the adult equation. The stored
-        // serving remains the fallback only after that equation was requested.
-        if member.automaticPortions == true, estimatedEnergy(member) != nil {
-            return clampShare(member.portion * goalScale(member), upper: 1.6)
+        // A partial day uses the person's plate without redistributing the
+        // full daily target across the meals that happen to be present.
+        if member.automaticPortions == true, energyTarget(member) != nil {
+            return profileShare(member)
         }
         if let fitted = menuFittedShare(member: member, day: day, slots: slots, byID: byID, skippedIDs: skippedIDs) {
             return fitted
@@ -308,7 +301,7 @@ enum PersonalPortions {
                 (member.dailyEnergyTarget.map { (1000...5000).contains($0) } ?? false) else { return nil }
         // Infants are outside the age bands; keep their stored slider.
         if let age = member.ageYears, age < 2 { return nil }
-        let need = profileShare(member) * referenceEnergy
+        let need = profileDailyEnergy(member) ?? profileShare(member) * referenceEnergy
         let menu = householdMenuEnergy(day: day, slots: slots, byID: byID, skippedIDs: skippedIDs) ?? {
             let days = Set(slots.map(\.day)).sorted()
             let complete = days.compactMap { householdMenuEnergy(day: $0, slots: slots, byID: byID, skippedIDs: skippedIDs) }
@@ -358,9 +351,9 @@ enum PersonalPortions {
     }
 }
 
-/// What an adult still lacks versus a weight-based maintenance estimate.
+/// What an adult still lacks relative to their energy and nutrient guides.
 /// Protein uses the adult RDA of 0.8 g per kg (NIH ODS). Energy uses the same
-/// National Academies equation as `PersonalPortions`. Fat, carbohydrate and
+/// guide as `PersonalPortions`. Fat, carbohydrate and
 /// fiber use the lower AMDR bounds and the fiber adequate intake of 14 g per
 /// 1,000 kcal. These are ranking and chart scales, not a prescribed diet.
 enum WeightGap {
@@ -401,11 +394,9 @@ enum WeightGap {
     }
 
     static func targets(for member: FamilyMember) -> Targets? {
-        guard let age = member.ageYears, (19...120).contains(age),
-              member.energyContext != .pregnancyOrLactation,
-              member.energyContext != .specialDiet,
+        guard let age = member.ageYears, (19...120).contains(age), !PersonalPortions.isSpecialContext(member),
               let weight = member.weightKg, weight.isFinite, (10...500).contains(weight) else { return nil }
-        let energy = PersonalPortions.energyTarget(member) ?? PersonalPortions.estimatedEnergy(member)
+        let energy = PersonalPortions.energyTarget(member)
         guard let energy, energy.isFinite, energy > 0 else { return nil }
         let proteinFromWeight = proteinGramsPerKilogram * weight
         let proteinFromEnergy = energy * proteinEnergyFloor / 4

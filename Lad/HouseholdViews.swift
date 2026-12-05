@@ -191,11 +191,11 @@ struct FamilyView: View {
                 ? L10n.format("Ручная порция: %d%% базовой", PersonalPortions.percent(member.portion))
                 : L10n.text("Порция по возрасту")
         }
-        if member.automaticPortions == true, PersonalPortions.estimatedEnergy(member) != nil {
-            return L10n.text("Порции по профилю и меню дня")
+        if PersonalPortions.isExplicitManual(member) || PersonalPortions.isSpecialContext(member) {
+            return L10n.format("Ручная порция: %d%% базовой", PersonalPortions.percent(member.portion))
         }
         if let energy = PersonalPortions.profileDailyEnergy(member) {
-            return L10n.format("Порции по профилю: ~%d ккал в день", Int(energy.rounded()))
+            return L10n.format("Ориентир · ~%d ккал/день", Int(energy.rounded()))
         }
         if PersonalPortions.usesCalculatedShare(member) {
             return L10n.format("Порция по профилю: %d%% базовой", PersonalPortions.percent(PersonalPortions.profileShare(member)))
@@ -904,15 +904,10 @@ struct MemberEditor: View {
                 if preview.hidesEnergyNumbers {
                     Text("Порция по возрасту. Калории для этого человека не показываются.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                } else if let energy = PersonalPortions.profileDailyEnergy(preview) {
-                    Text(L10n.format("Порции по профилю: ~%d ккал в день", Int(energy.rounded())))
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
-                    Text("Размер тарелки подстраивается под калорийность меню каждого дня.")
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                } else if PersonalPortions.usesCalculatedShare(preview) {
+                } else if NutrientNorms.energy(for: preview) == nil && PersonalPortions.usesCalculatedShare(preview) {
                     Text(L10n.format("Порция по профилю: %d%% базовой", PersonalPortions.percent(PersonalPortions.profileShare(preview))))
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
-                } else {
+                } else if age == 0 && preview.ageYears == nil {
                     Text("Укажите возраст — порция посчитается по нему.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                 }
@@ -944,16 +939,24 @@ struct MemberEditor: View {
                             Link(L10n.text("Источник расчёта энергии"), destination: PersonalPortions.sourceURL)
                                 .font(.system(size: 12)).foregroundStyle(Palette.sage)
                         }
-                        if let target = PersonalPortions.estimatedEnergy(preview) {
-                            Text(L10n.format("Поддержание: ~%d ккал/день", Int(target.rounded())))
-                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
+                        if NutrientNorms.energy(for: preview) != nil && !PersonalPortions.isSpecialContext(preview) {
                             Text("Порции учитывают перекус. Размер перекуса и напитков остаётся заданным.")
-                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                        } else {
-                            Text("Заполните профиль или используйте ручные порции.")
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
                     }
+                }
+            }
+            if !preview.hidesEnergyNumbers {
+                if let target = NutrientNorms.energy(for: preview) {
+                    Text(L10n.format("Ориентир · ~%d ккал/день", Int(target.rounded())))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.sage)
+                } else if !manual && age >= 19 && !PersonalPortions.isSpecialContext(preview) {
+                    Text("Для расчёта калорий укажите рост, вес, пол и активность.")
+                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+                if setup == nil, let planned = store.plannedDayEnergy(for: preview, day: store.currentDay) {
+                    Text(L10n.format("В меню сегодня · ~%d ккал", Int(planned.rounded())))
+                        .font(.subheadline).foregroundStyle(Palette.muted)
                 }
             }
         } header: { Text("Порции") }

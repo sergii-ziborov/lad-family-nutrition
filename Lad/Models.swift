@@ -2944,6 +2944,12 @@ struct AvoidedRecipe: Equatable {
                 .map { ($0, portion(for: member, recipe: $0, slot: meal)) }
         }
     }
+    func plannedDayEnergy(for member: FamilyMember, day: Int) -> Double? {
+        let amounts = dayRecipes(for: member, day: day).compactMap { item in
+            item.recipe.kcal.map { Double($0) * item.portion }
+        }
+        return amounts.isEmpty ? nil : amounts.reduce(0, +)
+    }
     func updateMealSchedule(_ schedule: MealSchedule) {
         guard schedule.isValid else { return }
         var personal = schedule

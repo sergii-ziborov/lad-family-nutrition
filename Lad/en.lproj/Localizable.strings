@@ -3212,4 +3212,10 @@
 "Покупки из этого чека" = "Items on this receipt";
 "Сумма за продукт" = "Amount paid for this item";
 "Бюджет" = "Budget";
+"Ориентир · ~%d ккал/день" = "Daily guide · ~%d kcal";
+"Ориентир · ~%d ккал" = "Daily guide · ~%d kcal";
+"В меню · ~%d ккал" = "On the menu · ~%d kcal";
+"В меню сегодня · ~%d ккал" = "On today's menu · ~%d kcal";
+"Для расчёта калорий укажите рост, вес, пол и активность." = "Enter height, weight, sex and activity to estimate calories.";
+"КАЛОРИИ ВСЕГО" = "TOTAL CALORIES";
 "ОК" = "OK";

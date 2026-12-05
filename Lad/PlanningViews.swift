@@ -789,7 +789,7 @@ struct RecipeDetailView: View {
     private func nutritionSection(portions: Double, servingsLabel: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading(title: "Нутриенты", trailing: servingsLabel)
-            detailMetric("КАЛОРИИ", recipe.kcal.map { L10n.format("~%d ккал", Int(Double($0) * portions)) } ?? L10n.text("нет данных"))
+            detailMetric("КАЛОРИИ ВСЕГО", recipe.kcal.map { L10n.format("~%d ккал", Int((Double($0) * portions).rounded())) } ?? L10n.text("нет данных"))
             ForEach(NutrientGuide.visibleKeys(available: availableNutrients, expanded: showAllNutrients), id: \.self) { key in
                 if let value = nutrientValue(key) {
                     HStack {
@@ -830,7 +830,7 @@ struct RecipeDetailView: View {
                         Text(member.name).font(.system(size: 14))
                         Spacer()
                         Text(member.hidesEnergyNumbers ? L10n.format("%@ порц.", amount) :
-                             recipe.kcal.map { L10n.format("%@ порц. · ~%d ккал", amount, Int(Double($0) * factor)) } ??
+                             recipe.kcal.map { L10n.format("%@ порц. · ~%d ккал", amount, Int((Double($0) * factor).rounded())) } ??
                              L10n.format("%@ порц. · ккал неизвестны", amount))
                             .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.sage)
                     }

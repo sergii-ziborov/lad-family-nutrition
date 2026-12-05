@@ -430,9 +430,9 @@ struct DaySummaryCard: View {
         let entries = store.diary.filter { $0.memberID == member.id && Calendar.current.isDate($0.eatenAt, inSameDayAs: date) }
         let eaten = entries.flatMap(\.foods).compactMap(\.kcal).reduce(0, +)
         let slots = store.mealKinds(on: day, forMember: member.id).map { store.slot(day, $0) }
-        let planned = slots.flatMap { slot in store.recipes(slot).map { Double($0.kcal ?? 0) * store.portion(for: member, recipe: $0, slot: slot) } }
-            .reduce(0, +)
-        let guide = PersonalPortions.energyTarget(member) ?? planned
+        let planned = store.plannedDayEnergy(for: member, day: day)
+        let target = NutrientNorms.energy(for: member)
+        let guide = target ?? planned ?? 0
         let logged = slots.filter { store.hasEaten($0, member: member) }.count
         let share = guide > 0 ? min(1, eaten / guide) : 0
         NavigationLink { FoodDiaryReport(initialDate: date) } label: {
@@ -446,8 +446,12 @@ struct DaySummaryCard: View {
                         Text(L10n.format("%d ккал", Int(eaten.rounded())))
                             .font(.system(size: 26, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                             .contentTransition(.numericText())
-                        if guide > 0 {
-                            Text(L10n.format("из ~%d ккал", Int(guide.rounded())))
+                        if let target {
+                            Text(L10n.format("Ориентир · ~%d ккал", Int(target.rounded())))
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        }
+                        if let planned {
+                            Text(L10n.format("В меню · ~%d ккал", Int(planned.rounded())))
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
                     }
