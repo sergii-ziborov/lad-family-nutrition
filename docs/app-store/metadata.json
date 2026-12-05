@@ -1,6 +1,7 @@
 {
   "en-US": {
     "name": "Ladlekin: Family Meal Planner",
+    "whatsNew": "Set a weekly grocery budget, record actual spending, and preview lower-cost menu swaps.\nSee estimated prices for today's shopping, the week, or a single recipe.\nTrack body measurements and progress photos. The diary now shows your calorie guide separately from planned meals.",
     "subtitle": "Home cooking, portions & costs",
     "promotionalText": "New: one-tap timers right inside recipe steps, water tracking and a weekly vitamin summary. 199 home-cooked dishes offline: menus, portions and costs for the family.",
     "keywords": "recipes,grocery,list,budget,calorie,counter,nutrition,vitamins,water,timer,dinner,kids,prep,healthy",
@@ -8,6 +9,7 @@
   },
   "ru": {
     "name": "Ladlekin: Меню для семьи",
+    "whatsNew": "Установите недельный бюджет, запишите расходы на продукты и посмотрите, какие блюда помогут уложиться в лимит.\nСмотрите примерные цены в списках покупок на сегодня, на неделю или для одного блюда.\nВедите журнал замеров с фотографиями. В дневнике отдельно видны ориентир по калориям и калорийность запланированных блюд.",
     "subtitle": "Домашняя еда, порции, покупки",
     "promotionalText": "Новое: таймеры прямо в шагах рецепта, учёт воды и итог недели по витаминам. 199 домашних блюд офлайн: меню, порции и стоимость для всей семьи.",
     "keywords": "рецепты,план питания,кбжу,калории,экономия,бюджет,продукты,список,таймер,пп,ужин,завтрак,обед,вода",
@@ -15,6 +17,7 @@
   },
   "uk": {
     "name": "Ladlekin: Меню для родини",
+    "whatsNew": "Установіть тижневий бюджет, запишіть витрати на продукти й перегляньте, які страви допоможуть укластися в ліміт.\nДивіться орієнтовні ціни в списках покупок на сьогодні, на тиждень або для однієї страви.\nВедіть журнал замірів із фотографіями. У щоденнику окремо видно орієнтир за калоріями й калорійність запланованих страв.",
     "subtitle": "Домашня їжа, порції, покупки",
     "promotionalText": "Нове: таймери просто в кроках рецепта, облік води й підсумок тижня з вітамінів. 199 домашніх страв офлайн: меню, порції та вартість для всієї родини.",
     "keywords": "рецепти,план харчування,кбжв,калорії,економія,бюджет,продукти,список,таймер,вечеря,сніданок,вода",

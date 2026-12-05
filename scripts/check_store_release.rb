@@ -7,9 +7,15 @@ root = File.expand_path('..', __dir__)
 errors = []
 metadata = JSON.parse(File.read(File.join(root, 'docs/app-store/metadata.json')))
 expected = %w[en-US ru uk]
-errors << 'Store languages must be exactly en-US, ru, uk' unless metadata.keys.sort == expected.sort
-metadata.each do |language, fields|
-  { 'name' => 30, 'subtitle' => 30, 'promotionalText' => 170, 'keywords' => 100, 'description' => 4000 }.each do |field, limit|
+creative_keys = %w[underIconName screenshotHeadline subtitleNote]
+localizations = metadata.reject { |key, _| creative_keys.include?(key) }
+errors << 'Store languages must be exactly en-US, ru, uk' unless localizations.keys.sort == expected.sort
+localizations.each do |language, fields|
+  unless fields.is_a?(Hash)
+    errors << "#{language}: expected localized metadata"
+    next
+  end
+  { 'name' => 30, 'subtitle' => 30, 'promotionalText' => 170, 'keywords' => 100, 'description' => 4000, 'whatsNew' => 4000 }.each do |field, limit|
     value = fields[field]
     errors << "#{language}/#{field}: blank or exceeds #{limit} characters" unless value.is_a?(String) && !value.strip.empty? && value.length <= limit
   end

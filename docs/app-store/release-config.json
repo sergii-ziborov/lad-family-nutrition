@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "build": "18",
+  "version": "1.0.4",
+  "build": "49",
   "bundleIdentifier": "app.lad.family",
   "publisherLegalName": null,
   "supportEmail": null,
@@ -17,7 +17,7 @@
   "appPrice": "Free for the first release",
   "paidCoursesAvailable": false,
   "authorPayoutsAvailable": false,
-  "submissionStatus": "Ladlekin 1.0.0 (18) VALID on 2026-11-21, assigned to Ladlekin Internal. Delivery eeb8c5ea-638f-4411-acd7-4b289bdbb212. Settings price list shows CBS averages and shelf packs from chain price files. Dishes use that same list. Green onion, pollock, lovage, marjoram and duck stay unpriced: Shufersal PriceFull files have no gram weight. Previous 1.0.0 (17) remains VALID, delivery 93482fd0-d8a2-43b4-8c5c-5e9f05108588. Checkout remains disabled pending a dedicated In-App Purchase verification key. Ads disabled for this beta. No external beta review or App Review submission.",
+  "submissionStatus": "Ladlekin 1.0.4 (49) is valid in App Store Connect and assigned to Ladlekin Internal. The App Store update uses the same signed build.",
   "appName": "Ladlekin: Family Meal Planner",
   "subtitle": "One meal, different portions",
   "primaryLocaleProposal": "en-US",
