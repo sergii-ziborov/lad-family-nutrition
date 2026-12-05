@@ -4,9 +4,9 @@
 
 ![Сегодня](docs/screenshots/01-today.png)
 
-| [Неделя](docs/screenshots/02-week.png) | [Рецепты](docs/screenshots/03-recipes.png) | [Холодильник](docs/screenshots/06-pantry.png) | [Покупки](docs/screenshots/04-shopping.png) | [Семья](docs/screenshots/05-family.png) |
+| [Неделя](docs/screenshots/02-week.png) | [Каталог](docs/screenshots/03-recipes.png) | [Холодильник](docs/screenshots/06-pantry.png) | [Покупки](docs/screenshots/04-shopping.png) | [Семья](docs/screenshots/05-family.png) |
 | --- | --- | --- | --- | --- |
-| ![Неделя](docs/screenshots/02-week.png) | ![Рецепты](docs/screenshots/03-recipes.png) | ![Холодильник](docs/screenshots/06-pantry.png) | ![Покупки](docs/screenshots/04-shopping.png) | ![Семья](docs/screenshots/05-family.png) |
+| ![Неделя](docs/screenshots/02-week.png) | ![Каталог](docs/screenshots/03-recipes.png) | ![Холодильник](docs/screenshots/06-pantry.png) | ![Покупки](docs/screenshots/04-shopping.png) | ![Семья](docs/screenshots/05-family.png) |
 
 Работают семь дней меню, участники каждого приёма пищи, ручные порции и отметки съеденного. Нравится и не нравится стоят на карточке блюда. «Сегодня не хочу» предлагает замену для конкретного приёма пищи; меню и покупки меняются после подтверждения. По умолчанию включён один курс «Здоровое питание», его можно снять. В [`public-recipes.json`](Lad/public-recipes.json) лежит весь курс: 199 блюд офлайн, и у каждого своя кухня мира. Прежние публичные рецепты сохранены отдельно для чтения старых планов. Выбранные курсы становятся источником блюд и правил генерации, а не жёстким расписанием из бумажных недель; уже составленная неделя не меняется автоматически. Курсы можно сочетать с учётом настроек пользователя. Раздел «Продукты» учитывает остатки, сроки и недостающие ингредиенты. У 135 ингредиентов есть иллюстрации, описания и рекомендации по хранению на трёх языках. Пользователь может указать цену и размер упаковки для расчёта стоимости блюда; валюты не смешиваются.
 
