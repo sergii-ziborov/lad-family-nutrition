@@ -14,7 +14,6 @@ extension EnvironmentValues {
 @main struct LadApp: App {
     @StateObject private var store = LadStore()
     @StateObject private var profileSetup = ProfileSetupSession()
-    @StateObject private var purchases = AppPurchases.shared
     @StateObject private var personalProgress = PersonalProgressStore()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(L10n.languageKey) private var language = "system"
@@ -55,11 +54,7 @@ extension EnvironmentValues {
                 if phase == .active && store.state.requiresProfileSetup { profileSetup.retryRead() }
                 if phase == .active && !store.state.requiresProfileSetup {
                     store.refreshClock(); store.personalServicesForeground()
-                    Task {
-                        await purchases.refreshEntitlements()
-                        await purchases.refreshPurchaseAvailability()
-                        await store.refreshReferencePrices(announce: false)
-                    }
+                    Task { await store.refreshReferencePrices(announce: false) }
                 }
             }
             .onChange(of: store.state.phoneOwner?.id) { _, _ in recordForegroundVisit() }
@@ -67,15 +62,9 @@ extension EnvironmentValues {
                 guard !store.state.requiresProfileSetup else { return }
                 profileSetup.clear()
                 store.startPersonalServices()
-                await purchases.start()
                 await store.refreshCourseCatalog()
                 await store.installCoursePhotosIfNeeded()
                 await store.refreshReferencePrices(announce: false)
-            }
-            .onChange(of: purchases.catalogProof) { _, proof in
-                guard !store.state.requiresProfileSetup else { return }
-                if proof == nil { store.returnToFreeCatalog() }
-                Task { await store.refreshCourseCatalog() }
             }
         }
     }
@@ -143,7 +132,7 @@ struct AppShell: View {
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "paywall"] where args.contains("--screenshot-" + page) { return page }
+        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal"] where args.contains("--screenshot-" + page) { return page }
         #endif
         return nil
     }
@@ -171,7 +160,6 @@ struct AppShell: View {
                 else if screenshotPage == "progress", let owner = store.state.phoneOwner { PersonalProgressView(ownerID: owner.id) }
                 else if screenshotPage == "legal" { LegalDocumentView(page: .privacy) }
                 else if screenshotPage == "stats" { NutritionStatsView() }
-                else if screenshotPage == "paywall" { FullFamilySheet() }
                 else if screenshotPage == "meal" { RecipeDetailView(recipe: store.recipe(store.slot(store.currentDay, 2)), slot: store.slot(store.currentDay, 2)) }
                 else if let screenshotRecipe { RecipeDetailView(recipe: screenshotRecipe) }
                 else { TodayView() }
@@ -189,9 +177,6 @@ struct AppShell: View {
             }.tabItem { Label("Семья", systemImage: "person.2") }.tag(4)
         }
         .toolbarBackground(.visible, for: .tabBar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if selected == 2 { CatalogAdvertisement() }
-        }
         .toolbarBackground(Palette.canvas, for: .tabBar)
         .environment(\.openCatalogueTab) { selected = 2 }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in

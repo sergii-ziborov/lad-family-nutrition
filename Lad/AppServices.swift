@@ -40,16 +40,12 @@ enum LocalPersonalFile {
 }
 
 enum LegalPage: String, CaseIterable, Identifiable {
-    case terms, privacy, authors, sources, licenses
+    case terms, privacy, authors, sources
     var id: String { rawValue }
     var title: String {
-        L10n.text(["terms": "Условия использования", "privacy": "Конфиденциальность", "authors": "Авторам курсов", "sources": "Источники и поддержка", "licenses": "Лицензии библиотек"][rawValue]!)
+        L10n.text(["terms": "Условия использования", "privacy": "Конфиденциальность", "authors": "Авторам курсов", "sources": "Источники и поддержка"][rawValue]!)
     }
     func text(language: String) -> String {
-        if self == .licenses {
-            guard let url = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt", subdirectory: "Legal/third-party") else { return "" }
-            return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-        }
         guard ["en", "ru", "uk"].contains(language),
               let url = Bundle.main.url(forResource: rawValue, withExtension: "md", subdirectory: "Legal/" + language),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }

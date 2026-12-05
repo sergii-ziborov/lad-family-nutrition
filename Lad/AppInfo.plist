@@ -27,8 +27,4 @@
             <key>public.mime-type</key><string>application/vnd.ladlekin.profile-invitation+json</string>
         </dict>
     </dict></array>
-    <key>GADApplicationIdentifier</key><string>$(LAD_ADMOB_APP_ID)</string>
-    <key>GADDelayAppMeasurementInit</key><true/>
-    <key>LadAdMobBannerID</key><string>$(LAD_ADMOB_BANNER_ID)</string>
-    <key>SKAdNetworkItems</key><array><dict><key>SKAdNetworkIdentifier</key><string>cstr6suwn9.skadnetwork</string></dict></array>
 </dict></plist>

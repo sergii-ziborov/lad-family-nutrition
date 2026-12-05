@@ -28,30 +28,9 @@ struct LadCourse: Identifiable, Codable {
     var totalRecipeCount: Int? = nil
     /// Dishes whose photos ship with the app; the rest come with the photo pack.
     var starterRecipeIDs: [String]? = nil
-    /// Course dishes waiting for the photo pack: they stay valid in an existing
-    /// plan, but are not offered until the pack is downloaded.
-    var lockedRecipeIDs: [String]? = nil
-
-    var isStarterEdition: Bool { !(lockedRecipeIDs ?? []).isEmpty }
-    var fullRecipeCount: Int { recipeIDs.count + (lockedRecipeIDs ?? []).count }
-
-    /// The course limited to the dishes whose photos are in the app.
-    func starterEdition() -> LadCourse {
-        guard let starter = starterRecipeIDs, !starter.isEmpty else { return self }
-        let keep = Set(starter)
-        var copy = self
-        copy.recipeIDs = recipeIDs.filter(keep.contains)
-        copy.lockedRecipeIDs = recipeIDs.filter { !keep.contains($0) }
-        copy.breakfastRecipeIDs = breakfastRecipeIDs?.filter(keep.contains)
-        copy.suggestedPairs = suggestedPairs?.compactMap { pair in
-            guard keep.contains(pair.lunchRecipeID), pair.dinnerRecipeID.map(keep.contains) ?? true else { return nil }
-            var kept = pair
-            kept.breakfastRecipeIDs = pair.breakfastRecipeIDs?.filter(keep.contains)
-            kept.lunchExtraRecipeIDs = pair.lunchExtraRecipeIDs?.filter(keep.contains)
-            kept.dinnerExtraRecipeIDs = pair.dinnerExtraRecipeIDs?.filter(keep.contains)
-            return kept
-        }
-        return copy
+    var recipeIDsWithoutBundledPhotos: Set<String> {
+        guard let starterRecipeIDs else { return [] }
+        return Set(recipeIDs).subtracting(starterRecipeIDs)
     }
 
     var isCombinedDefaultMenu: Bool { planningStyle == "mediterranean-breakfast-weight-menu" }
@@ -75,13 +54,7 @@ struct LadCourse: Identifiable, Codable {
     var isFree: Bool { access == "free" }
     // Courses returned by the catalogue already passed its access filter.
     var availabilityLabel: String {
-        if isStarterEdition {
-            return L10n.format("В приложении %d из %d блюд", recipeIDs.count, fullRecipeCount)
-        }
-        if isCombinedDefaultMenu, let totalRecipeCount {
-            return recipeIDs.count < totalRecipeCount ? L10n.format("Бесплатно: %d блюд", recipeIDs.count) : L10n.text("Полный курс")
-        }
-        return L10n.text(isFree ? "Бесплатный" : "Доступен")
+        L10n.text(isCombinedDefaultMenu ? "Полный курс" : "Доступен")
     }
     var generalTimingRules: [CourseRule] {
         (rules ?? []).filter {
@@ -389,16 +362,22 @@ enum CourseCatalogAccess {
     private static let urlKey = "lad.catalogURL"
     static let defaultURL = "https://116.203.99.11"
     private struct BundledCourses: Decodable { let programs: [LadCourse] }
-    /// Shipped courses as offered right now: until the photo pack is installed,
-    /// only the starter dishes are picked for menus.
-    static var bundledCourses: [LadCourse] {
-        ContentPacks.isInstalled(ContentPacks.coursePhotos) ? bundledFullCourses : bundledFullCourses.map { $0.starterEdition() }
-    }
-    static var bundledFullCourses: [LadCourse] {
+    static let bundledCourses: [LadCourse] = {
         guard let url = Bundle.main.url(forResource: "public-recipes", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let bundle = try? JSONDecoder().decode(BundledCourses.self, from: data) else { return [] }
         return bundle.programs.filter { $0.status == "published" && $0.isFree }
+    }()
+
+    static func bundledCatalogue() throws -> CourseCatalogue {
+        let recipes = Recipe.launchRecipes
+        guard !bundledCourses.isEmpty, !recipes.isEmpty,
+              Set(bundledCourses.flatMap(\.recipeIDs)).isSubset(of: Set(recipes.map(\.id))) else {
+            throw PrivateCatalogError.invalidResponse
+        }
+        let cuisines = CuisinePacks.installed()
+        return CourseCatalogue(revision: "bundled-launch", courses: bundledCourses + cuisines.courses,
+                               recipes: recipes + cuisines.recipes)
     }
     static var savedURL: String? {
         UserDefaults.standard.string(forKey: urlKey) ?? PrivateRecipeAccess.savedURL ?? defaultURL
@@ -428,14 +407,13 @@ enum CourseCatalogAccess {
 
     static func fetchPublicImage(id: String) async throws -> UIImage {
         guard id.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil,
-              let base = await AppPurchases.shared.catalogBaseURL, let url = URL(string: base + "/v3/recipe-images/\(id)") else {
+              let base = savedURL, let url = URL(string: base + "/v3/recipe-images/\(id)") else {
             throw PrivateCatalogError.invalidURL
         }
         var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 15)
         request.setValue("image/jpeg", forHTTPHeaderField: "Accept")
-        if let proof = await AppPurchases.shared.catalogProof { request.setValue(proof, forHTTPHeaderField: "X-Lad-Transaction") }
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard await AppPurchases.shared.catalogBaseURL == base else { throw PrivateCatalogError.configurationChanged }
+        guard savedURL == base else { throw PrivateCatalogError.configurationChanged }
         guard let response = response as? HTTPURLResponse, response.statusCode == 200,
               data.count <= 1_500_000, data.starts(with: [0xff, 0xd8, 0xff]),
               let image = UIImage(data: data) else { throw PrivateCatalogError.invalidResponse }

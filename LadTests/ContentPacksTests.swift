@@ -93,34 +93,18 @@ final class ContentPacksTests: XCTestCase {
         XCTAssertNil(PackFile(url: url))
     }
 
-    func testStarterEditionOffersOnlyDishesWithPhotosInTheApp() throws {
-        let full = try XCTUnwrap(CourseCatalogAccess.bundledFullCourses.first(where: \.isCombinedDefaultMenu))
-        let starter = full.starterEdition()
-        let starterIDs = Set(try XCTUnwrap(full.starterRecipeIDs))
-        XCTAssertEqual(Set(starter.recipeIDs), starterIDs)
-        XCTAssertEqual(starter.fullRecipeCount, full.recipeIDs.count)
-        XCTAssertTrue(starter.isStarterEdition)
-        XCTAssertFalse(full.isStarterEdition)
-        XCTAssertTrue(CourseCatalogAccess.suggestionsAreValid(starter))
-        XCTAssertFalse(starter.suggestedPairs?.isEmpty ?? true)
-        XCTAssertTrue(Set(starter.breakfastRecipeIDs ?? []).isSubset(of: starterIDs))
-        for pair in starter.suggestedPairs ?? [] {
-            for id in [pair.lunchRecipeID] + (pair.dinnerRecipeID.map { [$0] } ?? []) + (pair.lunchExtraRecipeIDs ?? []) + (pair.dinnerExtraRecipeIDs ?? []) {
-                XCTAssertTrue(starterIDs.contains(id), id)
-            }
-        }
-    }
-
-    func testWeekMenuWithoutThePackUsesStarterDishes() throws {
+    func testMenuCanUseTheWholeCourseWithoutThePhotoPack() throws {
+        #if DEBUG
+        let previous = ContentPacks.courseInstalledOverride
         ContentPacks.courseInstalledOverride = false
-        defer { ContentPacks.courseInstalledOverride = true }
-        XCTAssertTrue(try XCTUnwrap(CourseCatalogAccess.bundledCourses.first).isStarterEdition)
-        let offered = Set(try XCTUnwrap(CourseCatalogAccess.bundledCourses.first).recipeIDs)
-        for week in 0..<6 {
-            for slot in DemoState.launchMenu(week: week, memberIDs: ["a"]) {
-                XCTAssertTrue(offered.contains(slot.recipeID), slot.recipeID)
-            }
-        }
+        defer { ContentPacks.courseInstalledOverride = previous }
+        #endif
+        let course = try XCTUnwrap(CourseCatalogAccess.bundledCourses.first)
+        let offered = Set(course.recipeIDs)
+        let used = Set((0..<6).flatMap { DemoState.launchMenu(week: $0, memberIDs: ["a"]).map(\.recipeID) })
+        XCTAssertEqual(offered.count, 199)
+        XCTAssertTrue(used.isSubset(of: offered))
+        XCTAssertFalse(used.isDisjoint(with: course.recipeIDsWithoutBundledPhotos))
     }
 
     func testPackTranslationsFillGapsOnly() {

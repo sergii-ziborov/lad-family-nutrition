@@ -586,7 +586,6 @@
 "В курсе пока нет доступных блюд." = "No dishes are available in this course yet.";
 "Программа больше не доступна в текущем каталоге." = "This program is no longer available in the current catalogue.";
 "Адрес каталога" = "Catalogue address";
-"Бесплатные курсы доступны без ключа. Закрытый доступ подключается отдельно в разделе рецептов." = "Free courses need no access key. Connect restricted access separately in Recipes.";
 "Обновить каталог" = "Refresh catalogue";
 "Загружено программ: %d" = "Programs loaded: %d";
 "Не подключено" = "Not connected";
@@ -1278,29 +1277,19 @@
 "Завтрак — свободный выбор" = "Breakfast is your choice";
 "На завтрак можно выбрать любое доступное блюдо, в том числе вне курса. Ограничения участников учитываются." = "Choose any available dish for breakfast, including dishes outside the course. Participants’ dietary restrictions still apply.";
 "Завтрак — свободный выбор из доступного каталога. Автоматически предлагаем блюда с тегом завтрака; обед и ужин подбираем из выбранных курсов. Изменения появятся после подтверждения." = "Choose breakfast freely from the available catalogue. Automatic suggestions use breakfast dishes; lunch and dinner use the selected courses. Changes appear after confirmation.";
-"Не удалось загрузить покупку. Попробуйте позже." = "Could not load the purchase. Try again later.";
-"Не удалось проверить покупку. Доступ не изменён." = "Could not verify the purchase. Access is unchanged.";
-"Покупка ожидает подтверждения." = "The purchase is awaiting approval.";
-"Покупка не завершена. Попробуйте ещё раз." = "The purchase was not completed. Please try again.";
-"Покупка полного курса не найдена для этого Apple Account." = "No full-course purchase was found for this Apple Account.";
-"Не удалось восстановить покупки. Попробуйте позже." = "Could not restore purchases. Try again later.";
 "Полный курс без рекламы" = "Full course without ads";
 "Бесплатно — 50 блюд с рекламой. Полный курс и отключение рекламы — одна разовая покупка." = "Free: 50 dishes with ads. One purchase unlocks the full course and removes ads.";
 "Покупка восстановлена" = "Purchase restored";
 "Загрузить полный курс" = "Download the full course";
 "Открыть полный курс за %@" = "Unlock the full course for %@";
 "Покупка пока недоступна. Бесплатное меню продолжает работать." = "Purchases are currently unavailable. Your free menu still works.";
-"Восстановить покупки" = "Restore purchases";
-"Настройки рекламной конфиденциальности" = "Ad privacy settings";
 "Реклама" = "Advertisement";
-"Бесплатно: %d блюд" = "Free: %d dishes";
 "Полный курс" = "Full course";
 "Блюдо не подходит для этого приёма пищи." = "This dish is not intended for this meal.";
 "Выберите средиземноморский завтрак. Обеды и ужины сохраняют назначение из домашнего курса." = "Choose a Mediterranean breakfast. Lunches and dinners keep their source meal roles.";
 "Завтраки — из средиземноморской кухни, обеды и ужины — из меню курса с сохранением их назначения, порций и сочетаний. Изменения появятся после подтверждения." = "Breakfasts come from Mediterranean cuisine; lunches and dinners retain the course’s meal roles, portions and pairings. Changes appear after confirmation.";
 "Обеды и ужины сохраняют назначение из источника. Часы курса рекомендательные; личное время приёмов не меняется." = "Lunches and dinners keep their source meal roles. Course times are suggestions; your personal meal times stay unchanged.";
 "Средиземноморские завтраки и лёгкое меню" = "Mediterranean breakfasts and lighter meals";
-"Бесплатный каталог офлайн" = "Free offline catalogue";
 "Рекомендуемые часы курса" = "Suggested course times";
 "Крайний ориентир источника: %@" = "Latest source guideline: %@";
 "Покупка подтверждена" = "Purchase verified";
@@ -1516,7 +1505,6 @@
 "Ключ доступа можно отозвать. Уже сохранённые копии рецептов останутся у получателя." = "Access keys can be revoked. Copies already saved remain with the recipient.";
 "50 блюд бесплатно. Полный курс без рекламы — разовая покупка." = "50 free dishes. Unlock the full course without ads with one purchase.";
 "Полный курс уже в приложении." = "The full course is already in the app.";
-"Покупка пока недоступна." = "Purchase is currently unavailable.";
 "Стоимость блюда — за использованное количество." = "Dish cost covers the quantity used.";
 
 // Regional reference prices and shared brand.
@@ -1581,7 +1569,6 @@
 "Выход: %@ порции" = "Yield: %@ servings";
 "Блюда курса" = "Course dishes";
 
-"Лицензии библиотек" = "Library licenses";
 "Категория источника" = "Source category";
 "Условия использования данных" = "Data reuse terms";
 
@@ -2913,28 +2900,15 @@
 
 /* Full family purchase and drinks in water, 2 December 2026 */
 "Напитки с едой: %@" = "Drinks with meals: %@";
-"Ladlekin для всей семьи" = "Ladlekin for the whole family";
-"Покупка подтверждена. Семья любого размера." = "Purchase confirmed. A family of any size.";
-"Вы с нами с первой версии — полная версия ваша бесплатно." = "You have been with us since the first version, so the full version is yours for free.";
-"Бесплатно — семья до %d человек. Разовая покупка снимает ограничение: меню, порции, покупки и статистика для каждого. Без подписки." = "Free for a family of up to %d people. A one-time purchase removes the limit: menus, portions, shopping and statistics for everyone. No subscription.";
-"Открыть за %@" = "Unlock for %@";
-"Готовим на всю семью" = "Cooking for the whole family";
-"Свою порцию каждому, сколько бы вас ни было" = "A portion for each person, however many of you there are";
-"Покупки и стоимость меню на всю семью" = "Shopping and menu costs for the whole family";
-"Дневник, вода и итог недели для каждого" = "Diary, water and week in review for everyone";
-"Один раз и навсегда, без подписки" = "Pay once, keep it forever, no subscription";
 
 /* Diary, downloads and cuisines (1.0.2) */
 "%d ккал" = "%d kcal";
-"В меню останутся блюда, которые есть в приложении. Скачать курс снова можно в любой момент." = "Your menu keeps the dishes that come with the app. You can download the course again at any time.";
-"В приложении %d из %d блюд" = "%d of %d dishes in the app";
 "Весь дневник и отчёты" = "Full diary and reports";
 "Действия: %@" = "Actions: %@";
 "Дневник" = "Diary";
 "Добавить ещё блюдо" = "Add another dish";
 "Другие кухни" = "Other cuisines";
 "Ещё" = "More";
-"Ещё блюд с фото: %d. После загрузки всё работает без интернета." = "More dishes with photos: %d. Once downloaded, everything works offline.";
 "Её блюда уйдут из каталога и из будущего меню. Съеденное останется в дневнике." = "Its dishes leave the catalogue and future menus. What you have eaten stays in the diary.";
 "Заменить блюдо" = "Replace dish";
 "Записать, что съел" = "Log what I ate";
@@ -2948,14 +2922,9 @@
 "Рецепт по материалам «%@» — Викиучебник, авторы Викиучебника. Лицензия %@. Текст адаптирован и переведён." = "Recipe based on “%@” from Wikibooks, by Wikibooks contributors. Licence %@. Text adapted and translated.";
 "Сервер не ответил. Проверьте интернет и попробуйте ещё раз." = "The server didn't respond. Check your connection and try again.";
 "Скачать · %@" = "Download · %@";
-"Скачать весь курс" = "Download the full course";
-"Скачать весь курс · %@" = "Download the full course · %@";
-"Скачиваем курс… %d%%" = "Downloading the course… %d%%";
 "Съедено сегодня" = "Eaten today";
 "Удалить кухню с телефона" = "Remove cuisine from this phone";
 "Удалить кухню?" = "Remove this cuisine?";
-"Удалить скачанный курс" = "Remove downloaded course";
-"Удалить скачанный курс?" = "Remove the downloaded course?";
 "Файл скачался с ошибкой. Попробуйте ещё раз." = "The download was damaged. Please try again.";
 "из ~%d ккал" = "of ~%d kcal";
 "пропущен" = "skipped";
@@ -3306,4 +3275,12 @@
 "Отметки за месяц · %d" = "Check-ins this month · %d";
 "Состав семьи" = "Family profiles";
 "Профили · %d" = "Profiles · %d";
-"Покупки восстановлены." = "Purchases restored.";
+"Каталог доступен офлайн" = "Catalogue available offline";
+"Скачиваем фото… %d%%" = "Downloading photos… %d%%";
+"Скачать фото курса · %@" = "Download course photos · %@";
+"Скачать фото курса" = "Download course photos";
+"Скачанные фото будут доступны без интернета." = "Downloaded photos are available offline.";
+"Удалить скачанные фото" = "Remove downloaded photos";
+"Удалить скачанные фото?" = "Remove downloaded photos?";
+"Освободится место на iPhone. Фото можно скачать снова." = "Free up space on your iPhone. You can download the photos again.";
+"Курсы приложения доступны офлайн. Закрытый каталог пилота подключается отдельно в разделе рецептов." = "App courses are available offline. The private pilot catalogue is managed separately under Recipes.";

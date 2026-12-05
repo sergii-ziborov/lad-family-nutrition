@@ -62,9 +62,15 @@ final class FamilyMealTests: XCTestCase {
         XCTAssertEqual(store.water(day: 0, memberID: "mila"), 0, "only the person who drank")
     }
 
-    func testFamilySizeLimitAndEarlyUsers() {
-        XCTAssertEqual(AppPurchases.freeFamilySize, DemoState.initial().members.count, "the starting family fits the free version")
-        XCTAssertGreaterThanOrEqual(AppPurchases.lastFreeBuild, 32, "everyone who installed 1.0.0 keeps the full app")
+    @MainActor
+    func testFamilyProfilesAreNotLimitedByTheOldInAppPurchase() {
+        let store = LadStore()
+        store.state = .initial()
+        let original = store.state.members
+        for name in ["Morgan", "Sam", "Casey", "Alex"] { store.addMember(name) }
+        XCTAssertEqual(store.state.members.count, original.count + 4)
+        XCTAssertEqual(Array(store.state.members.prefix(original.count)), original)
+        XCTAssertEqual(Set(store.state.members.map(\.id)).count, store.state.members.count)
     }
 
     func testWaterGoalFollowsAgeAndSex() {

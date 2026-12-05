@@ -16,9 +16,9 @@ Nutrition figures are reference estimates based on recognised ingredient data, a
 
 Recipe illustrations show the idea of a dish and do not certify the finished plate. Quantities in a recipe are the amounts to cook; check the package when a product varies by brand. Do not copy or resell protected course text, images or software without the rights holder's permission. Your own personal records remain yours. Authors retain rights to their original materials subject to their separate publishing agreement.
 
-## Purchases and authors
+## App purchase
 
-The app includes the full course of 199 dishes, and it works offline. Advertising is off. A family of up to 3 people uses the app for free. The one-time purchase "Ladlekin for the whole family" removes the limit on the number of people; there is no subscription. Anyone who installed the app before the purchase existed gets the full version for free. The price in your currency and access scope are shown before Apple purchase confirmation. Purchases can be restored with the same Apple Account. Apple payment and refund rules apply; a refund or revocation ends paid access. Third-party creator course sales and automatic author royalties are a separate programme that has not launched.
+From version 1.0.5, a single App Store purchase includes all family profiles and the 199-recipe course. Recipes work offline. Extra recipe photos are available as an optional download. People who already have Ladlekin keep access when they update. Prices, payments and refunds are handled by Apple. The app has no subscriptions, advertising or in-app purchases.
 
 ## Your data and exports
 

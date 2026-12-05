@@ -14,10 +14,7 @@
 		094B0556466CE826B895AA77 /* FoodDiaryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4473FB7A9B8ABCD1663F56 /* FoodDiaryViews.swift */; };
 		0E7EBB7D4AAFDA25C924E45D /* StoreProductSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FD770D90E7F8C7293D26A6 /* StoreProductSearch.swift */; };
 		1BB4AEEB4068248D1A499186 /* CourseExpansionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA916D17F8E7246FEE8B8C6 /* CourseExpansionTests.swift */; };
-		1D685EA7F0217D8CBD3636B2 /* CommerceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37892FD6C1AF2D2F099BAF27 /* CommerceTests.swift */; };
-		1F2A0EFC37F48CB393EB7AEA /* Advertising.swift in Sources */ = {isa = PBXBuildFile; fileRef = 613821ED751F143FE3B73041 /* Advertising.swift */; };
 		2E620E024BB781532A7F4A7A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 26F70F485EF1B507DCC10031 /* InfoPlist.strings */; };
-		2F8C53EAEA0AC28E551EA3C6 /* Lad.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 5A1FE91D0BD8A906122E2C16 /* Lad.storekit */; };
 		2FF06795B1977EC61FD28086 /* IngredientCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0199C07ED4E6686817A5060A /* IngredientCatalog.swift */; };
 		3557F330F6C4801617F4D406 /* Legal in Resources */ = {isa = PBXBuildFile; fileRef = 7663C6EBA55F31E0816CD9EF /* Legal */; };
 		3867D625359E3D58C3EE5019 /* ReferencePricesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FADD2AD44E8589E2D358E2E /* ReferencePricesTests.swift */; };
@@ -26,7 +23,6 @@
 		3E17D89B4C77A8D209A4298A /* EditorialCourseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1476C97C7129FAD7AADA4D91 /* EditorialCourseTests.swift */; };
 		3FCBA5EA08AD55CC6EDD7916 /* PrivateRecipes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771AFA1CAE7FFB760A4E4047 /* PrivateRecipes.swift */; };
 		42F284F32C30A5B8FE9A6D42 /* FamilyMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D5D60B5CECD4D1159BB235 /* FamilyMealTests.swift */; };
-		45BEB34B158971F4D9D5792D /* Commerce.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */; };
 		4761909DCB6B41AC1A9ECA5F /* MenuVarietyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */; };
 		4966402423B24652F252167F /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = B028926E435194A5F318F249 /* Fixtures */; };
 		49E102C048FC36EB6BB8D933 /* StoreProductSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 381173086254493D54167575 /* StoreProductSearchTests.swift */; };
@@ -39,10 +35,10 @@
 		61E3A08A47218F8692B7B117 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B5FEDF2079982A77F11FE7 /* Models.swift */; };
 		64C68CBE4A472FB69D037E16 /* WaterBalance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B8390BED154DCA65066DE45 /* WaterBalance.swift */; };
 		65344FDD23EBA6EED927EA1C /* PlanningCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4623EF829C48DC96B4A68E91 /* PlanningCore.swift */; };
-		6563F70710A07EEC6DE14255 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = F3FD67CA0AE4421759F5A5AB /* GoogleMobileAds */; };
 		66008C0E3A772DAFF0BECB40 /* CookingStepsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108D0040AEA1E0F698040F85 /* CookingStepsTests.swift */; };
 		6701D9E68DA0409E358B9494 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 30D7B3F16164271BDB590DDD /* Assets.xcassets */; };
 		69F0F75935F50E449A50EE90 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1781618B8D2C648D0C027B20 /* PrivacyInfo.xcprivacy */; };
+		6B312094FBECB36FF994C00F /* DistributionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23B6D7CBBBEB486881C67F08 /* DistributionTests.swift */; };
 		776B9477DC1B3C83535CCE56 /* NutrientEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07033D02F5FBD76ACE5B68AB /* NutrientEstimator.swift */; };
 		888F73A875A85EC5C2EDB00F /* BodyMeasurements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2355F2CA77F47CBE0F22C64D /* BodyMeasurements.swift */; };
 		8CED400ADD7CEA61C66826D0 /* ProgressPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45BAC13F9732696D67C315E4 /* ProgressPhotos.swift */; };
@@ -70,11 +66,9 @@
 		EB077033BEBE71044EC51477 /* ProfileSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE5B39D84E4A75859094912 /* ProfileSetup.swift */; };
 		ECB0A3B74CE50E57CA99272E /* CookingTimers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A08240CB014CF6367312AA5 /* CookingTimers.swift */; };
 		EE8150432E84C48B12B03FE6 /* starter-photos.lpk in Resources */ = {isa = PBXBuildFile; fileRef = 5CC898CB0882E71DA53B96FB /* starter-photos.lpk */; };
-		F23BF2C914385F175E3F90F9 /* Lad.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 5A1FE91D0BD8A906122E2C16 /* Lad.storekit */; };
 		F6DD3F6B69456FD48AA0B06B /* MeasurementDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7419693F642DC8D8DA5BD2 /* MeasurementDiagram.swift */; };
 		F877A76BBB7A6608615989B6 /* HouseholdViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91D72C869EFC096975D43A1F /* HouseholdViews.swift */; };
 		FA5AD9C7F474F53B77C7FF17 /* CourseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5408DB369F6A1C5F1BA97334 /* CourseCatalog.swift */; };
-		FBCCC8176E82AE4F56A6F43C /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = 773B5DDDC97C74CF183BE322 /* GoogleUserMessagingPlatform */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -100,13 +94,13 @@
 		1781618B8D2C648D0C027B20 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1863A58CF1729F79EB8D5BC9 /* ContentPacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPacks.swift; sourceTree = "<group>"; };
 		2355F2CA77F47CBE0F22C64D /* BodyMeasurements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyMeasurements.swift; sourceTree = "<group>"; };
+		23B6D7CBBBEB486881C67F08 /* DistributionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistributionTests.swift; sourceTree = "<group>"; };
 		245F88EED09A0C0CD765AF55 /* CookingTimersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingTimersTests.swift; sourceTree = "<group>"; };
 		28AF44BB2D360B50E9687D34 /* ShoppingBudgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingBudgetViews.swift; sourceTree = "<group>"; };
 		2B6D9C7BD4E2D5B345F2BC1D /* NutritionStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStats.swift; sourceTree = "<group>"; };
 		2E76DE52A0AA7239F4510F82 /* ingredient-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ingredient-catalog.json"; sourceTree = "<group>"; };
 		2EA335052A0B3BDEE34B2A4B /* IngredientViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientViews.swift; sourceTree = "<group>"; };
 		30D7B3F16164271BDB590DDD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		37892FD6C1AF2D2F099BAF27 /* CommerceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommerceTests.swift; sourceTree = "<group>"; };
 		381173086254493D54167575 /* StoreProductSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreProductSearchTests.swift; sourceTree = "<group>"; };
 		3EC9B287E7DAFD2026279AA0 /* PlanningCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningCoreTests.swift; sourceTree = "<group>"; };
 		3FADD2AD44E8589E2D358E2E /* ReferencePricesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferencePricesTests.swift; sourceTree = "<group>"; };
@@ -118,11 +112,9 @@
 		4CA7FDB345BECE189CBF9B51 /* CookingStepViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingStepViews.swift; sourceTree = "<group>"; };
 		5408DB369F6A1C5F1BA97334 /* CourseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseCatalog.swift; sourceTree = "<group>"; };
 		55F050FE7C9068806AC41BE6 /* PantryShoppingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryShoppingViews.swift; sourceTree = "<group>"; };
-		5A1FE91D0BD8A906122E2C16 /* Lad.storekit */ = {isa = PBXFileReference; path = Lad.storekit; sourceTree = "<group>"; };
 		5AC9E614630DB58098F2F540 /* FamilyPhoneInvite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyPhoneInvite.swift; sourceTree = "<group>"; };
 		5CC898CB0882E71DA53B96FB /* starter-photos.lpk */ = {isa = PBXFileReference; path = "starter-photos.lpk"; sourceTree = "<group>"; };
 		610256C05D06A5C77672CF5A /* AppStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppStore.entitlements; sourceTree = "<group>"; };
-		613821ED751F143FE3B73041 /* Advertising.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Advertising.swift; sourceTree = "<group>"; };
 		664BDCCFF0560226A6D76698 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		66658A030041B649EF324DEE /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		67D04208055407CF79D4E177 /* OptionalSnack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionalSnack.swift; sourceTree = "<group>"; };
@@ -157,24 +149,11 @@
 		D95D663E9AA4C07946640D84 /* CoursesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesView.swift; sourceTree = "<group>"; };
 		DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuVarietyTests.swift; sourceTree = "<group>"; };
 		E2319B61F84FF6001AF38B22 /* CookingSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingSteps.swift; sourceTree = "<group>"; };
-		E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commerce.swift; sourceTree = "<group>"; };
 		E9C2404FFDF70A6599807DC5 /* ContentPacksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPacksTests.swift; sourceTree = "<group>"; };
 		ECED4D806305B96F8CAA4D56 /* DishVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DishVoice.swift; sourceTree = "<group>"; };
 		F93FD8121B0022D8285CA6D1 /* legacy-recipes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "legacy-recipes.json"; sourceTree = "<group>"; };
 		F991702CECE230C6ECE76827 /* FoodDiary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodDiary.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		A8B6E635352B30ECEBA1C480 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				6563F70710A07EEC6DE14255 /* GoogleMobileAds in Frameworks */,
-				FBCCC8176E82AE4F56A6F43C /* GoogleUserMessagingPlatform in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		8BF6080FC17AAE4EB2BFCE46 /* Products */ = {
@@ -189,14 +168,13 @@
 		ACF0F24232FC3EFEBEC187D0 /* LadTests */ = {
 			isa = PBXGroup;
 			children = (
-				37892FD6C1AF2D2F099BAF27 /* CommerceTests.swift */,
 				E9C2404FFDF70A6599807DC5 /* ContentPacksTests.swift */,
 				108D0040AEA1E0F698040F85 /* CookingStepsTests.swift */,
 				245F88EED09A0C0CD765AF55 /* CookingTimersTests.swift */,
 				8CA916D17F8E7246FEE8B8C6 /* CourseExpansionTests.swift */,
+				23B6D7CBBBEB486881C67F08 /* DistributionTests.swift */,
 				1476C97C7129FAD7AADA4D91 /* EditorialCourseTests.swift */,
 				B5D5D60B5CECD4D1159BB235 /* FamilyMealTests.swift */,
-				5A1FE91D0BD8A906122E2C16 /* Lad.storekit */,
 				DF1E75F61A422BD6F366257F /* MenuVarietyTests.swift */,
 				01387F83246E23C95F0A79C1 /* PersonalProgressTests.swift */,
 				3EC9B287E7DAFD2026279AA0 /* PlanningCoreTests.swift */,
@@ -221,13 +199,11 @@
 		FFD200B0B48694B2D546C967 /* Lad */ = {
 			isa = PBXGroup;
 			children = (
-				613821ED751F143FE3B73041 /* Advertising.swift */,
 				91C2103A6A17232EB2CD70BE /* AppInfo.plist */,
 				87DFF771723B5CA0622F309D /* AppServices.swift */,
 				610256C05D06A5C77672CF5A /* AppStore.entitlements */,
 				2355F2CA77F47CBE0F22C64D /* BodyMeasurements.swift */,
 				0E5F7DDCF85BA23B48B32984 /* BodyMeasurementsView.swift */,
-				E5E6EFA7DBBA654A43C9EA4E /* Commerce.swift */,
 				1863A58CF1729F79EB8D5BC9 /* ContentPacks.swift */,
 				E2319B61F84FF6001AF38B22 /* CookingSteps.swift */,
 				4CA7FDB345BECE189CBF9B51 /* CookingStepViews.swift */,
@@ -286,7 +262,6 @@
 			buildPhases = (
 				B2A1BE1DE539067F9F7BA763 /* Sources */,
 				E9DAFEB4D9EE186DB1BE129A /* Resources */,
-				A8B6E635352B30ECEBA1C480 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -294,8 +269,6 @@
 			);
 			name = Lad;
 			packageProductDependencies = (
-				F3FD67CA0AE4421759F5A5AB /* GoogleMobileAds */,
-				773B5DDDC97C74CF183BE322 /* GoogleUserMessagingPlatform */,
 			);
 			productName = Lad;
 			productReference = 42EED19FD4008AC9B3F23923 /* Lad.app */;
@@ -332,7 +305,6 @@
 					5FCFCB0DA48985BE4894A3B7 = {
 						DevelopmentTeam = XMS5ZC28UJ;
 						ProvisioningStyle = Automatic;
-						SystemCapabilities = "[\"com.apple.InAppPurchase\": [\"enabled\": 1]]";
 					};
 				};
 			};
@@ -347,10 +319,6 @@
 			);
 			mainGroup = E86CCDE5754D9A142D7F3027;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				92F67AA7A2DF7D77B919A81E /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
-				04BE94A6ACFDB3F891AAA018 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8BF6080FC17AAE4EB2BFCE46 /* Products */;
 			projectDirPath = "";
@@ -368,7 +336,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				4966402423B24652F252167F /* Fixtures in Resources */,
-				2F8C53EAEA0AC28E551EA3C6 /* Lad.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -378,7 +345,6 @@
 			files = (
 				6701D9E68DA0409E358B9494 /* Assets.xcassets in Resources */,
 				2E620E024BB781532A7F4A7A /* InfoPlist.strings in Resources */,
-				F23BF2C914385F175E3F90F9 /* Lad.storekit in Resources */,
 				3557F330F6C4801617F4D406 /* Legal in Resources */,
 				CA31139AE4904F5F0D7041B9 /* Localizable.strings in Resources */,
 				69F0F75935F50E449A50EE90 /* PrivacyInfo.xcprivacy in Resources */,
@@ -399,11 +365,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1F2A0EFC37F48CB393EB7AEA /* Advertising.swift in Sources */,
 				E247B536367EB9F5019D8F1D /* AppServices.swift in Sources */,
 				888F73A875A85EC5C2EDB00F /* BodyMeasurements.swift in Sources */,
 				A5F85CB157067B9029D8F13D /* BodyMeasurementsView.swift in Sources */,
-				45BEB34B158971F4D9D5792D /* Commerce.swift in Sources */,
 				ABDEB0A96C96495D2DD88909 /* ContentPacks.swift in Sources */,
 				932564B69CF223E8E3DDCAED /* CookingStepViews.swift in Sources */,
 				A8F29440ABE7BDC0310448AF /* CookingSteps.swift in Sources */,
@@ -445,11 +409,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1D685EA7F0217D8CBD3636B2 /* CommerceTests.swift in Sources */,
 				08FA513A6BAB9CFF94A491AD /* ContentPacksTests.swift in Sources */,
 				66008C0E3A772DAFF0BECB40 /* CookingStepsTests.swift in Sources */,
 				B776F278AB74EF322F38636C /* CookingTimersTests.swift in Sources */,
 				1BB4AEEB4068248D1A499186 /* CourseExpansionTests.swift in Sources */,
+				6B312094FBECB36FF994C00F /* DistributionTests.swift in Sources */,
 				3E17D89B4C77A8D209A4298A /* EditorialCourseTests.swift in Sources */,
 				42F284F32C30A5B8FE9A6D42 /* FamilyMealTests.swift in Sources */,
 				4761909DCB6B41AC1A9ECA5F /* MenuVarietyTests.swift in Sources */,
@@ -545,7 +509,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 53;
+				CURRENT_PROJECT_VERSION = 54;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -592,8 +556,6 @@
 				DEVELOPMENT_TEAM = XMS5ZC28UJ;
 				ICLOUD_CONTAINER_ENVIRONMENT = Development;
 				INFOPLIST_FILE = Lad/AppInfo.plist;
-				LAD_ADMOB_APP_ID = "ca-app-pub-3940256099942544~1458002511";
-				LAD_ADMOB_BANNER_ID = "ca-app-pub-3940256099942544/2435281174";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -613,13 +575,10 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = XMS5ZC28UJ;
 				EXCLUDED_SOURCE_FILE_NAMES = (
-					Lad.storekit,
 					"legacy-recipes.json",
 				);
 				ICLOUD_CONTAINER_ENVIRONMENT = Production;
 				INFOPLIST_FILE = Lad/AppInfo.plist;
-				LAD_ADMOB_APP_ID = "ca-app-pub-3940256099942544~1458002511";
-				LAD_ADMOB_BANNER_ID = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -681,7 +640,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 53;
+				CURRENT_PROJECT_VERSION = 54;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -742,38 +701,6 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		04BE94A6ACFDB3F891AAA018 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git";
-			requirement = {
-				kind = exactVersion;
-				version = 3.1.0;
-			};
-		};
-		92F67AA7A2DF7D77B919A81E /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
-			requirement = {
-				kind = exactVersion;
-				version = 13.11.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		773B5DDDC97C74CF183BE322 /* GoogleUserMessagingPlatform */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 04BE94A6ACFDB3F891AAA018 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
-			productName = GoogleUserMessagingPlatform;
-		};
-		F3FD67CA0AE4421759F5A5AB /* GoogleMobileAds */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 92F67AA7A2DF7D77B919A81E /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
-			productName = GoogleMobileAds;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = DEC8D4483A9F6D5DC16DD624 /* Project object */;
 }

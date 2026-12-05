@@ -102,23 +102,17 @@ private struct FamilyDocumentLink: ButtonStyle {
 
 struct FamilyProfilesView: View {
     @EnvironmentObject private var store: LadStore
-    @ObservedObject private var purchases = AppPurchases.shared
     let openInvitation: (URL) -> Void
     @State private var newName = ""
     @State private var selectedPerson: FamilyMember?
     @State private var showAdd = false
-    @State private var showFullFamily = false
     @State private var showInviteImporter = false
-    @State private var restoreResult: String?
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Button {
-                        if purchases.unlocked || store.state.members.count < AppPurchases.freeFamilySize { showAdd = true }
-                        else { showFullFamily = true }
-                    } label: {
+                    Button { showAdd = true } label: {
                         profileAction("Добавить человека", icon: "plus.circle.fill")
                     }
                     Divider().padding(.leading, 54)
@@ -136,25 +130,10 @@ struct FamilyProfilesView: View {
         }.background(Palette.canvas.ignoresSafeArea())
             .navigationTitle("Состав семьи")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Восстановить покупки", systemImage: "arrow.clockwise") {
-                            Task {
-                                await purchases.restore()
-                                restoreResult = purchases.message ?? L10n.text("Покупки восстановлены.")
-                            }
-                        }.disabled(purchases.isBusy)
-                    } label: {
-                        Image(systemName: "ellipsis.circle").accessibilityLabel(L10n.text("Покупки"))
-                    }
-                }
-            }
             .fileImporter(isPresented: $showInviteImporter, allowedContentTypes: [FamilyPhoneInvite.fileType]) { result in
                 if case .success(let url) = result { openInvitation(url) }
             }
             .sheet(item: $selectedPerson) { member in MemberEditor(member: member) }
-            .sheet(isPresented: $showFullFamily) { FullFamilySheet() }
             .alert("Новый профиль", isPresented: $showAdd) {
                 TextField("Имя", text: $newName)
                 Button("Добавить") {
@@ -164,12 +143,6 @@ struct FamilyProfilesView: View {
                 }
                 Button("Отмена", role: .cancel) { newName = "" }
             } message: { Text("Его участие в меню можно отметить отдельно для каждого приёма пищи.") }
-            .alert("Восстановить покупки", isPresented: Binding(
-                get: { restoreResult != nil },
-                set: { if !$0 { restoreResult = nil } }
-            )) {
-                Button("Готово", role: .cancel) { restoreResult = nil }
-            } message: { Text(restoreResult ?? "") }
     }
 
     private func profileAction(_ title: String, icon: String) -> some View {
@@ -241,7 +214,6 @@ struct LanguageSettingsSheet: View {
     @AppStorage(PersonalSettings.iCloud) private var cloud = false
     @State private var notificationBusy = false
     @State private var showDocuments = false
-    @ObservedObject private var advertising = AdvertisingService.shared
     var body: some View {
         NavigationStack {
             Form {
@@ -335,11 +307,6 @@ struct LanguageSettingsSheet: View {
                 Section {
                     Button { showDocuments = true } label: {
                         Label("О приложении", systemImage: "doc.text")
-                    }
-                }
-                if advertising.privacyOptionsRequired {
-                    Section {
-                        Button("Настройки рекламной конфиденциальности") { Task { await advertising.privacyOptions() } }
                     }
                 }
             }

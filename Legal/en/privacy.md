@@ -20,7 +20,7 @@ Opening and refreshing the public catalogue downloads course text and illustrati
 
 ## Notifications and sharing
 
-Reminders require your permission and can be turned off in settings. Lock-screen notifications do not show food names, calories or health measurements. The free edition may display non-personalized Google AdMob ads in the catalogue. The SDK may process an IP address, technical device information and ad impression or interaction events. Ladlekin does not send weight, height, allergies, goals, diary entries or selected dishes to the advertising SDK, and does not request cross-app tracking. A consent form is shown when required; ad privacy options are available in settings. The purchase disables advertising. Google privacy policy: https://policies.google.com/privacy. Purchase verification sends a signed Apple transaction to the catalogue server, without personal diary records or payment details. Recipe photos in the catalogue are illustrations of the dish. CSV export happens only when you choose a recipient in the system share sheet. Once shared, that recipient controls its copy under its own policy.
+Reminders require your permission and can be turned off in settings. Lock-screen notifications omit food names, calories and measurements. The purchase of the app is handled by Apple. Ladlekin does not receive your payment details. Version 1.0.5 uses no advertising SDK or cross-app tracking. Recipe photos in the catalogue are illustrations. CSV export starts when you choose a recipient in the system share sheet.
 
 An invitation file contains the chosen profile’s name or nickname and an invitation identifier. You choose who receives the file. The invitation carries no measurements, diary data or menus.
 

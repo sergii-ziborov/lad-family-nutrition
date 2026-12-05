@@ -271,7 +271,7 @@ final class ContentPacks: ObservableObject {
     nonisolated static func infoURL(_ id: String) -> URL? { directory?.appendingPathComponent(id + ".json") }
 
     #if DEBUG
-    /// Unit tests see the full course unless a test asks for the starter one.
+    /// Lets tests control photo availability without installing a pack.
     nonisolated(unsafe) static var courseInstalledOverride: Bool? = NSClassFromString("XCTestCase") != nil ? true : nil
     #endif
 
@@ -420,8 +420,7 @@ extension LadStore {
         if updated { await refreshCourseCatalog() }
     }
 
-    /// Menus planned before photos became a download keep their pictures: the
-    /// pack is fetched for them as soon as the app starts.
+    /// A plan can use the bundled recipes before their photo pack arrives.
     func installCoursePhotosIfNeeded() async {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -437,8 +436,8 @@ extension LadStore {
         #endif
         await updateInstalledPacks()
         guard !ContentPacks.isInstalled(ContentPacks.coursePhotos) else { return }
-        let locked = Set(courses.flatMap { $0.lockedRecipeIDs ?? [] })
-        guard !locked.isEmpty, state.slots.contains(where: { $0.allRecipeIDs.contains(where: locked.contains) }) else { return }
+        let withoutPhotos = Set(courses.flatMap(\.recipeIDsWithoutBundledPhotos))
+        guard state.slots.contains(where: { $0.allRecipeIDs.contains(where: withoutPhotos.contains) }) else { return }
         await installPack(ContentPacks.coursePhotos)
     }
 }

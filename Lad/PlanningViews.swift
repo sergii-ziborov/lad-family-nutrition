@@ -542,8 +542,9 @@ struct RecipesView: View {
                 }.contentMargins(.trailing, 21)
                 SectionHeading(title: "Блюда курса",
                                trailing: L10n.format("%d БЛЮДА", results.count))
-                if let starter = store.courses.first(where: \.isStarterEdition) {
-                    CoursePackControl(course: starter)
+                if !ContentPacks.isInstalled(ContentPacks.coursePhotos),
+                   let course = store.courses.first(where: \.isCombinedDefaultMenu) {
+                    CoursePackControl(course: course)
                         .padding(14).background(.white, in: RoundedRectangle(cornerRadius: 18))
                 }
                 ForEach(Array(results.prefix(visibleCount))) { recipe in

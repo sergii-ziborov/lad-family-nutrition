@@ -34,12 +34,8 @@ end
 errors << 'Legal resources missing from Xcode project' unless project.include?('/* Legal in Resources */')
 release_exclusions = project.scan(/EXCLUDED_SOURCE_FILE_NAMES\s*=\s*(\([^;]*\)|[^;]+);/m).flatten.join("\n")
 errors << 'Legacy recipe bodies must be excluded from Release resources' unless release_exclusions.include?('legacy-recipes.json')
+errors << 'Unexpected advertising or StoreKit test configuration in the project' if project.match?(/GoogleMobileAds|GoogleUserMessagingPlatform|Lad\.storekit/)
 unless ARGV.include?('--content-only')
-  unless config['adMobAppId'].to_s.match?(/\Aca-app-pub-\d+~\d+\z/) &&
-         config['adMobBannerId'].to_s.match?(/\Aca-app-pub-\d+\/\d+\z/) &&
-         !config['adMobAppId'].include?('3940256099942544')
-    errors << 'Configure publisher AdMob app/banner IDs before publishing; the beta SDK identifier is for testing only.'
-  end
   %w[publisherLegalName copyrightHolder].each do |key|
     errors << "Required publisher decision: #{key}" unless config[key].is_a?(String) && !config[key].strip.empty?
   end

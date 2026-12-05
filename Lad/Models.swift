@@ -723,7 +723,6 @@ struct DemoState: Codable {
     /// different parts of the list and the whole course comes round in a few weeks.
     static func launchMenu(week: Int, memberIDs: [String]) -> [MealSlot] {
         let course = CourseCatalogAccess.bundledCourses.first
-        // Only dishes the app can show: without the photo pack, the starter menu.
         let offered = Set(course?.recipeIDs ?? Recipe.launchRecipes.map(\.id))
         let mains = Recipe.launchRecipes.filter { !$0.isCourseSide && offered.contains($0.id) }
         let breakfast = mains.filter { $0.mealKinds.contains(0) }.map(\.id)
@@ -944,7 +943,7 @@ struct AvoidedRecipe: Equatable {
     @Published private(set) var privateRecipes: [Recipe] = [] { didSet { recipeSourceRevision &+= 1 } }
     @Published private(set) var catalogueRecipes: [Recipe] = [] { didSet { recipeSourceRevision &+= 1 } }
     @Published private(set) var courses: [LadCourse] = CourseCatalogAccess.bundledCourses { didSet { recipeSourceRevision &+= 1 } }
-    @Published private(set) var courseCatalogStatus: String = "Бесплатный каталог офлайн"
+    @Published private(set) var courseCatalogStatus: String = "Каталог доступен офлайн"
     @Published private(set) var privateCatalogStatus: String = "Не подключён"
     @Published private(set) var familyCloudStatus: String = "Не подключено"
     @Published private(set) var storageWarning: String?
@@ -1272,8 +1271,6 @@ struct AvoidedRecipe: Equatable {
             (isFreeChoiceBreakfast(slot) && visibleRecipes.contains { $0.id == recipeID })
     }
     func isOutsideSelectedCourses(_ recipeID: String, for slot: MealSlot? = nil) -> Bool {
-        // A course dish waiting for its photos is still part of the course.
-        if selectedCourses.contains(where: { $0.lockedRecipeIDs?.contains(recipeID) == true }) { return false }
         if let slot { return !isAllowedBySelectedCourses(recipeID, for: slot) }
         return !isSelectedCourseRecipe(recipeID)
     }
@@ -1346,8 +1343,7 @@ struct AvoidedRecipe: Equatable {
     }
     private func clearUnselectedMeals(in next: inout DemoState, selected: Set<String>) {
         let existing = Set(allRecipes.map(\.id))
-        // Dishes waiting for the photo pack stay in the plan as well.
-        var allowed = Set(courses.filter { selected.contains($0.id) }.flatMap { $0.recipeIDs + ($0.lockedRecipeIDs ?? []) }.map { recipeID in
+        var allowed = Set(courses.filter { selected.contains($0.id) }.flatMap(\.recipeIDs).map { recipeID in
             existing.contains(recipeID) ? recipeID : "private:\(recipeID)"
         })
         if !selected.isEmpty { allowed.formUnion(CourseBeverages.all.map(\.id)) }
@@ -1403,12 +1399,8 @@ struct AvoidedRecipe: Equatable {
         }
     }
     func refreshCourseCatalog() async {
-        let session = privateSessionRevision
-        let purchaseProof = AppPurchases.shared.catalogProof
-        courseCatalogStatus = L10n.text("Загружаем…")
         do {
-            let snapshot = try await LaunchCatalogAccess.fetch()
-            guard session == privateSessionRevision, purchaseProof == AppPurchases.shared.catalogProof else { return }
+            let snapshot = try CourseCatalogAccess.bundledCatalogue()
             catalogueRecipes = snapshot.recipes
             courses = snapshot.courses.filter { $0.id != "lad-starter" }
             var selected = activeCourseIDs
@@ -1436,21 +1428,8 @@ struct AvoidedRecipe: Equatable {
             catalogRevision += 1
             courseCatalogStatus = L10n.format("Загружено программ: %d", courses.count)
         } catch {
-            guard session == privateSessionRevision else { return }
-            if case PrivateCatalogError.unauthorized = error {
-                catalogueRecipes = []
-                courses = CourseCatalogAccess.bundledCourses
-                privateRecipes = []
-                privateCatalogStatus = error.localizedDescription
-                catalogRevision += 1
-            }
             courseCatalogStatus = error.localizedDescription
         }
-    }
-    func returnToFreeCatalog() {
-        catalogueRecipes = Recipe.launchRecipes
-        courses = CourseCatalogAccess.bundledCourses
-        catalogRevision += 1
     }
     var pantry: [PantryItem] { (state.pantryItems ?? []).map(IngredientMeasures.normalized) }
     var mealSchedule: MealSchedule { state.planningSchedule }

@@ -1983,11 +1983,10 @@ final class PlanningCoreTests: XCTestCase {
         let free = LadCourse(id: "course2", titleRu: "", titleEn: "", summaryRu: "", summaryEn: "",
                              category: "home", access: "free", status: "published", recipeIDs: [],
                              days: nil, suggestedPairs: nil)
-        for (language, available, freeLabel) in [("ru", "Доступен", "Бесплатный"),
-                                                ("en", "Available", "Free"), ("uk", "Доступний", "Безкоштовний")] {
+        for (language, available) in [("ru", "Доступен"), ("en", "Available"), ("uk", "Доступний")] {
             UserDefaults.standard.set(language, forKey: L10n.languageKey)
             XCTAssertEqual(members.availabilityLabel, available)
-            XCTAssertEqual(free.availabilityLabel, freeLabel)
+            XCTAssertEqual(free.availabilityLabel, available)
         }
     }
 
@@ -2035,26 +2034,26 @@ final class PlanningCoreTests: XCTestCase {
     }
 
     @MainActor
-    func testRevocationDropsDownloadedPaidRecipesWithoutWaitingForNetwork() throws {
+    func testRefreshingBundledCataloguePreservesExistingMealRecords() async throws {
         let store = LadStore()
         store.state = .initial()
-        let paid = Recipe(id: "paid-only", title: "Paid", caption: "", image: "", cuisine: "",
+        let imported = Recipe(id: "previously-imported", title: "Previously imported", caption: "", image: "", cuisine: "",
                           minutes: 10, kcal: 100, protein: 5, allergens: [],
                           ingredients: [Ingredient(name: "Томаты", amount: 100, unit: "г", category: "Овощи")],
                           steps: ["Cook"], allergensVerified: true, mealKinds: [1])
         var full = try XCTUnwrap(CourseCatalogAccess.bundledCourses.first)
         full = LadCourse(id: full.id, titleRu: full.titleRu, titleEn: full.titleEn,
                          summaryRu: full.summaryRu, summaryEn: full.summaryEn, category: full.category,
-                         access: full.access, status: full.status, recipeIDs: full.recipeIDs + [paid.id],
+                         access: full.access, status: full.status, recipeIDs: full.recipeIDs + [imported.id],
                          days: nil, suggestedPairs: full.suggestedPairs, planningStyle: full.planningStyle,
-                         breakfastRecipeIDs: full.breakfastRecipeIDs, totalRecipeCount: 51)
-        store.replaceCatalogForTesting(recipes: [paid], courses: [full])
-        store.state.slots[4].recipeID = paid.id
-        XCTAssertTrue(store.allRecipes.contains { $0.id == paid.id })
-        store.returnToFreeCatalog()
-        XCTAssertFalse(store.allRecipes.contains { $0.id == paid.id })
+                         breakfastRecipeIDs: full.breakfastRecipeIDs, totalRecipeCount: full.recipeIDs.count + 1)
+        store.replaceCatalogForTesting(recipes: [imported], courses: [full])
+        store.state.slots[4].recipeID = imported.id
+        XCTAssertTrue(store.allRecipes.contains { $0.id == imported.id })
+        await store.refreshCourseCatalog()
+        XCTAssertFalse(store.allRecipes.contains { $0.id == imported.id })
         XCTAssertEqual(store.courses.first?.recipeIDs.count, 199)
-        XCTAssertEqual(store.state.slots[4].recipeID, paid.id, "A purchase change must not erase personal records")
+        XCTAssertEqual(store.state.slots[4].recipeID, imported.id)
         XCTAssertTrue(store.recipe(store.state.slots[4]).isUnavailable)
     }
 
@@ -3257,7 +3256,7 @@ final class PlanningCoreTests: XCTestCase {
             XCTAssertTrue(coursePhotoExists(recipe.image), "Missing photo for \(recipe.id)")
         }
         // The starter menu works before anything is downloaded.
-        let course = try? XCTUnwrap(CourseCatalogAccess.bundledFullCourses.first)
+        let course = try? XCTUnwrap(CourseCatalogAccess.bundledCourses.first)
         for id in course?.starterRecipeIDs ?? [] {
             let recipe = Recipe.launchRecipes.first { $0.id == id }
             XCTAssertNotNil(recipe.flatMap { DishPhotos.image($0.image, maxPixels: 100) }, "Starter dish without a bundled photo: \(id)")

@@ -189,7 +189,7 @@ struct CourseCatalogueCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 12) {
-                Label(course.availabilityLabel, systemImage: course.isFree ? "gift" : "checkmark.shield")
+                Label(course.availabilityLabel, systemImage: "checkmark.circle")
                 Spacer(minLength: 4)
                 Label(L10n.text(isSelected ? "Выбрано" : "Не выбрано"),
                       systemImage: isSelected ? "checkmark.circle.fill" : "circle")
@@ -210,7 +210,7 @@ struct CourseCatalogueCard: View {
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(L10n.format("Блюд в программе: %d", course.fullRecipeCount))
+            Text(L10n.format("Блюд в программе: %d", course.recipeIDs.count))
                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
             CoursePackControl(course: course)
         }.padding(19).frame(maxWidth: .infinity, alignment: .leading)
@@ -243,7 +243,7 @@ struct CourseDetailView: View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 17) {
                 if let course {
-                    Label(course.availabilityLabel, systemImage: course.isFree ? "gift" : "checkmark.shield")
+                    Label(course.availabilityLabel, systemImage: "checkmark.circle")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sage)
                     Text(course.title)
                         .font(.system(size: 32, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
@@ -348,7 +348,7 @@ struct CourseServerSheet: View {
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
-                    Text("Бесплатные курсы доступны без ключа. Закрытый доступ подключается отдельно в разделе рецептов.")
+                    Text("Курсы приложения доступны офлайн. Закрытый каталог пилота подключается отдельно в разделе рецептов.")
                         .font(.footnote).foregroundStyle(Palette.muted)
                 }
                 Section {
@@ -370,8 +370,7 @@ struct CourseServerSheet: View {
     }
 }
 
-/// The rest of the course (its dishes with photos) is a download: one button,
-/// a progress bar while it loads, and it works offline afterwards.
+/// Download the remaining photos for offline cooking.
 struct CoursePackControl: View {
     @EnvironmentObject var store: LadStore
     @ObservedObject private var packs = ContentPacks.shared
@@ -379,21 +378,24 @@ struct CoursePackControl: View {
     var allowsRemoval = false
     @State private var confirmRemoval = false
     private let packID = ContentPacks.coursePhotos
+    private var canDownload: Bool {
+        course.isCombinedDefaultMenu && !course.recipeIDsWithoutBundledPhotos.isEmpty && !ContentPacks.isInstalled(packID)
+    }
 
     var body: some View {
         Group {
-            if course.isStarterEdition {
+            if canDownload {
                 if case .downloading(let progress) = packs.phase(packID) {
                     VStack(alignment: .leading, spacing: 7) {
                         ProgressView(value: progress).tint(Palette.sage)
-                        Text(L10n.format("Скачиваем курс… %d%%", Int((progress * 100).rounded())))
+                        Text(L10n.format("Скачиваем фото… %d%%", Int((progress * 100).rounded())))
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 7) {
                         Button { Task { await store.installPack(packID) } } label: {
-                            Label(packs.available[packID].map { L10n.format("Скачать весь курс · %@", $0.sizeLabel) }
-                                  ?? L10n.text("Скачать весь курс"), systemImage: "arrow.down.circle.fill")
+                            Label(packs.available[packID].map { L10n.format("Скачать фото курса · %@", $0.sizeLabel) }
+                                  ?? L10n.text("Скачать фото курса"), systemImage: "arrow.down.circle.fill")
                                 .font(.system(size: 14, weight: .semibold))
                                 .frame(maxWidth: .infinity).padding(13)
                                 .foregroundStyle(.white)
@@ -403,8 +405,7 @@ struct CoursePackControl: View {
                             Text(message).font(.system(size: 12)).foregroundStyle(Palette.terracotta)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else {
-                            Text(L10n.format("Ещё блюд с фото: %d. После загрузки всё работает без интернета.",
-                                             (course.lockedRecipeIDs ?? []).count))
+                            Text(L10n.text("Скачанные фото будут доступны без интернета."))
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -412,19 +413,19 @@ struct CoursePackControl: View {
                 }
             } else if allowsRemoval, course.isCombinedDefaultMenu, ContentPacks.isInstalled(packID) {
                 Button { confirmRemoval = true } label: {
-                    Label(L10n.text("Удалить скачанный курс"), systemImage: "trash")
+                    Label(L10n.text("Удалить скачанные фото"), systemImage: "trash")
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
                 }.buttonStyle(.plain)
             }
         }
-        .task(id: course.isStarterEdition) {
-            if course.isStarterEdition, packs.available[packID] == nil { await packs.refreshIndex() }
+        .task(id: canDownload) {
+            if canDownload, packs.available[packID] == nil { await packs.refreshIndex() }
         }
-        .confirmationDialog(L10n.text("Удалить скачанный курс?"), isPresented: $confirmRemoval) {
+        .confirmationDialog(L10n.text("Удалить скачанные фото?"), isPresented: $confirmRemoval) {
             Button(L10n.text("Удалить"), role: .destructive) { Task { await store.removePack(packID) } }
             Button(L10n.text("Отмена"), role: .cancel) { }
         } message: {
-            Text(L10n.text("В меню останутся блюда, которые есть в приложении. Скачать курс снова можно в любой момент."))
+            Text(L10n.text("Освободится место на iPhone. Фото можно скачать снова."))
         }
     }
 }
