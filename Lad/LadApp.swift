@@ -516,11 +516,19 @@ struct MealRow: View {
         let skipped = store.isSkipped(slot)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text(store.kinds[slot.kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.3)
-                    .foregroundStyle(eaten ? Palette.sage : Palette.terracotta)
-                if skipped {
-                    Text(L10n.text("пропущен")).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                HStack(spacing: 7) {
+                    Text(store.kinds[slot.kind].uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.3)
+                        .foregroundStyle(eaten ? Palette.sage : Palette.terracotta)
+                    if skipped {
+                        Text(L10n.text("пропущен")).font(.caption2).foregroundStyle(Palette.muted)
+                    } else {
+                        HStack(spacing: 3) {
+                            Image(systemName: "clock").accessibilityHidden(true)
+                            Text(L10n.format("до %@", store.mealCutoffText(for: slot.kind))).monospacedDigit()
+                        }.font(.caption2.weight(.medium)).foregroundStyle(Palette.muted)
+                    }
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 4)
                 MealPlanMenu(slot: slot, onEdit: onEdit,
                              onPortion: { diaryDraft = store.diaryDraft(for: slot) },

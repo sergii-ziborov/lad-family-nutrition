@@ -1,6 +1,6 @@
 {
-  "version": "1.0.4",
-  "build": "49",
+  "version": "1.0.5",
+  "build": "50",
   "bundleIdentifier": "app.lad.family",
   "publisherLegalName": null,
   "supportEmail": null,
@@ -17,7 +17,7 @@
   "appPrice": "Free for the first release",
   "paidCoursesAvailable": false,
   "authorPayoutsAvailable": false,
-  "submissionStatus": "Ladlekin 1.0.4 (49) is valid in App Store Connect and assigned to Ladlekin Internal. The App Store update uses the same signed build.",
+  "submissionStatus": "Ladlekin 1.0.5 (50) is the internal TestFlight candidate. Version 1.0.4 (49) was submitted for App Review.",
   "appName": "Ladlekin: Family Meal Planner",
   "subtitle": "One meal, different portions",
   "primaryLocaleProposal": "en-US",
