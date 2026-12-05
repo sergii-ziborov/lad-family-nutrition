@@ -3,20 +3,29 @@ import SwiftUI
 struct FamilyView: View {
     @EnvironmentObject var store: LadStore
     let openInvitation: (URL) -> Void
-    @State private var newName = ""
-    @State private var showAdd = false
-    @State private var selectedPerson: FamilyMember?
     @State private var supplementName = ""
     @State private var showSupplement = false
     @State private var showMealTimes = false
     @State private var showSettings = false
-    @State private var showFullFamily = false
-    @State private var showInviteImporter = false
-    @ObservedObject private var purchases = AppPurchases.shared
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 PageTitle(eyebrow: "КАЖДОМУ СВОЁ", title: "Семья")
+                NavigationLink { FamilyProfilesView(openInvitation: openInvitation) } label: {
+                    HStack(spacing: 13) {
+                        Image(systemName: "person.2").font(.title3).frame(width: 43, height: 43)
+                            .foregroundStyle(Palette.sage).background(.white.opacity(0.72), in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Состав семьи").font(.system(.title3, design: .serif, weight: .semibold))
+                            Text(L10n.format("Профили · %d", store.state.members.count))
+                                .font(.caption).foregroundStyle(Palette.sage)
+                        }
+                        Spacer(minLength: 6)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    }.foregroundStyle(Palette.ink).padding(15)
+                        .background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 19))
+                }.buttonStyle(.plain)
                 Button { showSettings = true } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "gearshape").font(.system(size: 21)).foregroundStyle(Palette.sage)
@@ -46,50 +55,6 @@ struct FamilyView: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     }.foregroundStyle(.white).padding(15).background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 19))
                 }.buttonStyle(.plain)
-                SectionHeading(title: "Люди", trailing: L10n.format("%d ПРОФИЛЯ", store.state.members.count))
-                ForEach(Array(store.state.members.enumerated()), id: \.element.id) { index, member in
-                    Button { selectedPerson = member } label: {
-                        HStack(spacing: 14) {
-                            Text(member.initials).font(.system(size: 22, weight: .semibold, design: .serif))
-                                .frame(width: 50, height: 50)
-                                .background([Palette.paleSage, Palette.peach, Color(red: 0.87, green: 0.84, blue: 0.73)][index % 3], in: Circle())
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 7) {
-                                    Text(member.name).font(.system(size: 18, weight: .semibold, design: .serif))
-                                    if store.state.phoneOwner?.id == member.id {
-                                        Image(systemName: "iphone.gen3").font(.caption).foregroundStyle(Palette.sage)
-                                            .accessibilityLabel(L10n.text("Владелец телефона"))
-                                    }
-                                }
-                                Text([member.ageLabel, L10n.text(member.goal)].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                                if store.state.phoneOwner?.id == member.id, let height = member.heightCm, let weight = member.weightKg {
-                                    Text(L10n.format("Рост %.0f см · вес %.1f кг", height, weight))
-                                        .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                                }
-                                Text(portionCaption(member))
-                                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                                if !member.allergies.isEmpty {
-                                    Text(L10n.format("Исключить: %@", member.allergies.map(L10n.text).joined(separator: ", ")))
-                                        .font(.system(size: 11)).foregroundStyle(Palette.terracotta)
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.muted)
-                        }.padding(12).foregroundStyle(Palette.ink).background(.white, in: RoundedRectangle(cornerRadius: 19))
-                    }.buttonStyle(.plain)
-                }
-                Button {
-                    if purchases.unlocked || store.state.members.count < AppPurchases.freeFamilySize { showAdd = true }
-                    else { showFullFamily = true }
-                } label: {
-                    Label("Добавить человека", systemImage: "plus.circle.fill")
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.sage)
-                }
-                Button { showInviteImporter = true } label: {
-                    Label("Открыть приглашение", systemImage: "envelope.open")
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.sage)
-                }
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
                         Image(systemName: "iphone.gen3").foregroundStyle(Palette.sage)
@@ -156,22 +121,8 @@ struct FamilyView: View {
                 }
             }.padding(.horizontal, 21).padding(.top, 20).padding(.bottom, 35)
         }.background(Palette.canvas.ignoresSafeArea())
-            .fileImporter(isPresented: $showInviteImporter, allowedContentTypes: [FamilyPhoneInvite.fileType]) { result in
-                if case .success(let url) = result { openInvitation(url) }
-            }
-            .sheet(item: $selectedPerson) { member in MemberEditor(member: member) }
             .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
-            .sheet(isPresented: $showFullFamily) { FullFamilySheet() }
             .sheet(isPresented: $showSettings) { LanguageSettingsSheet() }
-            .alert("Новый профиль", isPresented: $showAdd) {
-                TextField("Имя", text: $newName)
-                Button("Добавить") {
-                    let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !trimmed.isEmpty { store.addMember(trimmed) }
-                    newName = ""
-                }
-                Button("Отмена", role: .cancel) { newName = "" }
-            } message: { Text("Его участие в меню можно отметить отдельно для каждого приёма пищи.") }
             .alert("Добавка", isPresented: $showSupplement) {
                 TextField("Название и дозировка", text: $supplementName)
                 Button("Записать") {
@@ -183,6 +134,121 @@ struct FamilyView: View {
                 }
                 Button("Отмена", role: .cancel) { supplementName = "" }
             } message: { Text("Прототип не проверяет состав, дозы и взаимодействия.") }
+    }
+}
+
+struct FamilyProfilesView: View {
+    @EnvironmentObject private var store: LadStore
+    @ObservedObject private var purchases = AppPurchases.shared
+    let openInvitation: (URL) -> Void
+    @State private var newName = ""
+    @State private var selectedPerson: FamilyMember?
+    @State private var showAdd = false
+    @State private var showFullFamily = false
+    @State private var showInviteImporter = false
+    @State private var restoreResult: String?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        if purchases.unlocked || store.state.members.count < AppPurchases.freeFamilySize { showAdd = true }
+                        else { showFullFamily = true }
+                    } label: {
+                        profileAction("Добавить человека", icon: "plus.circle.fill")
+                    }
+                    Divider().padding(.leading, 54)
+                    Button { showInviteImporter = true } label: {
+                        profileAction("Открыть приглашение", icon: "envelope.open")
+                    }
+                }.buttonStyle(.plain).background(.white, in: RoundedRectangle(cornerRadius: 18))
+
+                SectionHeading(title: "Люди", trailing: L10n.format("Профили · %d", store.state.members.count))
+                    .padding(.top, 8)
+                ForEach(Array(store.state.members.enumerated()), id: \.element.id) { index, member in
+                    Button { selectedPerson = member } label: { profileRow(member, index: index) }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 21).padding(.vertical, 18)
+        }.background(Palette.canvas.ignoresSafeArea())
+            .navigationTitle("Состав семьи")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Восстановить покупки", systemImage: "arrow.clockwise") {
+                            Task {
+                                await purchases.restore()
+                                restoreResult = purchases.message ?? L10n.text("Покупки восстановлены.")
+                            }
+                        }.disabled(purchases.isBusy)
+                    } label: {
+                        Image(systemName: "ellipsis.circle").accessibilityLabel(L10n.text("Покупки"))
+                    }
+                }
+            }
+            .fileImporter(isPresented: $showInviteImporter, allowedContentTypes: [FamilyPhoneInvite.fileType]) { result in
+                if case .success(let url) = result { openInvitation(url) }
+            }
+            .sheet(item: $selectedPerson) { member in MemberEditor(member: member) }
+            .sheet(isPresented: $showFullFamily) { FullFamilySheet() }
+            .alert("Новый профиль", isPresented: $showAdd) {
+                TextField("Имя", text: $newName)
+                Button("Добавить") {
+                    let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !name.isEmpty { store.addMember(name) }
+                    newName = ""
+                }
+                Button("Отмена", role: .cancel) { newName = "" }
+            } message: { Text("Его участие в меню можно отметить отдельно для каждого приёма пищи.") }
+            .alert("Восстановить покупки", isPresented: Binding(
+                get: { restoreResult != nil },
+                set: { if !$0 { restoreResult = nil } }
+            )) {
+                Button("Готово", role: .cancel) { restoreResult = nil }
+            } message: { Text(restoreResult ?? "") }
+    }
+
+    private func profileAction(_ title: String, icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.body.weight(.medium)).frame(width: 28).accessibilityHidden(true)
+            Text(L10n.text(title)).font(.subheadline.weight(.semibold))
+            Spacer(minLength: 5)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+        }.foregroundStyle(Palette.sage).padding(.horizontal, 13).frame(minHeight: 50).contentShape(Rectangle())
+    }
+
+    private func profileRow(_ member: FamilyMember, index: Int) -> some View {
+        let colors = [Palette.paleSage, Palette.peach, Color(red: 0.87, green: 0.84, blue: 0.73)]
+        let isOwner = store.state.phoneOwner?.id == member.id
+        return HStack(spacing: 13) {
+            Text(member.initials).font(.system(.title2, design: .serif, weight: .semibold))
+                .frame(width: 46, height: 46).background(colors[index % colors.count], in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
+                    Text(member.name).font(.system(.headline, design: .serif, weight: .semibold))
+                    if isOwner {
+                        Image(systemName: "iphone.gen3").font(.caption).foregroundStyle(Palette.sage)
+                            .accessibilityLabel(L10n.text("Владелец телефона"))
+                    }
+                }
+                Text([member.ageLabel, L10n.text(member.goal)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(Palette.muted)
+                if isOwner, let height = member.heightCm, let weight = member.weightKg {
+                    Text(L10n.format("Рост %.0f см · вес %.1f кг", height, weight))
+                        .font(.caption).foregroundStyle(Palette.muted)
+                }
+                Text(portionCaption(member)).font(.caption).foregroundStyle(Palette.muted)
+                if !member.allergies.isEmpty {
+                    Text(L10n.format("Исключить: %@", member.allergies.map(L10n.text).joined(separator: ", ")))
+                        .font(.caption).foregroundStyle(Palette.terracotta)
+                }
+            }
+            Spacer(minLength: 5)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                .accessibilityHidden(true)
+        }.padding(12).foregroundStyle(Palette.ink).background(.white, in: RoundedRectangle(cornerRadius: 18))
     }
 
     private func portionCaption(_ member: FamilyMember) -> String {
@@ -212,7 +278,6 @@ struct LanguageSettingsSheet: View {
     @AppStorage(PersonalSettings.iCloud) private var cloud = false
     @State private var notificationBusy = false
     @ObservedObject private var advertising = AdvertisingService.shared
-    @ObservedObject private var purchases = AppPurchases.shared
     var body: some View {
         NavigationStack {
             Form {
@@ -306,11 +371,8 @@ struct LanguageSettingsSheet: View {
                         NavigationLink { LegalDocumentView(page: page) } label: { Text(page.title) }
                     }
                 }
-                Section {
-                    // The whole course ships in the app and ads are off, so the
-                    // purchase stays hidden until the store actually sells it.
-                    FullFamilyOffer()
-                    if advertising.privacyOptionsRequired {
+                if advertising.privacyOptionsRequired {
+                    Section {
                         Button("Настройки рекламной конфиденциальности") { Task { await advertising.privacyOptions() } }
                     }
                 }

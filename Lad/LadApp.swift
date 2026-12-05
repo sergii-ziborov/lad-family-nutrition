@@ -133,6 +133,13 @@ struct AppShell: View {
         #endif
         return nil
     }
+    private var screenshotsFamilyProfiles: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--screenshot-family-profiles")
+        #else
+        return false
+        #endif
+    }
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -176,7 +183,8 @@ struct AppShell: View {
             }.tabItem { Label("Каталог", systemImage: "books.vertical") }.tag(2)
             NavigationStack { ShoppingView() }.tabItem { Label("Продукты", systemImage: "refrigerator") }.tag(3)
             NavigationStack {
-                if let screenshotMember { MemberEditor(member: screenshotMember) }
+                if screenshotsFamilyProfiles { FamilyProfilesView(openInvitation: openInvitation) }
+                else if let screenshotMember { MemberEditor(member: screenshotMember) }
                 else { FamilyView(openInvitation: openInvitation) }
             }.tabItem { Label("Семья", systemImage: "person.2") }.tag(4)
         }
