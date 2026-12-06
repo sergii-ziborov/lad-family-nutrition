@@ -22,7 +22,9 @@ struct IngredientCatalogueView: View {
     @EnvironmentObject var store: LadStore
     @State private var search = ""
     var products: [IngredientProfile] {
-        IngredientCatalog.all.filter { ProductNames.matches($0.name, query: search) }
+        IngredientCatalog.all.filter {
+            ProductNames.matches($0.name, query: search) || ProductNames.matches($0.title, query: search)
+        }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
     var body: some View {

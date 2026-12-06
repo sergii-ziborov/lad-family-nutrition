@@ -276,7 +276,7 @@ struct DiaryQuickSearch: View {
         let browse = showCatalogue && term.isEmpty
         guard browse || term.count >= 2 else { return [] }
         return Array(store.visibleRecipes.lazy.filter { !$0.isUnavailable && !$0.isUnplanned &&
-            (browse || L10n.text($0.title).localizedStandardContains(term) || $0.title.localizedStandardContains(term)) }
+            (browse || $0.displayTitle.localizedStandardContains(term) || $0.title.localizedStandardContains(term)) }
             .prefix(browse ? 80 : 8))
     }
 
@@ -315,7 +315,7 @@ struct DiaryQuickSearch: View {
                         RecipePicture(recipe: recipe, thumbnail: true).frame(width: 44, height: 44)
                             .clipShape(RoundedRectangle(cornerRadius: 9))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.text(recipe.title)).foregroundStyle(Palette.ink).lineLimit(2)
+                            Text(recipe.displayTitle).foregroundStyle(Palette.ink).lineLimit(2)
                             Text(L10n.text("Блюдо из каталога")).font(.caption).foregroundStyle(Palette.muted)
                         }
                     }
@@ -326,6 +326,10 @@ struct DiaryQuickSearch: View {
                     .font(.caption).foregroundStyle(Palette.muted)
             }
         } footer: {
+            if searchFocused || showCatalogue {
+                Text("Для поиска товаров слова запроса отправляются в каталог. Вводите только названия продуктов.")
+                    .font(.caption)
+            }
             if !products.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Добавляется вся упаковка; долю можно поменять в порции. Состав и цена — из магазина или Open Food Facts (ODbL).")

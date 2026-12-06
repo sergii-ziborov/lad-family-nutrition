@@ -37,11 +37,10 @@ struct DiaryFood: Identifiable, Codable {
         self.servings = servings
         kcalPerServing = recipe.kcal.map(Double.init)
         nutrientsPerServing = recipe.nutrients
-        localizedTitles = ["en", "ru", "uk"].reduce(into: [:]) { result, language in
-            if language == "ru" { result[language] = recipe.title }
-            else if let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) {
-                result[language] = NSLocalizedString(recipe.title, bundle: bundle, value: recipe.title, comment: "")
-            }
+        if !recipe.isPersonal {
+            localizedTitles = Dictionary(uniqueKeysWithValues: L10n.supportedLanguages.map {
+                ($0, L10n.translated(recipe.title, in: $0))
+            })
         }
         if nutrientsPerServing["protein"] == nil, let protein = recipe.protein {
             nutrientsPerServing["protein"] = NutrientValue(amount: Double(protein), unit: "г", source: "", coverage: 1)
@@ -195,6 +194,7 @@ struct PersonalCloudSnapshot: Codable {
         result.state.phoneProfiles = local.state.phoneProfiles
         result.state.shoppingBudget = local.state.shoppingBudget
         result.state.groceryExpenses = local.state.groceryExpenses
+        result.state.personalCookbook = local.state.personalCookbook
         result.state.activeCourseIDs = CourseAliases.canonical(result.state.activeCourseIDs ?? [CourseAliases.mediterranean])
         // Reconcile meal marks against merged facts, including removed facts.
         for slot in result.state.slots {

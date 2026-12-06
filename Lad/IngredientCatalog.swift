@@ -4,7 +4,14 @@ struct ProductCopy: Codable {
     let ru: String
     let en: String
     let uk: String
-    var localized: String { L10n.languageCode == "en" ? en : (L10n.languageCode == "uk" ? uk : ru) }
+    var localized: String {
+        switch L10n.languageCode {
+        case "en": en
+        case "uk": uk
+        case "he": L10n.text(ru) == ru ? en : L10n.text(ru)
+        default: ru
+        }
+    }
 }
 
 struct IngredientProfile: Identifiable, Codable {

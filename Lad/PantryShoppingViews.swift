@@ -40,7 +40,7 @@ struct ShoppingView: View {
     }
 
     private var filteredPantry: [PantryItem] {
-        store.pantry.filter { ProductNames.matches($0.name, query: search) }
+        store.pantry.filter { ProductNames.matches($0.name, query: search) || ProductNames.matches(L10n.text($0.name), query: search) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     private var suggestions: [Ingredient] {
@@ -54,6 +54,9 @@ struct ShoppingView: View {
     private var shoppingMonth: ShoppingMonth? {
         shoppingPeriod == .month ? ShoppingMonth(containing: store.now) : nil
     }
+    private var monthlyPlan: MonthlyShoppingPlan? {
+        shoppingMonth.map(store.monthlyShoppingPlan)
+    }
     private var monthLabel: String {
         L10n.monthTitle(store.now)
     }
@@ -66,16 +69,10 @@ struct ShoppingView: View {
     }
 
     private var shoppingSlots: [MealSlot] {
-        store.state.slots.filter { slot in
-            (selectedShoppingDay.map { slot.day == $0 } ?? (slot.day >= store.currentDay)) && !store.isPastWindow(slot)
-                && (shoppingMonth?.contains(store.date(ofDay: slot.day)) ?? true)
+        if let monthlyPlan { return monthlyPlan.slots }
+        return store.state.slots.filter { slot in
+            selectedShoppingDay.map { slot.day == $0 } ?? (slot.day >= store.currentDay)
         }.sorted { ($0.day, $0.chronologicalOrder) < ($1.day, $1.chronologicalOrder) }
-    }
-
-    private var toBuy: [ShoppingNeed] {
-        store.shoppingPlanRequirements.shoppingNeeds(for: shoppingSlots.map(\.id)).sorted {
-            L10n.text($0.name).localizedStandardCompare(L10n.text($1.name)) == .orderedAscending
-        }
     }
 
     private var manualItems: [String] {
@@ -131,7 +128,9 @@ struct ShoppingView: View {
             .onChange(of: store.allRecipes.count) { _, _ in visibleSuggestionCount = 24 }
             .onAppear { store.maintainsDayMenu = true; store.scheduleDayMenuFill() }
             .sheet(item: $editorItem) { item in PantryEditor(item: item) }
-            .sheet(item: $purchaseNeed) { need in PurchaseEntrySheet(need: need, sources: store.shoppingSources(need)) }
+            .sheet(item: $purchaseNeed) { need in
+                PurchaseEntrySheet(need: need, sources: store.shoppingSources(need, slots: shoppingSlots))
+            }
             .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
             .sheet(isPresented: $showShoppingBudget, onDismiss: {
                 guard recalculateBudgetOnDismiss else { return }
@@ -236,15 +235,20 @@ struct ShoppingView: View {
         let visibleManual = pendingManual.filter(matchesShoppingQuery)
         let receipts = purchases
         let completed = completedManual.count + receipts.count
-        let needs = toBuy
+        let plan = monthlyPlan
+        let requirements = plan?.requirements ?? store.shoppingPlanRequirements
+        let slots = plan?.slots ?? shoppingSlots
+        let needs = requirements.shoppingNeeds(for: slots.map(\.id)).sorted {
+            L10n.text($0.name).localizedStandardCompare(L10n.text($1.name)) == .orderedAscending
+        }
         let count = needs.count + pendingManual.count
         let estimate = ShoppingEstimate(needs: needs, prices: store.ingredientPrices, manualCount: pendingManual.count)
         let groups = shoppingGroups(needs.filter { matchesShoppingQuery($0.name) })
-        let heading = L10n.format("Покупки — %@", selectedShoppingDay.map(store.dateLabel)
+        let heading = L10n.format(plan?.forecastStart == nil ? "Покупки — %@" : "Покупки — %@ (с прогнозом)",
+                                  selectedShoppingDay.map(store.dateLabel)
                                   ?? (shoppingPeriod == .month ? monthLabel : L10n.text("Неделя")))
         let share = shoppingShareText(title: heading, needs: needs, estimate: estimate, manual: pendingManual)
-        let requirements = store.shoppingPlanRequirements
-        let incomplete = shoppingSlots.contains {
+        let incomplete = slots.contains {
             requirements.slots[$0.id]?.availability == .unavailable && !store.recipe($0).isUnplanned
         }
         return LazyVStack(alignment: .leading, spacing: 13) {
@@ -254,8 +258,8 @@ struct ShoppingView: View {
                 Text("Месяц").tag(ShoppingPeriod.month)
             }.pickerStyle(.segmented)
             shoppingHeader(count: count, share: share)
-            if let shoppingMonth {
-                monthBudget(shoppingMonth, needs: needs, receipts: receipts, manualCount: pendingManual.count)
+            if let shoppingMonth, let plan {
+                monthBudget(shoppingMonth, plan: plan, needs: needs, receipts: receipts, manualCount: pendingManual.count)
             }
             if shoppingPeriod == .week && selectedShoppingDay == nil {
                 ShoppingBudgetCard(projection: store.shoppingBudgetProjection) { showShoppingBudget = true }
@@ -326,7 +330,7 @@ struct ShoppingView: View {
                     emptyList("В списке ничего не найдено", icon: "magnifyingglass")
                 } else if !store.hasSelectedCourses {
                     emptyList("Выберите курс, чтобы составить список по меню.", icon: "calendar")
-                } else if !incomplete {
+                } else if !incomplete && (plan?.unplannedMealCount ?? 0) == 0 {
                     emptyList("Покупок по меню нет", icon: "checkmark.circle")
                 }
             }
@@ -337,7 +341,7 @@ struct ShoppingView: View {
         }
     }
 
-    private func monthBudget(_ month: ShoppingMonth, needs: [ShoppingNeed], receipts: [PurchaseReceipt],
+    private func monthBudget(_ month: ShoppingMonth, plan: MonthlyShoppingPlan, needs: [ShoppingNeed], receipts: [PurchaseReceipt],
                              manualCount: Int) -> some View {
         let expenses = store.groceryExpenses
         let recorded = Set(expenses.flatMap(\.recordedReceiptIDs))
@@ -345,17 +349,18 @@ struct ShoppingView: View {
                                                   expenses: expenses.filter { month.contains($0.date) },
                                                   unpaidReceipts: receipts.filter { !recorded.contains($0.id) }.count,
                                                   needs: needs, prices: store.ingredientPrices, manualCount: manualCount)
-        let requirements = store.shoppingPlanRequirements
-        let lastPlannedDay = shoppingSlots.last { slot in
-            guard !store.recipe(slot).isUnplanned, let availability = requirements.slots[slot.id]?.availability else { return false }
-            return [.active, .needsReview, .unavailable].contains(availability)
-        }?.day
         return VStack(alignment: .leading, spacing: 9) {
             Label("Расходы за месяц", systemImage: "wallet.bifold").font(.subheadline.weight(.semibold))
             ShoppingBudgetBreakdown(projection: projection)
-            Label(lastPlannedDay.map { L10n.format("Смета по меню до %@", store.dateLabel($0)) }
-                  ?? L10n.text("В этом месяце ещё нет будущего меню."), systemImage: "calendar")
-                .font(.caption).foregroundStyle(Palette.sage)
+            if let start = plan.forecastStart {
+                Label(L10n.format("С %@ — прогноз до конца месяца", start.formatted(.dateTime.day().month()
+                    .locale(Locale(identifier: L10n.languageCode)))), systemImage: "calendar")
+                    .font(.caption).foregroundStyle(Palette.sage)
+            }
+            if store.hasSelectedCourses && plan.unplannedMealCount > 0 {
+                Label(L10n.format("Приёмов без блюда: %d", plan.unplannedMealCount), systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(Palette.terracotta)
+            }
         }.foregroundStyle(Palette.ink)
             .padding(13).frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.paleSage.opacity(0.65), in: RoundedRectangle(cornerRadius: 14))
@@ -496,14 +501,15 @@ struct ShoppingView: View {
         return quantity
     }
     private func format(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...(value < 1 ? 3 : 1))))
+        value.formatted(.number.precision(.fractionLength(0...(value < 1 ? 3 : 1)))
+            .locale(Locale(identifier: L10n.languageCode)))
     }
 }
 
 private extension LadStore {
-    func shoppingSources(_ need: ShoppingNeed) -> String? {
+    func shoppingSources(_ need: ShoppingNeed, slots: [MealSlot]? = nil) -> String? {
         let sources = need.sourceSlots.prefix(2).compactMap { id -> String? in
-            guard let slot = state.slots.first(where: { $0.id == id }) else { return nil }
+            guard let slot = (slots ?? state.slots).first(where: { $0.id == id }) else { return nil }
             return "\(dateLabel(slot.day)), \(kinds[slot.kind].lowercased())"
         }
         guard !sources.isEmpty else { return nil }
@@ -516,7 +522,9 @@ private extension ShoppingNeed {
     var listedAmount: String {
         guard missing > 0.001 else { return L10n.text("Уточнить") }
         let digits = missing < 1 ? 3 : 1
-        return "\(aiEstimated ? "≈" : "")\(missing.formatted(.number.precision(.fractionLength(0...digits)))) \(L10n.text(unit))"
+        let amount = missing.formatted(.number.precision(.fractionLength(0...digits))
+            .locale(Locale(identifier: L10n.languageCode)))
+        return "\(aiEstimated ? "≈" : "")\(amount) \(L10n.text(unit))"
     }
 }
 
@@ -629,7 +637,7 @@ struct DishShoppingSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    Text(L10n.text(recipe.title))
+                    Text(recipe.displayTitle)
                         .font(.system(.title2, design: .serif, weight: .semibold)).foregroundStyle(Palette.ink)
                     if needs.isEmpty {
                         Label("Докупить нечего", systemImage: "checkmark.circle")
@@ -650,7 +658,7 @@ struct DishShoppingSheet: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Готово") { dismiss() } }
                     if !needs.isEmpty {
                         ToolbarItem(placement: .primaryAction) {
-                            ShareLink(item: shoppingShareText(title: L10n.format("Покупки — %@", L10n.text(recipe.title)),
+                            ShareLink(item: shoppingShareText(title: L10n.format("Покупки — %@", recipe.displayTitle),
                                                             needs: needs, estimate: estimate))
                                 .accessibilityLabel(L10n.text("Поделиться списком покупок"))
                         }

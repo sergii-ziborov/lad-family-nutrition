@@ -1,10 +1,10 @@
 # Terms of Use
 
-Version: 2 December 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
+Version: 6 December 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
 
 ## What Ladlekin does
 
-Ladlekin helps you plan meals, adapt portions, organise ingredients, record food and weight, and review your own records. You decide which courses to use and what you actually eat. A generated menu is a suggestion, not a prescribed treatment. Planned meals are not recorded as eaten without your action.
+Ladlekin helps households plan meals, organise grocery shopping and keep a personal food diary. You can adapt portions, add your own recipes and review your records. Food and nutrient figures are for general reference. You decide which meals and courses to use and what you actually eat. Planned meals are recorded as eaten only after you mark them.
 
 ## Health and food safety
 

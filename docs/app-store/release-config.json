@@ -1,6 +1,6 @@
 {
-  "version": "1.0.5",
-  "build": "54",
+  "version": "1.0.6",
+  "build": "55",
   "bundleIdentifier": "app.lad.family",
   "publisherLegalName": null,
   "supportEmail": null,
@@ -17,7 +17,7 @@
   "appPrice": "USD 3.99 in the United States, with App Store regional equivalents",
   "paidCoursesAvailable": false,
   "authorPayoutsAvailable": false,
-  "submissionStatus": "Ladlekin 1.0.5 (54) prepares the switch to a paid App Store download.",
+  "submissionStatus": "Ladlekin 1.0.6 (55) adds personal recipes, an optional app lock, and full-month shopping estimates.",
   "appName": "Ladlekin: Family Meal Planner",
   "subtitle": "One meal, different portions",
   "primaryLocaleProposal": "en-US",

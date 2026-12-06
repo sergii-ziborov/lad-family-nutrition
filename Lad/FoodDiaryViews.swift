@@ -478,7 +478,7 @@ struct ReadyDishSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(L10n.text(recipe.title)).font(.headline)
+                    Text(recipe.displayTitle).font(.headline)
                     if !justCooked && !matches.isEmpty {
                         Picker("Готовая еда", selection: $batchID) {
                             Text("Новая готовая порция").tag("new")

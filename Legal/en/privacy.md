@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version: 23 November 2026. Scope: the first App Store release of Ladlekin. Publisher: Serhii Ziborov. Privacy and support contact: sergii.ziborov@gmail.com. This policy does not authorise selling personal data.
+Version: 6 December 2026. Scope: the consumer App Store version of Ladlekin. Publisher: Serhii Ziborov. Privacy and support contact: sergii.ziborov@gmail.com. This policy does not authorise selling personal data.
 
 ## Information you enter
 
@@ -14,9 +14,17 @@ The camera and system photo picker are used for the iPhone owner’s measurement
 
 My Progress keeps the iPhone owner’s mood and wellbeing check-ins, goals, achievements and daily app-open counts in protected storage on this phone, excluded from backups. These records stay on this device. You can edit or clear individual check-ins and delete goals in My Progress.
 
+Your own recipes and kitchens are part of your local records. In Home → My Settings → Privacy, you can turn on App Lock. iOS verifies access with Face ID, Touch ID or the device passcode. Ladlekin receives the authentication result. Biometric templates and the passcode remain with iOS. When App Lock is on, the app hides its content from the app switcher and asks you to unlock it after it goes to the background.
+
+## U.S. privacy and HIPAA
+
+Ladlekin is a consumer meal planner and personal food diary. It does not provide services on behalf of health care providers, health plans or other entities covered by HIPAA. Ladlekin makes no HIPAA compliance or certification claim. See [U.S. HHS guidance for health app developers](https://www.hhs.gov/hipaa/for-professionals/special-topics/health-apps/index.html).
+
 ## Catalogue requests
 
-Opening and refreshing the public catalogue downloads course text and illustrations over HTTPS. The hosting provider and service necessarily receive an IP address and technical connection information. Routine access logging is disabled in the current server configuration; security or error diagnostics may contain technical request details. Do not enter private health information in catalogue addresses. Final privacy-label answers must match the deployed logging configuration. Body measurements, height, allergies and diary entries are not part of these catalogue requests.
+Opening the public catalogue downloads course text and illustrations over HTTPS. The service and hosting providers receive IP addresses and technical connection information. Request details may be processed for service delivery, security and error diagnostics. Health records, body measurements, allergies and diary entries are excluded from these catalogue requests.
+
+Grocery search sends the typed search terms to Ladlekin, which looks up results in its price catalogue, Zakaz.ua or Open Food Facts. Package image and nutrition lookups use the product barcode. Diary entries, names and health information are not sent. If the server cannot reach Novus, the app can send the same search words directly to Zakaz.ua.
 
 ## Notifications and sharing
 
@@ -31,5 +39,3 @@ Local records are kept until you edit or delete them or remove the app. You can 
 ## Families, requests and changes
 
 Adults should manage children's profiles with appropriate permission and professional guidance. The app is not a child-directed social network and has no public profile, messaging or author access to your health records. For applicable access, correction, deletion or privacy requests, write to sergii.ziborov@gmail.com. Do not post health records in public issue trackers. Material changes to data use require an updated policy and any required permission; this version's date identifies its scope.
-
-Grocery search sends the typed search terms to Ladlekin, which looks up results in its price catalogue, Zakaz.ua or Open Food Facts. Package image and nutrition lookups use the product barcode. Diary entries, names and health information are not sent. If the server cannot reach Novus, the app can send the same search words directly to Zakaz.ua.

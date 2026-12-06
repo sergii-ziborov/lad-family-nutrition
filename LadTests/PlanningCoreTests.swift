@@ -406,6 +406,7 @@ final class PlanningCoreTests: XCTestCase {
         for language in ["ru", "en", "uk"] {
             UserDefaults.standard.set(language, forKey: L10n.languageKey)
             let controller = UIHostingController(rootView: LanguageSettingsSheet().environmentObject(store)
+                .environmentObject(AppAccessLock())
                 .environment(\.locale, Locale(identifier: language)))
             controller.loadViewIfNeeded()
             let size = controller.sizeThatFits(in: CGSize(width: 320, height: 700))
@@ -1877,6 +1878,12 @@ final class PlanningCoreTests: XCTestCase {
         store.state.slots[1].recipeID = recipe.id
         let notice = store.mealCardNotice(for: store.slot(0, 1))
         XCTAssertEqual(notice, L10n.format("Докупить %d поз.", 1))
+        let lateEvening = Calendar.current.date(bySettingHour: 23, minute: 36, second: 0, of: noon)!
+        store.refreshClock(lateEvening)
+        let lateLunch = store.slot(0, 1)
+        XCTAssertTrue(store.isPastWindow(lateLunch))
+        XCTAssertEqual(store.mealCardNotice(for: lateLunch), L10n.format("Докупить %d поз.", 1))
+        XCTAssertEqual(store.shoppingNeeds(for: recipe, servings: 1, slot: lateLunch).first?.sourceSlots, [lateLunch.id])
         store.state.pantryItems = [PantryItem(name: "Картофель", quantity: 2000, unit: "г", category: "Овощи")]
         XCTAssertNil(store.mealCardNotice(for: store.slot(0, 1)))
     }
@@ -3187,6 +3194,8 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertTrue(ProductNames.matches("Томаты черри", query: "помидоры черри"))
         XCTAssertTrue(ProductNames.matches("Сушёный чеснок", query: "сухой чеснок"))
         XCTAssertFalse(ProductNames.matches("Томатная паста", query: "помидор"))
+        XCTAssertTrue(PlanningCore.ingredientSuggestions(recipes: Recipe.all, pantry: [], query: "כוסמת")
+            .contains { $0.name == "Гречка" })
     }
 
     func testEnglishAndRussianResourcesAreBundled() throws {
@@ -3465,39 +3474,48 @@ final class PlanningCoreTests: XCTestCase {
         XCTAssertEqual(skipped.shoppingNeeds.first?.sourceSlots, ["lunch"])
     }
 
-    func testShoppingListScopesReuseStockAndExcludeExpiredOrCompletedMeals() throws {
+    func testShoppingListKeepsUnfinishedMealsUntilMidnightAndReusesStockAcrossScopes() throws {
         let calendar = Calendar(identifier: .gregorian)
-        let day = calendar.startOfDay(for: .now)
-        let noon = try XCTUnwrap(calendar.date(byAdding: .hour, value: 12, to: day))
+        let yesterday = calendar.startOfDay(for: .now)
+        let today = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: yesterday))
+        let lateEvening = try XCTUnwrap(calendar.date(bySettingHour: 23, minute: 36, second: 0, of: today))
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: today))
         let rice = Recipe(id: "shopping-rice", title: "Rice", caption: "", image: "", cuisine: "", minutes: 10,
                           kcal: nil, protein: nil, allergens: [], ingredients: [
                             Ingredient(name: "Рис", amount: 100, unit: "г", category: "Бакалея", aiEstimated: true)
                           ], steps: ["Cook"])
         let member = FamilyMember(id: "adult", name: "Test", goal: "", portion: 1, allergies: [])
-        let slots = [MealSlot(id: "passed", day: 0, kind: 0, recipeID: rice.id, memberIDs: [member.id]),
-                     MealSlot(id: "today", day: 0, kind: 2, recipeID: rice.id, memberIDs: [member.id]),
-                     MealSlot(id: "skipped", day: 1, kind: 1, recipeID: rice.id, memberIDs: [member.id]),
-                     MealSlot(id: "eaten", day: 1, kind: 0, recipeID: rice.id, memberIDs: [member.id]),
-                     MealSlot(id: "tomorrow", day: 1, kind: 2, recipeID: rice.id, memberIDs: [member.id])]
-        func plan(withRice quantity: Double) -> PlanRequirements {
+        let todayIDs = ["breakfast", "lunch", "dinner"]
+        let slots = [MealSlot(id: "yesterday", day: 0, kind: 0, recipeID: rice.id, memberIDs: [member.id])]
+            + todayIDs.enumerated().map { kind, id in
+                MealSlot(id: id, day: 1, kind: kind, recipeID: rice.id, memberIDs: [member.id])
+            }
+            + [MealSlot(id: "eaten", day: 2, kind: 0, recipeID: rice.id, memberIDs: [member.id]),
+               MealSlot(id: "skipped", day: 2, kind: 1, recipeID: rice.id, memberIDs: [member.id]),
+               MealSlot(id: "tomorrow", day: 2, kind: 2, recipeID: rice.id, memberIDs: [member.id])]
+        func plan(withRice quantity: Double, at now: Date) -> PlanRequirements {
             let stock = [PantryItem(name: "Рис", quantity: quantity, unit: "г", category: "Бакалея")]
             return PlanningCore.resolvePlan(slots: slots, members: [member], recipes: [rice], pantry: stock,
-                                            startDate: day, now: noon, calendar: calendar, eatenIDs: ["eaten-adult"],
-                                            skippedIDs: ["skipped"], reservePast: false)
+                                            startDate: yesterday, now: now, calendar: calendar, eatenIDs: ["eaten-adult"],
+                                            skippedIDs: ["skipped"], reservePreviousDays: false)
         }
-        let planBefore = plan(withRice: 20)
-        let today = try XCTUnwrap(planBefore.shoppingNeeds(for: ["passed", "today"]).first)
-        XCTAssertEqual(today.missing, 80, accuracy: 0.001)
-        XCTAssertTrue(today.aiEstimated)
-        XCTAssertEqual(today.sourceSlots, ["today"])
+        let planBefore = plan(withRice: 20, at: lateEvening)
+        XCTAssertTrue(todayIDs.allSatisfy { planBefore.slots[$0]?.availability == .past })
+        let daily = try XCTUnwrap(planBefore.shoppingNeeds(for: todayIDs).first)
+        XCTAssertEqual(daily.missing, 280, accuracy: 0.001)
+        XCTAssertTrue(daily.aiEstimated)
+        XCTAssertEqual(daily.sourceSlots, todayIDs)
         let week = try XCTUnwrap(planBefore.shoppingNeeds(for: slots.map(\.id)).first)
-        XCTAssertEqual(week.missing, 180, accuracy: 0.001)
-        XCTAssertEqual(week.sourceSlots, ["today", "tomorrow"])
-        let planAfter = plan(withRice: 130)
-        XCTAssertTrue(planAfter.shoppingNeeds(for: ["today"]).isEmpty)
+        XCTAssertEqual(week.missing, 380, accuracy: 0.001)
+        XCTAssertEqual(week.sourceSlots, todayIDs + ["tomorrow"])
+        let planAfter = plan(withRice: 330, at: lateEvening)
+        XCTAssertTrue(planAfter.shoppingNeeds(for: todayIDs).isEmpty)
         let remaining = try XCTUnwrap(planAfter.shoppingNeeds(for: slots.map(\.id)).first)
         XCTAssertEqual(remaining.missing, 70, accuracy: 0.001)
         XCTAssertEqual(remaining.sourceSlots, ["tomorrow"])
+        let afterMidnight = plan(withRice: 20, at: tomorrow)
+        XCTAssertTrue(afterMidnight.shoppingNeeds(for: todayIDs).isEmpty)
+        XCTAssertEqual(afterMidnight.shoppingNeeds(for: slots.map(\.id)).first?.missing, 80)
     }
 
     func testDishShoppingListUsesRemainingStockAndExcludesOtherDishesInTheMeal() throws {
@@ -3515,7 +3533,7 @@ final class PlanningCoreTests: XCTestCase {
         let dinner = MealSlot(id: "dinner", day: 0, kind: 2, recipeID: rice.id, memberIDs: [member.id], extraRecipeIDs: [side.id])
         let stock = [PantryItem(name: "Рис", quantity: 140, unit: "г", category: "Бакалея")]
         let plan = PlanningCore.resolvePlan(slots: [breakfast, dinner], members: [member], recipes: [rice, side], pantry: stock,
-                                            startDate: day, now: day, reservePast: false, shoppingDish: (dinner.id, rice.id))
+                                            startDate: day, now: day, reservePreviousDays: false, shoppingDish: (dinner.id, rice.id))
         let needs = plan.shoppingNeeds(for: [dinner.id])
         XCTAssertEqual(needs.map(\.name), ["Рис"])
         XCTAssertEqual(try XCTUnwrap(needs.first).missing, 60, accuracy: 0.001)
@@ -3523,6 +3541,48 @@ final class PlanningCoreTests: XCTestCase {
         let standalone = PlanningCore.shoppingNeeds(recipe: rice, servings: 2 * rice.baseServings,
                                                     pantry: stock, now: day)
         XCTAssertEqual(try XCTUnwrap(standalone.first).missing, 60, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testMonthlyShoppingForecastUsesOneStockPoolAndStopsAtMonthEnd() throws {
+        let calendar = Calendar.current
+        let start = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 4)))
+        let today = try XCTUnwrap(calendar.date(byAdding: .day, value: 2, to: start))
+        let member = FamilyMember(id: "adult", name: "Test", goal: "", portion: 1, allergies: ["Молоко"])
+        let rice = Recipe(id: "rice-month", title: "Rice", caption: "", image: "", cuisine: "", minutes: 10,
+                          kcal: 130, protein: 3, allergens: [], ingredients: [
+                            Ingredient(name: "Рис", amount: 100, unit: "г", category: "Бакалея")
+                          ], steps: ["Cook"], allergensVerified: true, mealKinds: [0, 1, 2])
+        let milk = Recipe(id: "milk-month", title: "Milk", caption: "", image: "", cuisine: "", minutes: 10,
+                          kcal: 100, protein: 3, allergens: ["Молоко"], ingredients: [
+                            Ingredient(name: "Молоко", amount: 100, unit: "мл", category: "Молочные продукты")
+                          ], steps: ["Cook"], allergensVerified: true, mealKinds: [0, 1, 2])
+        let course = LadCourse(id: "month", titleRu: "Тест", titleEn: "Test", summaryRu: "", summaryEn: "",
+                               category: "home", access: "free", status: "published", recipeIDs: [rice.id, milk.id],
+                               days: nil, suggestedPairs: nil)
+        let store = LadStore()
+        store.replaceCatalogForTesting(recipes: [rice, milk], courses: [course])
+        var state = DemoState.initial(members: [member])
+        state.startDate = start
+        state.activeCourseIDs = [course.id]
+        state.slots = state.slots.map { slot in
+            MealSlot(id: slot.id, day: slot.day, kind: slot.kind, recipeID: rice.id, memberIDs: [member.id])
+        }
+        state.pantryItems = [PantryItem(name: "Рис", quantity: 1_600, unit: "г", category: "Бакалея")]
+        store.state = state
+        store.refreshClock(today)
+
+        let plan = store.monthlyShoppingPlan(try XCTUnwrap(ShoppingMonth(containing: today)))
+        XCTAssertEqual(plan.forecastStart, calendar.date(byAdding: .day, value: 7, to: start))
+        XCTAssertEqual(plan.slots.count, 26 * 3)
+        XCTAssertEqual(plan.slots.last.map { calendar.component(.day, from: store.date(ofDay: $0.day)) }, 31)
+        XCTAssertTrue(plan.slots.allSatisfy { $0.recipeID == rice.id })
+        let needs = plan.requirements.shoppingNeeds(for: plan.slots.map(\.id))
+        XCTAssertEqual(needs.map(\.name), ["Рис"])
+        XCTAssertEqual(try XCTUnwrap(needs.first?.missing), 6_200, accuracy: 0.001)
+        XCTAssertTrue(store.shoppingPlanRequirements.shoppingNeeds(for: store.state.slots.map(\.id)).isEmpty)
+        XCTAssertEqual(store.state.slots.map(\.id), state.slots.map(\.id))
+        XCTAssertEqual(store.pantry.first?.quantity, 1_600)
     }
 
     func testPartlyEatenMealOnlyPlansRemainingParticipants() throws {

@@ -1,7 +1,7 @@
 {
   "en-US": {
     "name": "Ladlekin: Family Meal Planner",
-    "whatsNew": "Ladlekin is now a one-time App Store purchase with access to all family profiles and recipes. This update removes in-app purchases, profile limits and advertising. Existing users retain full access.",
+    "whatsNew": "Create your own recipes and cuisines, add dishes to the menu, and include their ingredients in shopping lists. Shopping estimates now cover the whole month. Turn on the app lock in Privacy settings. Ladlekin is also available in Hebrew.",
     "subtitle": "Home cooking, portions & costs",
     "promotionalText": "New: one-tap timers right inside recipe steps, water tracking and a weekly vitamin summary. 199 home-cooked dishes offline: menus, portions and costs for the family.",
     "keywords": "recipes,grocery,list,budget,calorie,counter,nutrition,vitamins,water,timer,dinner,kids,prep,healthy",
@@ -9,7 +9,7 @@
   },
   "ru": {
     "name": "Ladlekin: Меню для семьи",
-    "whatsNew": "Разовая покупка Ladlekin в App Store включает все семейные профили и рецепты. Убрали внутренние покупки, лимит профилей и рекламу. У тех, кто уже установил приложение, сохраняется полный доступ.",
+    "whatsNew": "Создавайте свои блюда и кухни, добавляйте рецепты в меню и учитывайте ингредиенты в покупках. Смета покупок теперь охватывает весь месяц. В настройках конфиденциальности можно включить замок приложения. Добавили иврит.",
     "subtitle": "Домашняя еда, порции, покупки",
     "promotionalText": "Новое: таймеры прямо в шагах рецепта, учёт воды и итог недели по витаминам. 199 домашних блюд офлайн: меню, порции и стоимость для всей семьи.",
     "keywords": "рецепты,план питания,кбжу,калории,экономия,бюджет,продукты,список,таймер,пп,ужин,завтрак,обед,вода",
@@ -17,7 +17,7 @@
   },
   "uk": {
     "name": "Ladlekin: Меню для родини",
-    "whatsNew": "Разова покупка Ladlekin в App Store включає всі профілі родини й рецепти. Видалили покупки в застосунку, ліміт профілів і рекламу. Ті, хто вже встановив застосунок, зберігають повний доступ.",
+    "whatsNew": "Створюйте власні страви й кухні, додавайте рецепти до меню та враховуйте інгредієнти в покупках. Кошторис покупок тепер охоплює весь місяць. У налаштуваннях конфіденційності можна ввімкнути блокування застосунку. Додали іврит.",
     "subtitle": "Домашня їжа, порції, покупки",
     "promotionalText": "Нове: таймери просто в кроках рецепта, облік води й підсумок тижня з вітамінів. 199 домашніх страв офлайн: меню, порції та вартість для всієї родини.",
     "keywords": "рецепти,план харчування,кбжв,калорії,економія,бюджет,продукти,список,таймер,вечеря,сніданок,вода",

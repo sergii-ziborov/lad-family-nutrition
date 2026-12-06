@@ -46,9 +46,11 @@ enum LegalPage: String, CaseIterable, Identifiable {
         L10n.text(["terms": "Условия использования", "privacy": "Конфиденциальность", "authors": "Авторам курсов", "sources": "Источники и поддержка"][rawValue]!)
     }
     func text(language: String) -> String {
-        guard ["en", "ru", "uk"].contains(language),
+        guard L10n.supportedLanguages.contains(language),
               let url = Bundle.main.url(forResource: rawValue, withExtension: "md", subdirectory: "Legal/" + language),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return language == "he" ? self.text(language: "en") : ""
+        }
         return text
     }
 }
@@ -170,6 +172,7 @@ extension LadStore {
         payload.phoneProfiles = nil
         payload.shoppingBudget = nil
         payload.groceryExpenses = nil
+        payload.personalCookbook = nil
         return PersonalCloudSnapshot(state: payload, modifiedAt: personalStateModifiedAt, deviceID: localAccountID,
                                      language: UserDefaults.standard.string(forKey: L10n.languageKey) ?? "system")
     }
@@ -244,7 +247,7 @@ extension LadStore {
                 }
                 personalStateModifiedAt = final.modifiedAt
                 UserDefaults.standard.set(final.modifiedAt, forKey: "lad.personalModifiedAt")
-                if let language = final.language, ["system", "en", "ru", "uk"].contains(language) {
+                if let language = final.language, language == "system" || L10n.supportedLanguages.contains(language) {
                     UserDefaults.standard.set(language, forKey: L10n.languageKey)
                 }
                 cloudLastSync = .now

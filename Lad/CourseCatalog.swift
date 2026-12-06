@@ -34,16 +34,12 @@ struct LadCourse: Identifiable, Codable {
     }
 
     var isCombinedDefaultMenu: Bool { planningStyle == "mediterranean-breakfast-weight-menu" }
+    var isPersonal: Bool { id.hasPrefix("personal-kitchen-") }
     var usesWeightMenuRules: Bool { id == "weight-week-pilot" || isCombinedDefaultMenu }
 
     var title: String {
-        if isCombinedDefaultMenu {
-            switch L10n.languageCode {
-            case "en": return "Healthy eating"
-            case "uk": return "Здорове харчування"
-            default: return "Здоровое питание"
-            }
-        }
+        if isCombinedDefaultMenu { return L10n.text("Здоровое питание") }
+        if isPersonal { return titleRu }
         return L10n.languageCode == "en" ? titleEn : L10n.text(titleRu)
     }
     var summary: String {
@@ -123,6 +119,8 @@ struct CourseRule: Codable, Identifiable {
         switch L10n.languageCode {
         case "en": titleEn
         case "uk": titleUk
+        case "he":
+            L10n.text(titleRu) == titleRu ? titleEn : L10n.text(titleRu)
         default: titleRu
         }
     }

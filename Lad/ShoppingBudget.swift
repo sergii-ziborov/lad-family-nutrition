@@ -17,6 +17,20 @@ struct ShoppingMonth {
     }
 }
 
+struct MonthlyShoppingPlan {
+    let slots: [MealSlot]
+    let requirements: PlanRequirements
+    let forecastStart: Date?
+
+    var unplannedMealCount: Int {
+        slots.filter {
+            !$0.memberIDs.isEmpty && $0.recipeID == Recipe.unplanned.id
+                && requirements.slots[$0.id]?.availability != .skipped
+                && requirements.slots[$0.id]?.availability != .eaten
+        }.count
+    }
+}
+
 enum ShoppingSavingsLevel: String, Codable, CaseIterable, Identifiable {
     case balanced, economy, maximum
 

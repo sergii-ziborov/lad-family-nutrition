@@ -1,0 +1,303 @@
+import SwiftUI
+
+struct PersonalCookbookView: View {
+    @EnvironmentObject private var store: LadStore
+    @State private var editingDish: PersonalDish?
+    @State private var editingKitchen: PersonalKitchen?
+    @State private var planningDish: PersonalDish?
+    @State private var removingDish: PersonalDish?
+    @State private var removingKitchen: PersonalKitchen?
+    @State private var failed = false
+
+    var body: some View {
+        List {
+            Section {
+                Button { editingDish = PersonalDish() } label: { Label("Создать блюдо", systemImage: "fork.knife") }
+                Button { editingKitchen = PersonalKitchen() } label: { Label("Создать кухню", systemImage: "plus.rectangle.on.folder") }
+            } footer: {
+                Text("Свои блюда и кухни хранятся на этом iPhone.")
+            }
+            ForEach(store.personalCookbook.groups) { kitchen in
+                let dishes = store.personalCookbook.visibleDishes.filter { $0.kitchenID == kitchen.id }
+                if !dishes.isEmpty || kitchen.id != PersonalCookbook.ungroupedID {
+                    kitchenSection(kitchen, dishes: dishes)
+                }
+            }
+        }
+        .navigationTitle("Мои блюда и кухни")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingDish) { PersonalDishEditor(dish: $0) }
+        .sheet(item: $editingKitchen) { PersonalKitchenEditor(kitchen: $0) }
+        .sheet(item: $planningDish) { PersonalDishPlanSheet(dish: $0) }
+        .confirmationDialog("Убрать блюдо из каталога?", isPresented: isRemovingDish) {
+            Button("Убрать блюдо", role: .destructive) {
+                if let dish = removingDish { failed = !store.archivePersonalDish(dish.id) }
+                removingDish = nil
+            }
+        } message: {
+            Text("Блюдо уйдёт из незавершённого меню. Сделанные записи останутся в дневнике.")
+        }
+        .confirmationDialog("Удалить кухню?", isPresented: isRemovingKitchen) {
+            Button("Удалить кухню", role: .destructive) {
+                if let kitchen = removingKitchen { failed = !store.removePersonalKitchen(kitchen.id) }
+                removingKitchen = nil
+            }
+        } message: {
+            Text("Её рецепты переместятся в «Мои блюда». Проверьте меню после изменения.")
+        }
+        .alert("Не удалось сохранить изменения", isPresented: $failed) {
+            Button("Готово", role: .cancel) {}
+        }
+    }
+
+    private var isRemovingDish: Binding<Bool> {
+        Binding(get: { removingDish != nil }, set: { if !$0 { removingDish = nil } })
+    }
+
+    private var isRemovingKitchen: Binding<Bool> {
+        Binding(get: { removingKitchen != nil }, set: { if !$0 { removingKitchen = nil } })
+    }
+
+    private func kitchenSection(_ kitchen: PersonalKitchen, dishes: [PersonalDish]) -> some View {
+        Section {
+            if !dishes.isEmpty {
+                Toggle("Подбирать блюда этой кухни", isOn: Binding(
+                    get: { store.activeCourseIDs.contains(kitchen.id) },
+                    set: { _ in store.toggleCourse(kitchen.id) }
+                ))
+            }
+            ForEach(dishes) { dish in
+                HStack {
+                    NavigationLink {
+                        if let recipe = store.recipesByID[dish.id] { RecipeDetailView(recipe: recipe) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(dish.name)
+                            Text(L10n.format("%d мин · %d порц.", dish.minutes, dish.servings))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }.padding(.vertical, 4)
+                    }
+                    Menu {
+                        Button("Добавить в меню", systemImage: "calendar.badge.plus") { planningDish = dish }
+                        Button("Редактировать блюдо", systemImage: "pencil") { editingDish = dish }
+                        Button("Убрать блюдо", systemImage: "trash", role: .destructive) { removingDish = dish }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").frame(width: 34, height: 44)
+                            .accessibilityLabel(L10n.text("Действия с блюдом"))
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            Button {
+                var dish = PersonalDish()
+                dish.kitchenID = kitchen.id
+                editingDish = dish
+            } label: { Label("Добавить блюдо", systemImage: "plus") }
+        } header: {
+            HStack {
+                Text(kitchen.name)
+                Spacer()
+                if kitchen.id != PersonalCookbook.ungroupedID {
+                    Menu {
+                        Button("Переименовать кухню", systemImage: "pencil") { editingKitchen = kitchen }
+                        Button("Удалить кухню", systemImage: "trash", role: .destructive) { removingKitchen = kitchen }
+                    } label: { Image(systemName: "ellipsis").accessibilityLabel(L10n.text("Действия с кухней")) }
+                }
+            }
+        }
+    }
+}
+
+private struct PersonalKitchenEditor: View {
+    @EnvironmentObject private var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+    @State var kitchen: PersonalKitchen
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Название кухни", text: $kitchen.name)
+                if failed {
+                    Text("Укажите уникальное название кухни и попробуйте снова.")
+                        .font(.footnote).foregroundStyle(Palette.terracotta)
+                }
+            }
+            .navigationTitle("Своя кухня")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Сохранить") {
+                        kitchen.name = kitchen.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if store.savePersonalKitchen(kitchen) { dismiss() }
+                        else { failed = true }
+                    }
+                    .disabled(kitchen.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct PersonalDishEditor: View {
+    private struct IngredientDraft: Identifiable {
+        let id = UUID()
+        var name = ""
+        var quantity = ""
+        var unit = "г"
+    }
+
+    @EnvironmentObject private var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var dish: PersonalDish
+    @State private var ingredients: [IngredientDraft]
+    @State private var steps: String
+    @State private var error: String?
+
+    init(dish: PersonalDish) {
+        _dish = State(initialValue: dish)
+        _steps = State(initialValue: dish.steps.joined(separator: "\n"))
+        _ingredients = State(initialValue: dish.ingredients.isEmpty ? [IngredientDraft()] : dish.ingredients.map {
+            IngredientDraft(name: L10n.text($0.name),
+                            quantity: $0.amount.map { $0.formatted(.number.grouping(.never)) } ?? "", unit: $0.unit)
+        })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Название блюда", text: $dish.name)
+                    Picker("Кухня", selection: $dish.kitchenID) {
+                        ForEach(store.personalCookbook.groups) { Text($0.name).tag($0.id) }
+                    }
+                    Stepper(L10n.format("Порций · %d", dish.servings), value: $dish.servings, in: 1...100)
+                    TextField("Время, мин", value: $dish.minutes, format: .number.grouping(.never))
+                        .keyboardType(.numberPad)
+                }
+                Section("Приём пищи") {
+                    ForEach(0..<3, id: \.self) { kind in
+                        Toggle(store.kinds[kind], isOn: Binding(
+                            get: { dish.mealKinds.contains(kind) },
+                            set: { included in
+                                if included { dish.mealKinds.append(kind) }
+                                else { dish.mealKinds.removeAll { $0 == kind } }
+                            }
+                        ))
+                    }
+                }
+                Section("Ингредиенты") {
+                    ForEach($ingredients) { $ingredient in
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField("Название продукта", text: $ingredient.name)
+                            HStack {
+                                TextField("Количество", text: $ingredient.quantity)
+                                    .keyboardType(.decimalPad)
+                                Picker("Единица", selection: $ingredient.unit) {
+                                    ForEach(["г", "кг", "мл", "л", "шт.", "ст. л.", "ч. л."], id: \.self) {
+                                        Text(L10n.text($0)).tag($0)
+                                    }
+                                }.labelsHidden()
+                            }
+                        }
+                    }
+                    .onDelete { ingredients.remove(atOffsets: $0) }
+                    Button("Добавить ингредиент", systemImage: "plus") { ingredients.append(IngredientDraft()) }
+                }
+                Section {
+                    TextField("Способ приготовления", text: $steps, axis: .vertical).lineLimit(4...12)
+                } header: { Text("Приготовление") }
+                footer: { Text("Пишите каждый шаг с новой строки.") }
+                if let error { Text(L10n.text(error)).foregroundStyle(Palette.terracotta).font(.footnote) }
+            }
+            .navigationTitle("Своё блюдо")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Сохранить", action: save) }
+            }
+        }
+    }
+
+    private func save() {
+        let clean: (String) -> String = { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        dish.name = clean(dish.name)
+        dish.steps = steps.components(separatedBy: .newlines).map(clean).filter { !$0.isEmpty }
+        var items: [Ingredient] = []
+        for row in ingredients {
+            let name = clean(row.name)
+            let raw = clean(row.quantity)
+            if name.isEmpty && raw.isEmpty { continue }
+            guard !name.isEmpty, raw.isEmpty || QuantityInput.parse(raw).map({ $0 > 0 }) == true else {
+                error = "Проверьте названия и количества ингредиентов."
+                return
+            }
+            items.append(PersonalDish.ingredient(named: name, amount: QuantityInput.parse(raw), unit: row.unit))
+        }
+        dish.ingredients = items
+        guard dish.isValid else {
+            error = "Проверьте название, время, приёмы, ингредиенты и шаги."
+            return
+        }
+        if store.savePersonalDish(dish) { dismiss() }
+        else { error = "Не удалось сохранить изменения" }
+    }
+}
+
+private struct PersonalDishPlanSheet: View {
+    @EnvironmentObject private var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+    let dish: PersonalDish
+    @State private var target: String?
+    @State private var replaceMain = false
+    @State private var issue: String?
+
+    private var targets: [MealSlot] {
+        store.state.slots.filter { slot in
+            slot.day >= store.currentDay && dish.mealKinds.contains(slot.kind) && !store.isSkipped(slot)
+                && !slot.memberIDs.isEmpty && !store.state.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") })
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Text(dish.name).font(.headline)
+                if !store.activeCourseIDs.contains(dish.kitchenID) {
+                    Button("Включить кухню в подбор") { store.toggleCourse(dish.kitchenID) }
+                }
+                Picker("Приём пищи", selection: $target) {
+                    Text("Выберите приём").tag(nil as String?)
+                    ForEach(targets) { slot in
+                        Text("\(store.dateLabel(slot.day)) · \(store.kinds[slot.kind])").tag(Optional(slot.id))
+                    }
+                }
+                if let slot = targets.first(where: { $0.id == target }), !store.recipe(slot).isUnplanned {
+                    Toggle("Заменить основное блюдо", isOn: $replaceMain)
+                }
+                if !dish.recipe.isPlanEligible {
+                    Text("Для расчёта покупок укажите недостающие количества ингредиентов.")
+                        .font(.caption).foregroundStyle(Palette.terracotta)
+                }
+                if let issue { Text(issue).font(.caption).foregroundStyle(Palette.terracotta) }
+            }
+            .navigationTitle("Добавить в меню")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Добавить", action: add)
+                        .disabled(target == nil || !store.activeCourseIDs.contains(dish.kitchenID))
+                }
+            }
+        }
+    }
+
+    private func add() {
+        guard let slot = targets.first(where: { $0.id == target }), let recipe = store.recipesByID[dish.id] else { return }
+        if replaceMain || store.recipe(slot).isUnplanned {
+            issue = store.assign(recipe, to: slot, allowUnverifiedCourseDraft: true)
+        } else {
+            issue = store.addDish(recipe, to: slot, allowUnverifiedCourseDraft: true)
+        }
+        if issue == nil { dismiss() }
+    }
+}

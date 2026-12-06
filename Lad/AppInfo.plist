@@ -9,6 +9,7 @@
     </dict>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSCameraUsageDescription</key><string>Take progress photos for your personal measurement journal.</string>
+    <key>NSFaceIDUsageDescription</key><string>Unlock Ladlekin and protect your personal records.</string>
     <key>LSSupportsOpeningDocumentsInPlace</key><false/>
     <key>CFBundleDocumentTypes</key>
     <array><dict>

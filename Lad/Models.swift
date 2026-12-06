@@ -3,12 +3,18 @@ import SwiftUI
 
 enum L10n {
     static let languageKey = "lad.language"
+    static let supportedLanguages = ["en", "ru", "uk", "he"]
     static var languageCode: String {
         let saved = UserDefaults.standard.string(forKey: languageKey) ?? "system"
-        if ["en", "ru", "uk"].contains(saved) { return saved }
-        let preferred = Locale.preferredLanguages.first ?? "en"
-        if preferred.hasPrefix("uk") { return "uk" }
-        return preferred.hasPrefix("ru") ? "ru" : "en"
+        if supportedLanguages.contains(saved) { return saved }
+        return systemLanguage(from: Locale.preferredLanguages)
+    }
+    static func systemLanguage(from preferences: [String]) -> String {
+        preferences.lazy.compactMap { identifier -> String? in
+            let code = Locale(identifier: identifier).language.languageCode?.identifier
+            let normalized = code == "iw" ? "he" : code
+            return normalized.flatMap { supportedLanguages.contains($0) ? $0 : nil }
+        }.first ?? "en"
     }
     static func text(_ source: String) -> String { translated(source, in: languageCode) }
 
@@ -18,6 +24,7 @@ enum L10n {
         let value = NSLocalizedString(source, tableName: "Localizable", bundle: bundle, value: source, comment: "")
         // Downloaded cuisines bring translations of their own dishes.
         if value == source, let packed = PackStrings.lookup(source, language: languageCode) { return packed }
+        if value == source && languageCode == "he" { return translated(source, in: "en") }
         return value
     }
     static func format(_ source: String, _ arguments: CVarArg...) -> String {
@@ -68,7 +75,7 @@ enum AllergenMatching {
     }
 }
 
-struct Ingredient: Identifiable, Codable {
+struct Ingredient: Identifiable, Codable, Equatable {
     var name: String
     var amount: Double?
     var unit: String
@@ -363,6 +370,8 @@ struct Recipe: Identifiable {
     var kcalEstimated: Bool = false
     var source: RecipeSource? = nil
     var isPrivate: Bool { id.hasPrefix("private:") }
+    var isPersonal: Bool { id.hasPrefix("personal-dish-") }
+    var displayTitle: String { isPersonal ? title : L10n.text(title) }
     var isBeverage: Bool { CourseBeverages.isBeverage(self) }
     var containsAlcoholIngredient: Bool {
         ingredients.contains { ["Красное сухое вино", "Белое сухое вино"].contains($0.name) }
@@ -553,6 +562,7 @@ struct FamilyMember: Identifiable, Codable, Equatable {
     var ageLabel: String? {
         guard let ageYears else { return nil }
         if L10n.languageCode == "en" { return "\(ageYears) years" }
+        if L10n.languageCode == "he" { return "גיל \(ageYears)" }
         if L10n.languageCode == "uk" {
             let suffix: String
             if (11...14).contains(ageYears % 100) { suffix = "років" }
@@ -650,6 +660,7 @@ struct DemoState: Codable {
     var purchaseReceipts: [PurchaseReceipt]? = nil
     var shoppingBudget: ShoppingBudget? = nil
     var groceryExpenses: [GroceryExpense]? = nil
+    var personalCookbook: PersonalCookbook? = nil
     var diaryEntries: [DiaryEntry]? = nil
     var diaryDeletedAt: [String: Date]? = nil
     var preparedDishes: [PreparedDish]? = nil
@@ -793,6 +804,7 @@ struct DemoState: Codable {
         fresh.purchaseReceipts = previous.purchaseReceipts
         fresh.shoppingBudget = previous.shoppingBudget
         fresh.groceryExpenses = previous.groceryExpenses
+        fresh.personalCookbook = previous.personalCookbook
         fresh.diaryEntries = previous.diaryEntries
         fresh.diaryDeletedAt = previous.diaryDeletedAt
         fresh.preparedDishes = previous.preparedDishes
@@ -929,6 +941,10 @@ struct AvoidedRecipe: Equatable {
     @Published var state: DemoState {
         didSet {
             stateRevision += 1
+            if state.personalCookbook != oldValue.personalCookbook {
+                recipeSourceRevision &+= 1
+                catalogRevision += 1
+            }
             if undoRevision != nil && undoRevision != stateRevision {
                 undoRevision = nil
                 canUndoReplan = false
@@ -942,7 +958,9 @@ struct AvoidedRecipe: Equatable {
     @Published private(set) var now: Date = .now
     @Published private(set) var privateRecipes: [Recipe] = [] { didSet { recipeSourceRevision &+= 1 } }
     @Published private(set) var catalogueRecipes: [Recipe] = [] { didSet { recipeSourceRevision &+= 1 } }
-    @Published private(set) var courses: [LadCourse] = CourseCatalogAccess.bundledCourses { didSet { recipeSourceRevision &+= 1 } }
+    @Published private var bundledCourses: [LadCourse] = CourseCatalogAccess.bundledCourses { didSet { recipeSourceRevision &+= 1 } }
+    var courses: [LadCourse] { bundledCourses + personalCookbook.courses }
+    var personalCookbook: PersonalCookbook { state.personalCookbook ?? PersonalCookbook() }
     @Published private(set) var courseCatalogStatus: String = "Каталог доступен офлайн"
     @Published private(set) var privateCatalogStatus: String = "Не подключён"
     @Published private(set) var familyCloudStatus: String = "Не подключено"
@@ -972,6 +990,7 @@ struct AvoidedRecipe: Equatable {
     private var recipeCache: (revision: Int, recipes: [Recipe], visible: [Recipe], byID: [String: Recipe])?
     private var planCache: (key: String, value: PlanRequirements)?
     private var shoppingPlanCache: (key: String, value: PlanRequirements)?
+    private var monthlyShoppingCache: (key: String, value: MonthlyShoppingPlan)?
     private var portionCache: (key: String, shares: [String: Double])?
     private var courseRecipeCache: (key: String, ids: Set<String>)?
     private var catalogRevision = 0
@@ -1013,7 +1032,7 @@ struct AvoidedRecipe: Equatable {
                let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
                let data = try? Data(contentsOf: directory.appendingPathComponent("course-qa.json")),
                let fixtures = try? JSONDecoder().decode([LadCourse].self, from: data), !fixtures.isEmpty {
-                courses = fixtures
+                bundledCourses = fixtures
                 state.activeCourseIDs = Set(fixtures.map(\.id))
             }
             if ProcessInfo.processInfo.arguments.contains("--screenshot-drinks") {
@@ -1201,7 +1220,8 @@ struct AvoidedRecipe: Equatable {
             return (recipeCache.recipes, recipeCache.visible, recipeCache.byID)
         }
         let recipes = mergedRecipes()
-        let visible = recipes.filter { !RecipeAliases.isLegacy($0.id) }
+        let archivedDishes = Set(personalCookbook.dishes.filter(\.archived).map(\.id))
+        let visible = recipes.filter { !RecipeAliases.isLegacy($0.id) && !archivedDishes.contains($0.id) }
         let byID = PersonalPortions.recipeIndex(recipes)
         recipeCache = (recipeSourceRevision, recipes, visible, byID)
         return (recipes, visible, byID)
@@ -1220,7 +1240,8 @@ struct AvoidedRecipe: Equatable {
                 for id in pair.dinnerExtraRecipeIDs ?? [] { sourceKinds[id, default: []].insert(2) }
             }
         }
-        return (catalogueRecipes + Recipe.all + privateRecipes + CourseBeverages.all + CourseSnacks.all)
+        let personal = personalCookbook.dishes.filter(\.isValid).map(\.recipe)
+        return (catalogueRecipes + Recipe.all + privateRecipes + CourseBeverages.all + CourseSnacks.all + personal)
             .filter { seen.insert($0.id).inserted }
             .map { recipe in
                 let rawID = recipe.id.replacingOccurrences(of: "private:", with: "")
@@ -1288,6 +1309,9 @@ struct AvoidedRecipe: Equatable {
         guard let slot = state.slots.first(where: { $0.id == requestedSlot.id }) else {
             return L10n.text("Приём больше не найден в плане.")
         }
+        return courseDraftIssue(recipe, in: slot)
+    }
+    private func courseDraftIssue(_ recipe: Recipe, in slot: MealSlot) -> String? {
         guard isAllowedBySelectedCourses(recipe.id, for: slot), allowsMealKind(recipe, for: slot),
               !recipe.isUnavailable, !recipe.ingredients.isEmpty, !recipe.steps.isEmpty else {
             return L10n.text("Блюдо не подходит для этого приёма выбранного курса.")
@@ -1310,7 +1334,7 @@ struct AvoidedRecipe: Equatable {
     #if DEBUG || LAD_TESTING
     func replaceCatalogForTesting(recipes: [Recipe], courses: [LadCourse]) {
         catalogueRecipes = recipes
-        self.courses = courses
+        bundledCourses = courses
         catalogRevision += 1
     }
     #endif
@@ -1402,7 +1426,7 @@ struct AvoidedRecipe: Equatable {
         do {
             let snapshot = try CourseCatalogAccess.bundledCatalogue()
             catalogueRecipes = snapshot.recipes
-            courses = snapshot.courses.filter { $0.id != "lad-starter" }
+            bundledCourses = snapshot.courses.filter { $0.id != "lad-starter" }
             var selected = activeCourseIDs
             if courses.contains(where: \.isCombinedDefaultMenu), selected.remove("weight-week-pilot") != nil {
                 selected.insert(CourseAliases.mediterranean)
@@ -1447,7 +1471,7 @@ struct AvoidedRecipe: Equatable {
     var shoppingPlanRequirements: PlanRequirements {
         let key = "\(stateRevision)|\(recipeSourceRevision)|\(now.timeIntervalSinceReferenceDate)"
         if let shoppingPlanCache, shoppingPlanCache.key == key { return shoppingPlanCache.value }
-        let value = resolveCurrentPlan(reservePast: false)
+        let value = resolveCurrentPlan(reservePreviousDays: false)
         shoppingPlanCache = (key, value)
         return value
     }
@@ -1455,15 +1479,16 @@ struct AvoidedRecipe: Equatable {
     func shoppingNeeds(for recipe: Recipe, servings: Double, slot: MealSlot?) -> [ShoppingNeed] {
         guard !recipe.isBeverage, !recipe.isUnavailable else { return [] }
         if let slot, let current = state.slots.first(where: { $0.id == slot.id }),
-           current.allRecipeIDs.contains(recipe.id), !isPastWindow(current), hasSelectedCourses {
-            let plan = resolveCurrentPlan(reservePast: false, shoppingDish: (current.id, recipe.id))
+           current.allRecipeIDs.contains(recipe.id), current.day >= currentDay, hasSelectedCourses {
+            let plan = resolveCurrentPlan(reservePreviousDays: false, shoppingDish: (current.id, recipe.id))
             return plan.shoppingNeeds(for: [current.id])
         }
         return PlanningCore.shoppingNeeds(recipe: recipe, servings: servings, pantry: shoppingPlanRequirements.freePantry, now: now)
     }
 
-    private func resolveCurrentPlan(reservePast: Bool = true, shoppingDish: (slotID: String, recipeID: String)? = nil) -> PlanRequirements {
-        let effectiveSlots = hasSelectedCourses ? state.slots : state.slots.map { slot in
+    private func resolveCurrentPlan(reservePreviousDays: Bool = true, shoppingDish: (slotID: String, recipeID: String)? = nil,
+                                    forecastSlots: [MealSlot] = []) -> PlanRequirements {
+        let effectiveSlots = hasSelectedCourses ? state.slots + forecastSlots : state.slots.map { slot in
             var empty = slot
             empty.recipeID = Recipe.unplanned.id
             empty.extraRecipeIDs = []
@@ -1474,7 +1499,7 @@ struct AvoidedRecipe: Equatable {
                                  pantry: pantry, startDate: state.startDate, now: now,
                                  eatenIDs: state.eatenIDs, skippedIDs: state.skippedSlotIDs ?? [],
                                  schedule: mealSchedule, preparedDishes: state.preparedDishes ?? [], diary: diary,
-                                 recipesByID: recipesByID, reservePast: reservePast, shoppingDish: shoppingDish)
+                                 recipesByID: recipesByID, reservePreviousDays: reservePreviousDays, shoppingDish: shoppingDish)
     }
     var shoppingNeeds: [ShoppingNeed] {
         planRequirements.shoppingNeeds
@@ -1530,7 +1555,8 @@ struct AvoidedRecipe: Equatable {
     /// Shortage or a blocked meal, for the dish card.
     func mealCardNotice(for slot: MealSlot) -> String? {
         guard slot.recipeID != Recipe.unplanned.id else { return nil }
-        return mealCardNotice(requirements(for: slot), inventoryEmpty: planRequirements.inventoryEmpty)
+        let plan = shoppingPlanRequirements
+        return mealCardNotice(plan.slots[slot.id], inventoryEmpty: plan.inventoryEmpty, includePastWindow: slot.day == currentDay)
     }
     func mealCardNotice(for recipe: Recipe, replacing slot: MealSlot) -> String? {
         mealCardNotice(requirements(for: recipe, replacing: slot), inventoryEmpty: pantry.isEmpty)
@@ -1538,11 +1564,15 @@ struct AvoidedRecipe: Equatable {
     func mealCardNotice(for recipe: Recipe, addingTo slot: MealSlot) -> String? {
         mealCardNotice(requirements(for: recipe, addingTo: slot), inventoryEmpty: pantry.isEmpty)
     }
-    private func mealCardNotice(_ result: SlotRequirements?, inventoryEmpty: Bool) -> String? {
+    private func mealCardNotice(_ result: SlotRequirements?, inventoryEmpty: Bool, includePastWindow: Bool = false) -> String? {
         guard let result else { return nil }
         switch result.availability {
-        case .past, .eaten, .active:
+        case .past:
+            guard includePastWindow else { return nil }
+        case .active:
             break
+        case .eaten:
+            return nil
         case .skipped:
             return L10n.text("Приём пропущен · продукты освобождены")
         case .noParticipants:
@@ -1552,7 +1582,7 @@ struct AvoidedRecipe: Equatable {
         case .needsReview:
             return L10n.text("Уточните количества ингредиентов")
         }
-        guard result.availability == .active, !inventoryEmpty, !result.isReady else { return nil }
+        guard !inventoryEmpty else { return nil }
         let questions = result.ingredients.filter { $0.required == nil || $0.uncertain }.count
         let shortages = result.shortageCount
         if questions > 0 && shortages == 0 { return L10n.format("Нужно уточнить %d поз.", questions) }
@@ -1941,7 +1971,7 @@ struct AvoidedRecipe: Equatable {
                   (!automaticSelection || !isFreeChoiceBreakfast(slot) || recipe.mealKinds.contains(0)),
                   !people.contains(where: { state.dislikes?.contains("\($0.id)|\(recipe.id)") == true }) else { return false }
             if recipe.isPlanEligible { return incompatibility(slot, recipe: recipe) == nil }
-            return limitingToCourses && courseDraftIssue(recipe, for: slot) == nil
+            return limitingToCourses && courseDraftIssue(recipe, in: slot) == nil
         }
     }
     private func rankedRecipes(_ recipes: [Recipe], slot: MealSlot, usedToday: Set<String>,
@@ -2078,7 +2108,7 @@ struct AvoidedRecipe: Equatable {
                                                   pantry: pantry, startDate: state.startDate, now: now,
                                                   eatenIDs: state.eatenIDs, skippedIDs: state.skippedSlotIDs ?? [],
                                                   schedule: mealSchedule, preparedDishes: state.preparedDishes ?? [], diary: diary,
-                                                  reservePast: budgetImpact == nil)
+                                                  reservePreviousDays: budgetImpact == nil)
         let after = Dictionary(uniqueKeysWithValues: (budgetImpact == nil ? afterNeeds.shoppingNeeds : afterNeeds.shoppingNeeds(for: proposedIDs))
             .map { ($0.id, $0) })
         let delta = Set(before.keys).union(after.keys).sorted().compactMap { id -> String? in
@@ -2475,6 +2505,59 @@ struct AvoidedRecipe: Equatable {
         shoppingPlanRequirements.shoppingNeeds(for: state.slots.map(\.id))
     }
 
+    func monthlyShoppingPlan(_ month: ShoppingMonth) -> MonthlyShoppingPlan {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let key = "\(stateRevision)|\(recipeSourceRevision)|\(today.timeIntervalSinceReferenceDate)|\(month.interval.end.timeIntervalSinceReferenceDate)"
+        if let monthlyShoppingCache, monthlyShoppingCache.key == key { return monthlyShoppingCache.value }
+
+        let start = calendar.startOfDay(for: state.startDate)
+        let lastDay = calendar.dateComponents([.day], from: start, to: month.interval.end).day ?? 7
+        let roster = Dictionary(grouping: state.slots, by: \.day)
+        var forecast: [MealSlot] = []
+        var candidatesByRoster: [String: [Recipe]] = [:]
+        if hasSelectedCourses {
+            for offset in stride(from: 7, to: lastDay, by: 7) {
+                let weekStart = date(ofDay: offset)
+                let weeksMenu = DemoState.launchMenu(week: DemoState.weekNumber(weekStart), memberIDs: [])
+                for seed in weeksMenu where offset + seed.day < lastDay {
+                    let day = offset + seed.day
+                    let people = roster[seed.day]?.first { $0.kind == seed.kind }?.memberIDs ?? []
+                    guard !people.isEmpty, month.contains(date(ofDay: day)), date(ofDay: day) >= today else { continue }
+                    var slot = MealSlot(id: "forecast-\(day)-\(seed.kind)", day: day, kind: seed.kind,
+                                        recipeID: Recipe.unplanned.id, memberIDs: people)
+                    let rosterKey = "\(seed.kind)|\(people.sorted().joined(separator: ","))"
+                    let candidates: [Recipe]
+                    if let cached = candidatesByRoster[rosterKey] {
+                        candidates = cached
+                    } else {
+                        candidates = eligibleRecipes(for: slot).sorted { $0.id < $1.id }
+                        candidatesByRoster[rosterKey] = candidates
+                    }
+                    if !candidates.isEmpty {
+                        let usedToday = Set(forecast.reversed().prefix(while: { $0.day == day }).map(\.recipeID))
+                        let distinct = candidates.filter { !usedToday.contains($0.id) }
+                        let choices = distinct.isEmpty ? candidates : distinct
+                        slot.recipeID = choices.first { $0.id == seed.recipeID }?.id ?? choices[day % choices.count].id
+                    }
+                    forecast.append(slot)
+                }
+            }
+        }
+        let slots = state.slots.filter {
+            let date = date(ofDay: $0.day)
+            return date >= today && month.contains(date)
+        } + forecast
+        let plan = MonthlyShoppingPlan(
+            slots: slots.sorted { ($0.day, $0.chronologicalOrder) < ($1.day, $1.chronologicalOrder) },
+            requirements: forecast.isEmpty ? shoppingPlanRequirements
+                : resolveCurrentPlan(reservePreviousDays: false, forecastSlots: forecast),
+            forecastStart: forecast.first.map { date(ofDay: $0.day) }
+        )
+        monthlyShoppingCache = (key, plan)
+        return plan
+    }
+
     private var pendingManualShoppingCount: Int {
         state.extraShopping.filter { !state.boughtNames.contains($0) }.count
     }
@@ -2570,7 +2653,7 @@ struct AvoidedRecipe: Equatable {
                 let plan = PlanningCore.resolvePlan(slots: slots, members: members, recipes: recipes,
                                                      pantry: pantry, startDate: start, now: now, eatenIDs: eaten,
                                                      skippedIDs: skipped, schedule: schedule, preparedDishes: dishes,
-                                                     diary: diary, recipesByID: byID, reservePast: false)
+                                                     diary: diary, recipesByID: byID, reservePreviousDays: false)
                 return ShoppingBudgetProjection(budget: budget, expenses: expenses, unpaidReceipts: unpaid,
                                                 needs: plan.shoppingNeeds(for: slots.map(\.id)), priceIndex: priceIndex, manualCount: manual)
             }
@@ -3055,7 +3138,7 @@ struct AvoidedRecipe: Equatable {
         PrivateRecipeAccess.clear()
         privateRecipes = []
         catalogueRecipes = []
-        courses = CourseCatalogAccess.bundledCourses
+        bundledCourses = CourseCatalogAccess.bundledCourses
         catalogRevision += 1
         privateCatalogStatus = L10n.text("Не подключён")
         familyCloudStatus = L10n.text("Облако отключено · семья остаётся на этом iPhone")
@@ -3083,6 +3166,72 @@ struct AvoidedRecipe: Equatable {
             return false
         }
         state = profileState
+        return true
+    }
+
+    func savePersonalDish(_ dish: PersonalDish) -> Bool {
+        guard dish.isValid, personalCookbook.groups.contains(where: { $0.id == dish.kitchenID }) else { return false }
+        var cookbook = personalCookbook
+        if let index = cookbook.dishes.firstIndex(where: { $0.id == dish.id }) { cookbook.dishes[index] = dish }
+        else { cookbook.dishes.append(dish) }
+        return saveCookbook(cookbook)
+    }
+
+    func archivePersonalDish(_ id: String) -> Bool {
+        var cookbook = personalCookbook
+        guard let index = cookbook.dishes.firstIndex(where: { $0.id == id && !$0.archived }) else { return false }
+        cookbook.dishes[index].archived = true
+        return saveCookbook(cookbook)
+    }
+
+    func savePersonalKitchen(_ kitchen: PersonalKitchen) -> Bool {
+        guard !kitchen.name.isEmpty, kitchen.name.count <= 80,
+              !personalCookbook.groups.contains(where: {
+                  $0.id != kitchen.id && ProductNames.normalized($0.name) == ProductNames.normalized(kitchen.name)
+              }) else { return false }
+        var cookbook = personalCookbook
+        if let index = cookbook.kitchens.firstIndex(where: { $0.id == kitchen.id }) { cookbook.kitchens[index] = kitchen }
+        else { cookbook.kitchens.append(kitchen) }
+        return saveCookbook(cookbook)
+    }
+
+    func removePersonalKitchen(_ id: String) -> Bool {
+        var cookbook = personalCookbook
+        guard cookbook.kitchens.contains(where: { $0.id == id }) else { return false }
+        cookbook.kitchens.removeAll { $0.id == id }
+        for index in cookbook.dishes.indices where cookbook.dishes[index].kitchenID == id {
+            cookbook.dishes[index].kitchenID = PersonalCookbook.ungroupedID
+        }
+        return saveCookbook(cookbook)
+    }
+
+    private func saveCookbook(_ cookbook: PersonalCookbook) -> Bool {
+        guard !protectedStateReadFailed else { return false }
+        var next = state
+        next.personalCookbook = cookbook
+        let localCourses = cookbook.courses
+        let available = Set(bundledCourses.map(\.id) + localCourses.map(\.id))
+        next.activeCourseIDs = activeCourseIDs.intersection(available)
+        let selectedLocal = Set(localCourses.filter { next.activeCourseIDs?.contains($0.id) == true }.flatMap(\.recipeIDs))
+        func stillSelected(_ id: String) -> Bool {
+            !id.hasPrefix("personal-dish-") || selectedLocal.contains(id)
+        }
+        for index in next.slots.indices where next.slots[index].day >= currentDay {
+            let slot = next.slots[index]
+            guard !next.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") }) else { continue }
+            if !stillSelected(slot.recipeID) {
+                next.slots[index].recipeID = Recipe.unplanned.id
+                next.slots[index].recipeChosenManually = false
+                next.slots[index].budgetRecipeID = nil
+                next.slots[index].extraRecipeIDs = []
+                next.slots[index].setBeverages([])
+            } else {
+                next.slots[index].extraRecipeIDs = slot.extraRecipeIDs?.filter(stillSelected)
+            }
+        }
+        do { try writeLocalState(next) }
+        catch { return false }
+        state = next
         return true
     }
 

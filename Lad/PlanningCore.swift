@@ -523,7 +523,8 @@ struct PlanRequirements {
         }
         var totals: [String: Amounts] = [:]
         for id in orderedSlotIDs {
-            guard let slot = slots[id], slot.availability == .active || slot.availability == .needsReview else { continue }
+            guard let slot = slots[id],
+                  slot.availability == .active || slot.availability == .needsReview || slot.availability == .past else { continue }
             for line in slot.ingredients {
                 var item = totals[line.id] ?? Amounts(line: line)
                 item.required += line.required ?? 0
@@ -642,7 +643,7 @@ enum ProductNames {
         func words(_ value: String) -> [String] {
             canonical(value).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         }
-        let labels = [name, L10n.translated(name, in: "en"), L10n.translated(name, in: "uk")].map(words)
+        let labels = L10n.supportedLanguages.map { words(L10n.translated(name, in: $0)) }
         let needle = words(restriction)
         guard !needle.isEmpty else { return false }
         return labels.contains { label in
@@ -863,7 +864,8 @@ enum CookingGuide {
     /// the sentence, so it stays readable whatever the family size is.
     static func stepText(recipe: Recipe, index: Int) -> String {
         guard recipe.steps.indices.contains(index) else { return "" }
-        return L10n.text(recipe.steps[index])
+        let text = recipe.steps[index]
+        return recipe.isPersonal ? text : L10n.text(text)
     }
 
     /// Scaled recipe totals for the ingredients a step names first. Ingredients that no
@@ -995,12 +997,18 @@ enum CookingGuide {
         switch L10n.languageCode {
         case "en": word = (whole == 1 || (partial && glasses < 1)) ? "cup" : "cups"
         case "uk": word = partial ? "склянки" : ruForm(whole, "склянка", "склянки", "склянок")
+        case "he": word = whole <= 1 ? "כוס" : "כוסות"
         default: word = partial ? "стакана" : ruForm(whole, "стакан", "стакана", "стаканов")
         }
         return "≈ \(text) \(word)"
     }
 
     private static func spoonText(teaspoons: Double) -> String {
+        if L10n.languageCode == "he" {
+            let tablespoon = teaspoons >= 2.5
+            let amount = tablespoon ? fraction(teaspoons / 3, marks: halves) : fraction(teaspoons, marks: quarters)
+            return "\(amount) \(tablespoon ? "כפות" : "כפיות")"
+        }
         let english = L10n.languageCode == "en"
         if teaspoons >= 2.5 {
             return "\(fraction(teaspoons / 3, marks: halves)) \(english ? "tbsp" : "ст. л.")"
@@ -1017,6 +1025,7 @@ enum CookingGuide {
         switch L10n.languageCode {
         case "en": return "a pinch"
         case "uk": return "дрібка"
+        case "he": return "קורט"
         default: return "щепотка"
         }
     }
@@ -1024,6 +1033,7 @@ enum CookingGuide {
     private static func pieceWord(_ count: Double) -> String {
         switch L10n.languageCode {
         case "en": return count <= 1 ? "piece" : "pieces"
+        case "he": return count <= 1 ? "יחידה" : "יחידות"
         default: return "шт."
         }
     }
@@ -1214,13 +1224,13 @@ enum CookingGuide {
         if abs(rounded - rounded.rounded()) < 0.05 { return String(Int(rounded.rounded())) }
         let whole = Int(rounded)
         let fraction = Int((abs(rounded - Double(whole)) * 10).rounded())
-        let separator = L10n.languageCode == "en" ? "." : ","
+        let separator = Locale(identifier: L10n.languageCode).decimalSeparator ?? "."
         return "\(whole)\(separator)\(fraction)"
     }
 
-    private static func gramUnit() -> String { L10n.languageCode == "en" ? "g" : "г" }
+    private static func gramUnit() -> String { L10n.text("г") }
 
-    private static func mlUnit() -> String { L10n.languageCode == "en" ? "ml" : "мл" }
+    private static func mlUnit() -> String { L10n.text("мл") }
 
     private static func roundedML(_ value: Double) -> Double {
         (value / 10).rounded() * 10
@@ -1234,10 +1244,13 @@ enum PlanningCore {
 
     static func ingredientSuggestions(recipes: [Recipe], pantry: [PantryItem], query: String) -> [Ingredient] {
         let stocked = Set(pantry.map(IngredientMeasures.normalized).map { key($0.name, $0.unit) })
+        let searchesHebrew = query.range(of: "\\p{Hebrew}", options: .regularExpression) != nil
         var unique: [String: Ingredient] = [:]
         for ingredient in recipes.flatMap(\.ingredients).map(IngredientMeasures.normalized) {
             let id = key(ingredient.name, ingredient.unit)
-            if !stocked.contains(id) && ProductNames.matches(ingredient.name, query: query) && unique[id] == nil {
+            if !stocked.contains(id) && unique[id] == nil &&
+                (ProductNames.matches(ingredient.name, query: query) ||
+                 (searchesHebrew && ProductNames.matches(L10n.translated(ingredient.name, in: "he"), query: query))) {
                 unique[id] = ingredient
             }
         }
@@ -1285,7 +1298,7 @@ enum PlanningCore {
                             schedule: MealSchedule = .standard, preparedDishes: [PreparedDish] = [],
                             diary: [DiaryEntry] = [], recipesByID knownIndex: [String: Recipe]? = nil,
                             stopBeforeSlotID: String? = nil, onlySlotID: String? = nil,
-                            reservePast: Bool = true, shoppingDish: (slotID: String, recipeID: String)? = nil) -> PlanRequirements {
+                            reservePreviousDays: Bool = true, shoppingDish: (slotID: String, recipeID: String)? = nil) -> PlanRequirements {
         // Pantry is allocated in time order, so a slot's result depends only on
         // earlier slots. Ranking resolves the earlier slots once
         // (`stopBeforeSlotID`, then `freePantry`) and each candidate alone
@@ -1349,7 +1362,9 @@ enum PlanningCore {
             else if recipeIDs.contains(where: { recipesByID[$0]?.isPlanEligible == false }) { status = .needsReview }
             else if isPast { status = .past }
             else { status = .active }
-            guard (reservePast || !isPast), status == .active || status == .needsReview || status == .past,
+            // An unfinished meal still needs ingredients on its scheduled day.
+            guard (reservePreviousDays || slot.day >= currentDay),
+                  status == .active || status == .needsReview || status == .past,
                   recipesByID[mainID] != nil else {
                 resolvedSlots[slot.id] = SlotRequirements(slotID: slot.id, recipeID: mainID, availability: status, ingredients: [])
                 if shoppingDish?.slotID == slot.id { break }

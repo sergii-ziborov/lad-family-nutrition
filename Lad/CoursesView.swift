@@ -109,6 +109,7 @@ struct CatalogHubView: View {
             Picker("Каталог", selection: $section) {
                 Text("Курсы").tag(0)
                 Text("Рецепты").tag(1)
+                Text("Мои").tag(2)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 21)
@@ -116,7 +117,8 @@ struct CatalogHubView: View {
             .padding(.bottom, 7)
             .background(Palette.canvas)
             if section == 0 { CoursesView() }
-            else { RecipesView() }
+            else if section == 1 { RecipesView() }
+            else { PersonalCookbookView() }
         }
         .background(Palette.canvas.ignoresSafeArea())
     }
@@ -163,7 +165,7 @@ struct CoursesView: View {
                     .padding(20)
                     .background(.white, in: RoundedRectangle(cornerRadius: 20))
                 } else {
-                    ForEach(store.courses) { course in CourseCatalogueCard(course: course) }
+                    ForEach(store.courses.filter { !$0.isPersonal }) { course in CourseCatalogueCard(course: course) }
                 }
                 CuisineOffers()
             }
@@ -284,7 +286,7 @@ struct CourseDetailView: View {
                                         RecipePicture(recipe: recipe, thumbnail: true).frame(width: 78, height: 78)
                                             .clipShape(RoundedRectangle(cornerRadius: 13))
                                         VStack(alignment: .leading, spacing: 5) {
-                                            Text(L10n.text(recipe.title))
+                                            Text(recipe.displayTitle)
                                                 .font(.system(size: 16, weight: .semibold, design: .serif))
                                                 .foregroundStyle(Palette.ink)
                                                 .multilineTextAlignment(.leading)

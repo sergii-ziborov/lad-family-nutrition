@@ -26,7 +26,11 @@ struct ContentPackInfo: Codable, Identifiable, Equatable {
 
     var isCuisine: Bool { kind == "cuisine" }
     static func localized(_ table: [String: String]?) -> String? {
-        table?[L10n.languageCode] ?? table?["en"] ?? table?["ru"]
+        if L10n.languageCode == "he", let source = table?["ru"] {
+            let localized = table?["he"] ?? L10n.text(source)
+            if localized != source { return localized }
+        }
+        return table?[L10n.languageCode] ?? table?["en"] ?? table?["ru"]
     }
 
     var sizeLabel: String {

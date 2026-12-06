@@ -11,7 +11,12 @@ enum NutrientGuide {
         let sourceURL: URL
         var role: String { role(language: L10n.languageCode) }
         func role(language: String) -> String {
-            switch language { case "en": return en; case "uk": return uk; default: return ru }
+            switch language {
+            case "en": return en
+            case "uk": return uk
+            case "he": return L10n.translated(ru, in: "he")
+            default: return ru
+            }
         }
     }
     static let primaryKeys = ["protein", "fat", "carbohydrate", "fiber"]

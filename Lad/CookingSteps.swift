@@ -104,7 +104,7 @@ enum StepReader {
     }
 
     private static func clauses(_ step: String, language: String) -> [String] {
-        let sentences = split(step, pattern: "(?<=[.!?…])\\s+(?=[\\p{Lu}\\d])")
+        let sentences = split(step, pattern: "(?<=[.!?…])\\s+(?=[\\p{Lu}\\p{Hebrew}\\d])")
         var parts: [String] = []
         for sentence in sentences {
             for clause in split(sentence, pattern: ";\\s+") {
@@ -120,6 +120,7 @@ enum StepReader {
         switch language {
         case "en": pattern = ",\\s+(?:and\\s+)?then\\s+"
         case "uk": pattern = ",\\s+(?:а\\s+)?(?:потім|після чого)\\s+"
+        case "he": pattern = ",\\s+(?:ואז|לאחר מכן)\\s+"
         default: pattern = ",\\s+(?:а\\s+)?(?:затем|после чего|потом)\\s+"
         }
         return split(clause, pattern: pattern)
@@ -132,6 +133,8 @@ enum StepReader {
             return firstMatch("^(?:\\S+\\s+){0,4}(?:is|are)\\s+(?:done|ready|cooked)\\s+when\\b", in: clause.lowercased()) != nil
         case "uk":
             return head.contains("готов") && firstMatch("готов\\p{L}*,?\\s+коли\\b", in: clause.lowercased()) != nil
+        case "he":
+            return firstMatch("מוכנ\\p{L}*\\s+(?:כאשר|כש)", in: head) != nil
         default:
             return head.contains("готов") && firstMatch("готов\\p{L}*,?\\s+когда\\b", in: clause.lowercased()) != nil
         }
@@ -144,6 +147,7 @@ enum StepReader {
         switch language {
         case "en": stems = ["takes", "take"]
         case "uk": stems = ["займе", "забере", "піде"]
+        case "he": stems = ["ייקח", "תיקח"]
         default: stems = ["займ", "уйд"]
         }
         return head.contains { word in stems.contains { word.hasPrefix($0) } } && tokens(clause).count <= 7
@@ -155,6 +159,7 @@ enum StepReader {
         switch language {
         case "en": return first == "if"
         case "uk": return first == "якщо"
+        case "he": return first == "אם"
         default: return first == "если"
         }
     }
@@ -166,12 +171,13 @@ enum StepReader {
         switch language {
         case "en": pattern = ",?\\s+until\\s+"
         case "uk": pattern = ",\\s+(?:поки|доки)\\s+"
+        case "he": pattern = ",?\\s+עד(?=\\s+[של])"
         default: pattern = ",\\s+пока\\s+"
         }
         guard let match = firstMatch(pattern, in: clause) else { return (clause, nil) }
         let main = String(clause[..<match.range.lowerBound])
         let rest = String(clause[match.range.lowerBound...]).trimmingCharacters(in: CharacterSet(charactersIn: ", "))
-        if language != "en" {
+        if language == "ru" || language == "uk" {
             let firstPart = rest.split(separator: ",", maxSplits: 1).first.map(String.init) ?? rest
             guard tokens(firstPart).contains("не") else { return (clause, nil) }
         }
@@ -204,6 +210,15 @@ enum StepReader {
     private static func kind(of text: String, language: String) -> StepAction.Kind {
         let words = tokens(text)
         func has(_ stems: [String]) -> Bool { words.contains { word in stems.contains { word.hasPrefix($0) } } }
+        if language == "he" {
+            if has(["אפו", "לאפות", "בתנור", "תנור"]) { return .bake }
+            if has(["טגנו", "לטגן", "במחבת", "מחבת"]) { return .fry }
+            if has(["הרתיחו", "לרתיחה", "לבשל", "בשלו"]) { return .boil }
+            if has(["חתכו", "קצצו", "פרסו", "קלפו"]) { return .cut }
+            if has(["שטפו", "לשטוף"]) { return .wash }
+            if has(["ערבבו", "הוסיפו", "טרפו"]) { return .mix }
+            if has(["הגישו", "להגיש"]) { return .serve }
+        }
         if has(["термометр", "thermometer"]) { return .done }
         func position(_ stems: [String]) -> Int? { words.firstIndex { word in stems.contains { word.hasPrefix($0) } } }
         if let heated = heatKinds.compactMap({ kind, stems in position(stems).map { (kind, $0) } }).min(by: { $0.1 < $1.1 }) {
@@ -228,6 +243,15 @@ enum StepReader {
         let lower = text.lowercased()
         var found: [(StepAction.Heat, String.Index)] = []
         switch language {
+        case "he":
+            let levels: [(String, StepAction.Heat)] = [("נמוכה מאוד", .lowest), ("נמוכה", .low),
+                                                       ("בינונית", .medium), ("גבוהה", .high)]
+            for (word, level) in levels {
+                let suffix = level == .low ? "(?!\\s+מאוד)" : ""
+                for match in matches("(?:אש|להבה)\\s+" + word + suffix, in: lower) {
+                    found.append((level, match.range.lowerBound))
+                }
+            }
         case "en":
             let pattern = "\\b(lowest|medium[- ]high|medium[- ]low|medium|low|high|gentle)(?=\\s+(?:heat|setting|flame|gas))|\\bto\\s+(?:the\\s+)?(lowest|low|medium|high)\\b"
             for match in matches(pattern, in: lower) {
@@ -282,7 +306,8 @@ enum StepReader {
     }
 
     static func temperature(in text: String) -> String? {
-        guard let match = firstMatch("(\\d{2,3})\\s*°\\s*[CС]?", in: text), let degrees = match.groups.first ?? nil else { return nil }
+        guard let match = firstMatch("(\\d{2,3})\\s*(?:°\\s*[CС]?|מעלות)", in: text),
+              let degrees = match.groups.first ?? nil else { return nil }
         return "\(degrees) °C"
     }
 
@@ -299,6 +324,10 @@ enum StepReader {
             units = [("хвилин\\p{L}*|хв\\.?", .minutes), ("годин\\p{L}*", .hours), ("секунд\\p{L}*|сек\\.?", .seconds)]
             every = "кожн\\p{L}*"
             before = "^\\s+до\\s+кін"
+        case "he":
+            units = [("דקה|דקות", .minutes), ("שעה|שעות", .hours), ("שנייה|שניה|שניות", .seconds)]
+            every = "כל"
+            before = "^\\s+לפני"
         default:
             units = [("минут\\p{L}*|мин\\.?", .minutes), ("час(?:а|ов)?(?![\\p{L}])|ч\\.", .hours), ("секунд\\p{L}*|сек\\.?", .seconds)]
             every = "кажд\\p{L}*"

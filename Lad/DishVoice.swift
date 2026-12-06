@@ -5,6 +5,7 @@ import Foundation
 // The screen always shows this voice, so those notes never reach the reader.
 enum DishVoice {
     static func cuisine(for recipe: Recipe) -> String {
+        if recipe.isPersonal { return recipe.cuisine }
         if recipe.isBeverage { return recipe.cuisine.isEmpty ? "Напитки" : recipe.cuisine }
         let id = recipe.id.replacingOccurrences(of: "private:", with: "")
         if let known = cuisines[id] { return known }
@@ -14,10 +15,12 @@ enum DishVoice {
     }
 
     static func story(for recipe: Recipe) -> String {
+        if recipe.isPersonal { return recipe.caption }
         if recipe.isUnavailable || recipe.isUnplanned { return L10n.text(recipe.caption) }
         switch L10n.languageCode {
         case "en": return english(recipe)
         case "uk": return ukrainian(recipe)
+        case "he": return L10n.text(recipe.caption)
         default: return russian(recipe)
         }
     }

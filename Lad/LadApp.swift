@@ -15,65 +15,93 @@ extension EnvironmentValues {
     @StateObject private var store = LadStore()
     @StateObject private var profileSetup = ProfileSetupSession()
     @StateObject private var personalProgress = PersonalProgressStore()
+    @StateObject private var accessLock = AppAccessLock()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(L10n.languageKey) private var language = "system"
     @State private var showsSplash = true
     @State private var phoneInvite: FamilyPhoneInvite?
     @State private var inviteFailed = false
+    @State private var pendingInvitation: URL?
     @State private var foregroundVisitOwner: String?
+    @State private var loadedCatalogue = false
+    private var isContentActive: Bool { scenePhase == .active && !accessLock.coversContent(phase: scenePhase) }
+
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                if store.state.requiresProfileSetup { ProfileSetupView(openInvitation: openInvitation) }
-                else { AppShell(openInvitation: openInvitation) }
-                if showsSplash {
-                    LaunchSplash()
-                        .transition(.opacity.combined(with: .scale(scale: 1.04)))
-                        .zIndex(1)
-                        .task {
-                            // Long enough to see the pot come alive, short enough not to wait for it.
-                            try? await Task.sleep(nanoseconds: LaunchSplash.duration)
-                            withAnimation(.easeInOut(duration: 0.4)) { showsSplash = false }
-                        }
-                }
+            Group {
+                if accessLock.coversContent(phase: scenePhase) {
+                    AppLockedView(isActive: scenePhase == .active)
+                } else { appContent }
             }
             .onOpenURL { url in
-                if url.isFileURL && url.pathExtension.lowercased() == FamilyPhoneInvite.fileExtension { openInvitation(url) }
+                guard url.isFileURL, url.pathExtension.lowercased() == FamilyPhoneInvite.fileExtension else { return }
+                if isContentActive { openInvitation(url) }
+                else { pendingInvitation = url }
             }
-            .sheet(item: $phoneInvite) { PhoneInvitationSheet(invite: $0) }
-            .alert("Не удалось открыть приглашение", isPresented: $inviteFailed) { Button("Готово", role: .cancel) {} }
             .environmentObject(store)
             .environmentObject(profileSetup)
             .environmentObject(personalProgress)
+            .environmentObject(accessLock)
             .environment(\.locale, Locale(identifier: language == "system" ? L10n.languageCode : language))
+            .environment(\.layoutDirection, L10n.languageCode == "he" ? .rightToLeft : .leftToRight)
             .tint(Palette.sage)
             .preferredColorScheme(.light)
-            .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .background { foregroundVisitOwner = nil }
-                if phase == .active { recordForegroundVisit() }
-                if phase == .active && store.state.requiresProfileSetup { profileSetup.retryRead() }
-                if phase == .active && !store.state.requiresProfileSetup {
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background {
+                    accessLock.enteredBackground()
+                    foregroundVisitOwner = nil
+                }
+            }
+            .onChange(of: isContentActive, initial: true) { _, active in
+                guard active else { return }
+                recordForegroundVisit()
+                if store.state.requiresProfileSetup { profileSetup.retryRead() }
+                else {
                     store.refreshClock(); store.personalServicesForeground()
                     Task { await store.refreshReferencePrices(announce: false) }
                 }
+                if let url = pendingInvitation {
+                    pendingInvitation = nil
+                    openInvitation(url)
+                }
             }
             .onChange(of: store.state.phoneOwner?.id) { _, _ in recordForegroundVisit() }
-            .task(id: store.state.requiresProfileSetup) {
-                guard !store.state.requiresProfileSetup else { return }
+            .task(id: isContentActive && !store.state.requiresProfileSetup) {
+                guard isContentActive, !store.state.requiresProfileSetup, !loadedCatalogue else { return }
                 profileSetup.clear()
                 store.startPersonalServices()
                 await store.refreshCourseCatalog()
                 await store.installCoursePhotosIfNeeded()
                 await store.refreshReferencePrices(announce: false)
+                if !Task.isCancelled { loadedCatalogue = true }
             }
         }
+    }
+
+    private var appContent: some View {
+        ZStack {
+            if store.state.requiresProfileSetup { ProfileSetupView(openInvitation: openInvitation) }
+            else { AppShell(openInvitation: openInvitation) }
+            if showsSplash {
+                LaunchSplash()
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .zIndex(1)
+                    .task {
+                        do { try await Task.sleep(nanoseconds: LaunchSplash.duration) }
+                        catch { return }
+                        withAnimation(.easeInOut(duration: 0.4)) { showsSplash = false }
+                    }
+            }
+        }
+        .sheet(item: $phoneInvite) { PhoneInvitationSheet(invite: $0) }
+        .alert("Не удалось открыть приглашение", isPresented: $inviteFailed) { Button("Готово", role: .cancel) {} }
     }
 
     private func recordForegroundVisit() {
         #if DEBUG
         guard !ProcessInfo.processInfo.arguments.contains("--screenshots") else { return }
         #endif
-        guard scenePhase == .active, !store.state.requiresProfileSetup, !store.protectedStateReadFailed,
+        guard isContentActive, !store.state.requiresProfileSetup, !store.protectedStateReadFailed,
               let owner = store.state.phoneOwner, foregroundVisitOwner != owner.id else { return }
         if personalProgress.recordVisit(for: owner.id, now: .now, foodDays: store.progressFoodDays(for: owner.id)) {
             foregroundVisitOwner = owner.id
@@ -174,7 +202,7 @@ struct AppShell: View {
                 if screenshotsFamilyProfiles { FamilyProfilesView(openInvitation: openInvitation) }
                 else if let screenshotMember { MemberEditor(member: screenshotMember) }
                 else { FamilyView(openInvitation: openInvitation) }
-            }.tabItem { Label("Семья", systemImage: "person.2") }.tag(4)
+            }.tabItem { Label("Дом", systemImage: "house") }.tag(4)
         }
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarBackground(Palette.canvas, for: .tabBar)
@@ -561,7 +589,7 @@ struct MealRow: View {
                         RecipePicture(recipe: recipe, thumbnail: true).frame(width: 58, height: 58).clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 13))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(L10n.text(recipe.title))
+                            Text(recipe.displayTitle)
                                 .font(.system(size: 17, weight: .semibold, design: .serif))
                                 .foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
                                 .lineLimit(2)
@@ -572,7 +600,7 @@ struct MealRow: View {
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(recipe.isUnavailable || recipe.isUnplanned)
-                    .accessibilityLabel(L10n.format("Открыть рецепт: %@", L10n.text(recipe.title)))
+                    .accessibilityLabel(L10n.format("Открыть рецепт: %@", recipe.displayTitle))
                 Button {
                     diaryDraft = store.diaryDraft(for: slot)
                 } label: {

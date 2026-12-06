@@ -85,7 +85,7 @@ struct WeekView: View {
                             HStack(spacing: 14) {
                                 RecipePicture(recipe: recipe, thumbnail: true).frame(width: 64, height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(L10n.text(recipe.title)).font(.system(size: 16, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                                    Text(recipe.displayTitle).font(.system(size: 16, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                     Text(weekSubtitle(slot: slot, recipe: recipe))
                                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -104,7 +104,7 @@ struct WeekView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityLabel(L10n.format("Открыть рецепт: %@", L10n.text(recipe.title)))
+                        }.buttonStyle(.plain).accessibilityLabel(L10n.format("Открыть рецепт: %@", recipe.displayTitle))
                         ForEach(slot.extraRecipeIDs ?? [], id: \.self) { extraID in
                             if let extra = store.allRecipes.first(where: { $0.id == extraID }) {
                                 HStack(spacing: 8) {
@@ -444,7 +444,7 @@ struct RecipeChooser: View {
                             HStack(spacing: 12) {
                                 RecipePicture(recipe: recipe, thumbnail: true).frame(width: 75, height: 75).clipped().clipShape(RoundedRectangle(cornerRadius: 13))
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text(L10n.text(recipe.title)).font(.system(size: 16, weight: .semibold))
+                                    Text(recipe.displayTitle).font(.system(size: 16, weight: .semibold))
                                     Text(String(format: L10n.text("%d мин · %@"), recipe.minutes, L10n.text(DishVoice.cuisine(for: recipe))))
                                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                                     if let notice = adding ? store.mealCardNotice(for: recipe, addingTo: slot) : store.mealCardNotice(for: recipe, replacing: slot) {
@@ -505,7 +505,7 @@ struct RecipesView: View {
                   (!combined || inCourses.contains(recipe.id) ||
                    (filter == "Перекус" && store.offersPreLunchSnack && recipe.mealKinds == [3])),
                   (query.isEmpty || recipe.title.localizedCaseInsensitiveContains(query) ||
-                   L10n.text(recipe.title).localizedCaseInsensitiveContains(query)) else { return false }
+                   recipe.displayTitle.localizedCaseInsensitiveContains(query)) else { return false }
             if let kind = ["Завтрак", "Обед", "Ужин", "Перекус"].firstIndex(of: filter) { return recipe.mealKinds.contains(kind) }
             switch filter {
             case "Нравится": return store.isFavorite(recipe.id)
@@ -554,7 +554,7 @@ struct RecipesView: View {
                                 RecipePicture(recipe: recipe).frame(height: 148).frame(maxWidth: .infinity).clipped()
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(L10n.text(DishVoice.cuisine(for: recipe)).uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(Palette.terracotta)
-                                    Text(L10n.text(recipe.title)).font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                                    Text(recipe.displayTitle).font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                                     Text(recipe.isCourseSide ? L10n.text("Гарнир к основному блюду") : recipe.mealKinds.map { store.kinds[$0] }.joined(separator: " · "))
                                         .font(.system(size: 11)).foregroundStyle(Palette.muted)
                                     Text(recipe.kcal.map { L10n.format("%d мин · ~%d ккал", recipe.minutes, $0) } ??
@@ -620,7 +620,7 @@ struct RecipeDetailView: View {
                     Text(L10n.text(DishVoice.cuisine(for: recipe)).uppercased()).font(.system(size: 11, weight: .bold)).tracking(1.8).foregroundStyle(Palette.terracotta)
                     Text(recipe.isCourseSide ? L10n.text("Гарнир к основному блюду") : recipe.mealKinds.map { store.kinds[$0] }.joined(separator: " · "))
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
-                    Text(L10n.text(recipe.title)).font(.system(size: 33, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+                    Text(recipe.displayTitle).font(.system(size: 33, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                     Text(DishVoice.story(for: recipe)).font(.system(size: 16)).foregroundStyle(Palette.ink).lineSpacing(4)
                 }
                 HStack(spacing: 18) {
@@ -867,7 +867,7 @@ struct CookingView: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.text(recipe.title)).font(.system(size: 21, weight: .semibold, design: .serif))
+                        Text(recipe.displayTitle).font(.system(size: 21, weight: .semibold, design: .serif))
                             .foregroundStyle(Palette.ink).lineLimit(2).minimumScaleFactor(0.8)
                         Text(servingsLabel).font(.subheadline).foregroundStyle(Palette.muted)
                     }

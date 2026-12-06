@@ -47,6 +47,16 @@ final class CookingStepsTests: XCTestCase {
         XCTAssertEqual(warming.first?.temperature, "190 °C")
     }
 
+    func testHebrewUsesSystemPreferenceAndReadsCookingTimers() {
+        XCTAssertEqual(L10n.systemLanguage(from: ["fr-FR", "he-IL", "en-US"]), "he")
+        XCTAssertEqual(L10n.systemLanguage(from: ["uk-UA", "he-IL"]), "uk")
+        XCTAssertEqual(L10n.translated("Дом", in: "he"), "בית")
+        let actions = StepReader.actions(in: "חתכו את הגזר. אפו בתנור ב־180 מעלות במשך 20 דקות.", language: "he")
+        XCTAssertEqual(actions.map(\.kind), [.cut, .bake])
+        XCTAssertEqual(actions.last?.temperature, "180 °C")
+        XCTAssertEqual(actions.last?.durations, [StepAction.Duration(value: "20", unit: .minutes)])
+    }
+
     func testProductsSitNextToTheActionThatUsesThem() {
         let actions = StepReader.actions(in: browning, language: "ru")
         XCTAssertEqual(StepReader.actionIndex(for: "Говядина", source: "Говядина", in: actions), 0)

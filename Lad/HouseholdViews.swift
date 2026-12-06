@@ -19,7 +19,7 @@ struct FamilyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PageTitle(eyebrow: "КАЖДОМУ СВОЁ", title: "Семья")
+                PageTitle(eyebrow: "КАЖДОМУ СВОЁ", title: "Дом")
                 NavigationLink { FamilyProfilesView(openInvitation: openInvitation) } label: {
                     familyRow("Состав семьи", detail: L10n.format("Профили · %d", store.state.members.count),
                               icon: "person.2")
@@ -31,8 +31,14 @@ struct FamilyView: View {
                         .foregroundStyle(.white)
                         .background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 19))
                 }.buttonStyle(.plain)
+                NavigationLink { ProductPricesView() } label: {
+                    familyRow("Цены продуктов", detail: LadStore.priceCountrySourceTitle(store.referencePriceCountrySource),
+                              icon: "tag")
+                        .foregroundStyle(Palette.ink)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 19))
+                }.buttonStyle(.plain)
                 Button { activeSheet = .settings } label: {
-                    familyRow("Мои настройки", detail: L10n.text("Язык, напоминания и цены"), icon: "gearshape")
+                    familyRow("Мои настройки", detail: L10n.text("Язык и напоминания"), icon: "gearshape")
                         .foregroundStyle(Palette.ink)
                         .background(.white, in: RoundedRectangle(cornerRadius: 19))
                 }.buttonStyle(.plain)
@@ -74,7 +80,7 @@ struct FamilyView: View {
                 Text(detail).font(.caption).foregroundStyle(featured ? Palette.paleSage : Palette.sage)
             }
             Spacer(minLength: 6)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).accessibilityHidden(true)
         }.padding(15).contentShape(Rectangle())
     }
 
@@ -208,6 +214,7 @@ struct FamilyProfilesView: View {
 
 struct LanguageSettingsSheet: View {
     @EnvironmentObject var store: LadStore
+    @EnvironmentObject private var accessLock: AppAccessLock
     @Environment(\.dismiss) private var dismiss
     @AppStorage(L10n.languageKey) private var language = "system"
     @AppStorage(PersonalSettings.notifications) private var notifications = false
@@ -218,48 +225,12 @@ struct LanguageSettingsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Цены продуктов", selection: Binding(
-                        get: { store.referencePriceCountrySource },
-                        set: { store.setReferencePriceCountry($0); Task { await store.refreshReferencePrices(announce: false) } }
-                    )) {
-                        ForEach(["system", "IL", "UA", "US", "personal"], id: \.self) { source in
-                            Text(LadStore.priceCountrySourceTitle(source)).tag(source)
-                        }
-                    }
-                    if store.referencePricesInDevelopment {
-                        Text("Справочные цены для вашей страны в разработке. Сейчас есть Израиль, Украина и США; свои цены можно указать для любого продукта.")
-                            .font(.caption).foregroundStyle(Palette.terracotta)
-                    } else if store.referencePriceCountrySource == "system",
-                       let country = ReferencePriceCountry(rawValue: store.referencePriceCountry) {
-                        Text(country.title).font(.caption).foregroundStyle(Palette.muted)
-                    }
-                    if !store.referencePriceCountry.isEmpty {
-                        Button("Обновить цены") { Task { await store.refreshReferencePrices() } }
-                            .disabled(store.isUpdatingReferencePrices)
-                        if store.isUpdatingReferencePrices { ProgressView() }
-                        if let status = store.referencePriceStatus { Text(status).font(.caption).foregroundStyle(Palette.muted) }
-                        if let period = countryPricePeriod {
-                            Text(L10n.format("Данные за %@", period)).font(.caption).foregroundStyle(Palette.muted)
-                        }
-                        ForEach(countryPriceRecords, id: \.reference.seriesID) { record in
-                            countryPriceRow(record)
-                        }
-                        if !shelfPriceRows.isEmpty {
-                            Text("Средние цены сетей").font(.caption).foregroundStyle(Palette.muted)
-                            ForEach(shelfPriceRows, id: \.reference!.seriesID) { price in
-                                shelfPriceRow(price)
-                            }
-                        }
-                    }
-                } footer: {
-                    Text("Средние по стране из официальной статистики, остальное — медиана цен крупных сетей. Ваши цены имеют приоритет; марка и сорт могут отличаться.")
-                }
-                Section {
                     Picker("Язык приложения", selection: $language) {
                         Text("Как на телефоне").tag("system")
                         Text("English").tag("en")
                         Text("Русский").tag("ru")
                         Text("Українська").tag("uk")
+                        Text("עברית").tag("he")
                     }.pickerStyle(.inline)
                 }
                 Section {
@@ -304,6 +275,16 @@ struct LanguageSettingsSheet: View {
                     NavigationLink { FoodDiaryReport() } label: { Label("Дневник, отчёты и CSV", systemImage: "square.and.arrow.up") }
                     NavigationLink { BodyMeasurementsView() } label: { Label("Мои замеры", systemImage: "ruler") }
                 }
+                Section("Конфиденциальность") {
+                    Toggle(isOn: Binding(
+                        get: { accessLock.isEnabled },
+                        set: { enabled in Task { await accessLock.setEnabled(enabled) } }
+                    )) { Label("Замок приложения", systemImage: "lock") }
+                    .disabled(accessLock.isAuthenticating)
+                    Text("При возвращении в приложение понадобится Face ID, Touch ID или код-пароль iPhone.")
+                        .font(.caption).foregroundStyle(Palette.muted)
+                    if let error = accessLock.errorMessage { Text(error).font(.caption).foregroundStyle(Palette.terracotta) }
+                }
                 Section {
                     Button { showDocuments = true } label: {
                         Label("О приложении", systemImage: "doc.text")
@@ -318,6 +299,92 @@ struct LanguageSettingsSheet: View {
         }
         .onChange(of: language) { _, _ in store.personalPreferenceChanged() }
         .sheet(isPresented: $showDocuments) { AppDocumentsSheet() }
+    }
+}
+
+struct ProductPricesView: View {
+    @EnvironmentObject var store: LadStore
+    @State private var editingPrice: PriceProduct?
+
+    private struct PriceProduct: Identifiable {
+        let id: String
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Цены продуктов", selection: Binding(
+                    get: { store.referencePriceCountrySource },
+                    set: { store.setReferencePriceCountry($0); Task { await store.refreshReferencePrices(announce: false) } }
+                )) {
+                    ForEach(["system", "IL", "UA", "US", "personal"], id: \.self) { source in
+                        Text(LadStore.priceCountrySourceTitle(source)).tag(source)
+                    }
+                }
+                if store.referencePricesInDevelopment {
+                    Text("Справочные цены для вашей страны в разработке. Сейчас есть Израиль, Украина и США; свои цены можно указать для любого продукта.")
+                        .font(.caption).foregroundStyle(Palette.terracotta)
+                } else if store.referencePriceCountrySource == "system",
+                   let country = ReferencePriceCountry(rawValue: store.referencePriceCountry) {
+                    Text(country.title).font(.caption).foregroundStyle(Palette.muted)
+                }
+                if !store.referencePriceCountry.isEmpty {
+                    Button("Обновить цены") { Task { await store.refreshReferencePrices() } }
+                        .disabled(store.isUpdatingReferencePrices)
+                    if store.isUpdatingReferencePrices { ProgressView() }
+                    if let status = store.referencePriceStatus { Text(status).font(.caption).foregroundStyle(Palette.muted) }
+                    if let period = countryPricePeriod {
+                        Text(L10n.format("Данные за %@", period)).font(.caption).foregroundStyle(Palette.muted)
+                    }
+                }
+            } footer: {
+                Text("Средние по стране из официальной статистики, остальное — медиана цен крупных сетей. Ваши цены имеют приоритет; марка и сорт могут отличаться.")
+            }
+
+            Section("Мои цены") {
+                ForEach(ownPrices) { price in
+                    Button { editingPrice = PriceProduct(id: price.productName) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.text(price.productName)).foregroundStyle(Palette.ink)
+                            Text(FoodCost.money(price.packagePrice, currency: price.currency)
+                                 + " · \(price.packageQuantity.formatted()) \(L10n.text(price.packageUnit))")
+                                .font(.caption).foregroundStyle(Palette.muted)
+                        }
+                    }
+                }
+                NavigationLink {
+                    ScrollView {
+                        IngredientCatalogueView().padding(.horizontal, 21)
+                    }
+                    .background(Palette.canvas)
+                    .navigationTitle("Ингредиенты")
+                } label: {
+                    Label("Выбрать продукт", systemImage: "plus.circle")
+                }
+            }
+            if !countryPriceRecords.isEmpty {
+                Section("Справочные цены") {
+                    ForEach(countryPriceRecords, id: \.reference.seriesID) { record in
+                        countryPriceRow(record)
+                    }
+                }
+            }
+            if !shelfPriceRows.isEmpty {
+                Section("Средние цены сетей") {
+                    ForEach(shelfPriceRows, id: \.reference!.seriesID) { price in
+                        shelfPriceRow(price)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Цены продуктов")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingPrice) { IngredientPriceEditor(name: $0.id) }
+    }
+
+    private var ownPrices: [IngredientPrice] {
+        store.personalIngredientPrices.filter { $0.isValid && $0.deletedAt == nil }
+            .sorted { L10n.text($0.productName).localizedStandardCompare(L10n.text($1.productName)) == .orderedAscending }
     }
 
     private var countryPriceRecords: [ReferencePriceRecord] {
@@ -380,8 +447,15 @@ private struct AppDocumentsSheet: View {
                 if let page {
                     LegalDocumentView(page: page)
                 } else {
-                    List(LegalPage.allCases) { document in
-                        NavigationLink { LegalDocumentView(page: document) } label: { Text(document.title) }
+                    List {
+                        Section {
+                            Text("Ladlekin — планировщик семейного меню и личный дневник питания. Расчёты справочные; приложение не ставит диагнозы и не назначает лечение.")
+                        }
+                        Section {
+                            ForEach(LegalPage.allCases) { document in
+                                NavigationLink { LegalDocumentView(page: document) } label: { Text(document.title) }
+                            }
+                        }
                     }
                     .scrollContentBackground(.hidden)
                     .background(Palette.canvas.ignoresSafeArea())
