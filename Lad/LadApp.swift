@@ -194,8 +194,11 @@ struct AppShell: View {
                 else if screenshotPage == "stats" { NutritionStatsView() }
                 else if screenshotPage == "meal" { RecipeDetailView(recipe: store.recipe(store.slot(store.currentDay, 2)), slot: store.slot(store.currentDay, 2)) }
                 else if let screenshotRecipe { RecipeDetailView(recipe: screenshotRecipe) }
-                else { TodayView() }
-            }.tabItem { Label("Дневник", systemImage: "book.closed") }.tag(0)
+                else { TodayView {
+                    store.selectedDay = store.currentDay
+                    selected = 1
+                } }
+            }.tabItem { Label("Сегодня", systemImage: "sun.max") }.tag(0)
             NavigationStack { WeekView() }.tabItem { Label("Меню", systemImage: "calendar") }.tag(1)
             NavigationStack {
                 if screenshotPage == "ready-mixes" { ReadyMixesHubView() }
@@ -319,11 +322,11 @@ struct DayPicker: View {
     }
 }
 
-/// The day as a food diary: what was planned, a single tap to log it, anything
-/// else eaten, and water. Everything that changes the plan sits in each meal's
-/// «…» menu, so the page itself stays a calm list.
 struct TodayView: View {
     @EnvironmentObject var store: LadStore
+    let openWeek: () -> Void
+    @State private var showBudget = false
+    @State private var replanAfterBudget = false
     @State private var showPersonPicker = false
     @State private var showMealTimes = false
     @State private var showSupplements = false
@@ -347,9 +350,22 @@ struct TodayView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 header
+                PlannerOverview(openWeek: openWeek, openBudget: { showBudget = true })
                 if store.hasVisibleMenu {
-                    DaySummaryCard(day: store.currentDay)
+                    let slots = daySlots
+                    let nextID = slots.first { slot in
+                        !store.isSkipped(slot) && !store.hasEaten(slot, member: store.currentMember) &&
+                        !store.isPastWindow(slot) && !store.recipes(slot, for: store.currentMember.id).isEmpty
+                    }?.id
+                    ForEach(slots) { slot in
+                        MealRow(slot: slot, featured: slot.id == nextID) { editingSlot = $0 }
+                    }
+                } else {
+                    MenuSourceEmptyState()
                 }
+                SectionHeading(title: "Дневник")
+                    .padding(.top, 6)
+                DaySummaryCard(day: store.currentDay)
                 Button {
                     newEntry = DiaryEntry(memberID: store.currentMember.id, memberName: store.currentMember.name,
                                           eatenAt: store.now, mealKind: 3, foods: [])
@@ -360,13 +376,6 @@ struct TodayView: View {
                         .foregroundStyle(Palette.sage)
                         .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
                 }.buttonStyle(.plain)
-                if store.hasVisibleMenu {
-                    ForEach(daySlots) { slot in
-                        MealRow(slot: slot) { editingSlot = $0 }
-                    }
-                } else {
-                    MenuSourceEmptyState()
-                }
                 ForEach(offMenuEntries) { entry in
                     Button { newEntry = entry } label: { OffMenuEntryRow(entry: entry) }.buttonStyle(.plain)
                 }
@@ -402,6 +411,13 @@ struct TodayView: View {
             #endif
         }
         .navigationDestination(isPresented: $showLeftovers) { PreparedFoodView() }
+        .sheet(isPresented: $showBudget, onDismiss: {
+            guard replanAfterBudget else { return }
+            replanAfterBudget = false
+            Task { await store.proposeBudgetReplan() }
+        }) {
+            ShoppingBudgetSheet { replanAfterBudget = true }
+        }
         .sheet(isPresented: $showPersonPicker) { PersonPickerSheet() .presentationDetents([.medium]) }
         .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
         .sheet(isPresented: $showSupplements) { SupplementLogSheet(memberID: store.currentMember.id) }
@@ -429,7 +445,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L10n.text("Сегодня"))
                     .font(.system(size: 30, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
-                Text(L10n.format("Дневник · %@", store.currentMember.name))
+                Text(store.currentMember.name)
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage).lineLimit(1)
                 Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide)
                     .locale(Locale(identifier: L10n.languageCode))))
@@ -464,6 +480,74 @@ struct TodayView: View {
     }
 }
 
+/// The shared plan and weekly spending stay visible for every profile.
+private struct PlannerOverview: View {
+    @EnvironmentObject private var store: LadStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let openWeek: () -> Void
+    let openBudget: () -> Void
+
+    var body: some View {
+        let projection = store.shoppingBudgetProjection
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        VStack(alignment: .leading, spacing: 12) {
+            Button(action: openBudget) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Label("Бюджет недели", systemImage: "wallet.bifold")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.caption.bold())
+                    }.foregroundStyle(Palette.paleSage)
+                    layout {
+                        Text(projection.isIncomplete && projection.projected == 0
+                             ? L10n.text("Для расчёта нужны цены")
+                             : "≈ " + FoodCost.money(projection.projected, currency: projection.budget.currency))
+                            .font(.system(.title, design: .serif, weight: .semibold))
+                            .monospacedDigit().minimumScaleFactor(0.75)
+                        Spacer(minLength: 0)
+                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                            if let limit = projection.budget.weeklyLimit {
+                                Text(L10n.format("Лимит · %@", FoodCost.money(limit, currency: projection.budget.currency)))
+                            } else {
+                                Text("Задать лимит")
+                            }
+                            Text(projection.isIncomplete ? L10n.text("Смета неполная") : L10n.text("Прогноз расходов"))
+                                .foregroundStyle(Palette.paleSage)
+                        }.font(.caption.weight(.medium))
+                    }
+                    if let limit = projection.budget.weeklyLimit, limit > 0 {
+                        ProgressView(value: min(1, max(0, projection.projected / limit)))
+                            .tint(projection.projected > limit ? Palette.peach : Palette.paleSage)
+                            .accessibilityLabel(L10n.text("Прогноз расходов"))
+                    }
+                }.contentShape(Rectangle())
+            }
+            Divider().overlay(.white.opacity(0.28))
+            layout {
+                Button(action: openWeek) {
+                    Label("Меню на неделю", systemImage: "calendar")
+                }
+                if store.state.phoneOwner?.id == store.currentMember.id {
+                    Spacer(minLength: 0)
+                    NavigationLink { BodyMeasurementsView() } label: {
+                        Label("Мои замеры", systemImage: "ruler")
+                    }
+                }
+            }.font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.plain)
+        .multilineTextAlignment(.leading)
+        .foregroundStyle(.white)
+        .padding(18)
+        .background(LinearGradient(colors: [Palette.ink, Palette.sage],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 23))
+    }
+}
+
 private struct HeaderCircle: View {
     let systemImage: String
     var body: some View {
@@ -482,7 +566,9 @@ struct DaySummaryCard: View {
 
     var body: some View {
         let entries = store.diary.filter { $0.memberID == member.id && Calendar.current.isDate($0.eatenAt, inSameDayAs: date) }
-        let eaten = entries.flatMap(\.foods).compactMap(\.kcal).reduce(0, +)
+        let foods = entries.flatMap(\.foods)
+        let eaten = foods.compactMap(\.kcal).reduce(0, +)
+        let incomplete = foods.contains { $0.kcal == nil }
         let slots = store.mealKinds(on: day, forMember: member.id).map { store.slot(day, $0) }
         let planned = store.plannedDayEnergy(for: member, day: day)
         let target = NutrientNorms.energy(for: member)
@@ -493,7 +579,7 @@ struct DaySummaryCard: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.text("Съедено сегодня")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
-                    if member.hidesEnergyNumbers {
+                    if member.hidesEnergyNumbers || incomplete {
                         Text(L10n.format("Приёмов: %d из %d", logged, slots.count))
                             .font(.system(size: 24, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
                     } else {
@@ -513,7 +599,7 @@ struct DaySummaryCard: View {
                 Spacer(minLength: 8)
                 ZStack {
                     Circle().stroke(Palette.paleSage, lineWidth: 7)
-                    Circle().trim(from: 0, to: member.hidesEnergyNumbers ? (slots.isEmpty ? 0 : Double(logged) / Double(slots.count)) : share)
+                    Circle().trim(from: 0, to: member.hidesEnergyNumbers || incomplete ? (slots.isEmpty ? 0 : Double(logged) / Double(slots.count)) : share)
                         .stroke(Palette.sage, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Image(systemName: "fork.knife").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.sage)
@@ -555,6 +641,7 @@ struct OffMenuEntryRow: View {
 struct MealRow: View {
     @EnvironmentObject var store: LadStore
     let slot: MealSlot
+    var featured = false
     let onEdit: (MealSlot) -> Void
     @State private var diaryDraft: DiaryEntry?
     @State private var showDrinks = false
@@ -564,7 +651,7 @@ struct MealRow: View {
     var body: some View {
         let dishes = store.recipes(slot, for: store.currentMember.id)
         let foodDishes = dishes.filter { !$0.isBeverage }
-        let recipe = foodDishes.first ?? dishes.first ?? store.recipe(slot)
+        let recipe = foodDishes.first ?? dishes.first ?? Recipe.unplanned
         let mealKcal = dishes.reduce(0.0) { $0 + ($1.effectiveKcal ?? 0) * store.portion(for: store.currentMember, recipe: $1, slot: slot) }
         let eaten = store.hasEaten(slot, member: store.currentMember)
         let skipped = store.isSkipped(slot)
@@ -592,13 +679,14 @@ struct MealRow: View {
             HStack(alignment: .center, spacing: 12) {
                 NavigationLink { RecipeDetailView(recipe: recipe, slot: slot) } label: {
                     HStack(spacing: 12) {
-                        RecipePicture(recipe: recipe, thumbnail: true).frame(width: 58, height: 58).clipped()
+                        RecipePicture(recipe: recipe, thumbnail: true)
+                            .frame(width: featured ? 82 : 58, height: featured ? 82 : 58).clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 13))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(recipe.displayTitle)
-                                .font(.system(size: 17, weight: .semibold, design: .serif))
+                            Text(hasMemberDish || recipe.isUnavailable ? recipe.displayTitle : L10n.text("Нет блюда для этого профиля"))
+                                .font(.system(featured ? .title3 : .headline, design: .serif, weight: .semibold))
                                 .foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
-                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(subtitle(recipe: recipe, dishes: dishes, foodDishes: foodDishes, kcal: mealKcal))
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                                 .lineLimit(2).multilineTextAlignment(.leading)
@@ -625,6 +713,9 @@ struct MealRow: View {
         }
         .padding(14)
         .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            if featured { RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.sage.opacity(0.4), lineWidth: 1.5) }
+        }
         .opacity(skipped ? 0.65 : 1)
         .sheet(item: $diaryDraft) { DiaryEntryEditor(entry: $0) }
         .sheet(isPresented: $showDrinks) { BeveragePicker(slot: slot) }
@@ -652,7 +743,7 @@ struct MealRow: View {
     }
 
     private func subtitle(recipe: Recipe, dishes: [Recipe], foodDishes: [Recipe], kcal: Double) -> String {
-        if recipe.isUnplanned { return L10n.text("Выберите курс и составьте меню") }
+        if recipe.isUnplanned || dishes.isEmpty { return L10n.text("Выберите курс и составьте меню") }
         if recipe.isUnavailable { return L10n.text("Подключите закрытый каталог") }
         var parts: [String] = []
         if let entry = store.diaryEntry(for: slot), entry.foods.compactMap(\.recipeID) != dishes.map(\.id) {
@@ -662,7 +753,8 @@ struct MealRow: View {
             parts.append(L10n.format("~%d ккал", Int(kcal.rounded())))
         }
         if let ml = recipe.liquidMillilitresPerServing, ml > 0 {
-            parts.append(L10n.format("%d мл", Int(ml.rounded())))
+            let portion = store.portion(for: store.currentMember, recipe: recipe, slot: slot)
+            parts.append(L10n.format("%d мл", Int((ml * portion).rounded())))
         } else if recipe.minutes > 0 {
             parts.append(L10n.format("%d мин", recipe.minutes))
         }

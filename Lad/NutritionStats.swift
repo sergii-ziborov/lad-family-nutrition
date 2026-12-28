@@ -428,6 +428,8 @@ struct NutritionStatsView: View {
                     : L10n.text("В среднем за день по сравнению с нормой для возраста и пола")) {
             if snapshot.counted.isEmpty {
                 Text("Нет данных за неделю.").font(.system(size: 12)).foregroundStyle(Palette.muted)
+            } else if !snapshot.coverage.contains(where: { $0.coverage >= 0.75 }) {
+                Text("Нет данных для расчёта.").font(.caption).foregroundStyle(Palette.muted)
             } else if short.isEmpty {
                 Label(L10n.text("Всё, что удаётся посчитать, покрыто хотя бы на 80%."), systemImage: "checkmark.seal")
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)

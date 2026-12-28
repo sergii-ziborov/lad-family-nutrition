@@ -6,10 +6,10 @@ require 'uri'
 root = File.expand_path('..', __dir__)
 errors = []
 metadata = JSON.parse(File.read(File.join(root, 'docs/app-store/metadata.json')))
-expected = %w[en-US ru uk]
+expected = %w[en-US ru uk he]
 creative_keys = %w[underIconName screenshotHeadline subtitleNote]
 localizations = metadata.reject { |key, _| creative_keys.include?(key) }
-errors << 'Store languages must be exactly en-US, ru, uk' unless localizations.keys.sort == expected.sort
+errors << 'Store languages must be exactly en-US, ru, uk, he' unless localizations.keys.sort == expected.sort
 localizations.each do |language, fields|
   unless fields.is_a?(Hash)
     errors << "#{language}: expected localized metadata"
@@ -20,13 +20,16 @@ localizations.each do |language, fields|
     errors << "#{language}/#{field}: blank or exceeds #{limit} characters" unless value.is_a?(String) && !value.strip.empty? && value.length <= limit
   end
 end
-%w[en ru uk].each do |language|
-  %w[terms privacy authors sources].each do |page|
+%w[en ru uk he].each do |language|
+  %w[terms privacy authors sources support].each do |page|
     path = File.join(root, 'Legal', language, "#{page}.md")
     errors << "Missing legal document: #{language}/#{page}" unless File.file?(path) && File.size(path) > 500
   end
 end
 config = JSON.parse(File.read(File.join(root, 'docs/app-store/release-config.json')))
+%w[name subtitle].zip(%w[appName subtitle]).each do |field, key|
+  errors << "Store #{field} differs from release config" unless metadata.dig('en-US', field) == config[key]
+end
 project = File.read(File.join(root, 'Lad.xcodeproj/project.pbxproj'))
 %w[MARKETING_VERSION CURRENT_PROJECT_VERSION].zip(%w[version build]).each do |setting, field|
   errors << "#{setting} does not match release-config.json" unless project.include?("#{setting} = #{config[field]};")

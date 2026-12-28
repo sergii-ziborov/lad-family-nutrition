@@ -43,7 +43,7 @@ struct LaunchSplash: View {
                 Text(verbatim: "Ladlekin")
                     .font(.system(size: 34, weight: .semibold, design: .serif))
                     .foregroundStyle(Palette.ink)
-                Text(verbatim: L10n.text("Собираем меню для семьи"))
+                Text(verbatim: L10n.text("Меню, покупки и замеры"))
                     .font(.subheadline)
                     .foregroundStyle(Palette.muted)
                 LoadingDots(animated: !reduceMotion).padding(.top, 6)

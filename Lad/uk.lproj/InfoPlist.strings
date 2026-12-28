@@ -1,4 +1,4 @@
 /* Localized home-screen name; bundle identity stays app.lad.family. */
-"CFBundleDisplayName" = "Ladlekin";
+"CFBundleDisplayName" = "Меню Ladlekin";
 "NSCameraUsageDescription" = "Камера потрібна, щоб зробити фото для вашого особистого щоденника замірів.";
 "NSFaceIDUsageDescription" = "Розблокуйте Ladlekin і захистіть свої особисті записи.";

@@ -979,7 +979,11 @@ enum MealSlotResolver {
             }
             if assignments[key]?.memberIDs.isEmpty == true {
                 assignments.removeValue(forKey: key)
-                if key != slot.recipeID {
+                if key == slot.recipeID {
+                    slot.recipeID = Recipe.unplanned.id
+                    slot.recipeChosenManually = false
+                    slot.budgetRecipeID = nil
+                } else {
                     slot.extraRecipeIDs?.removeAll { $0 == key }
                 }
             }
@@ -1004,7 +1008,7 @@ enum MealSlotResolver {
         // Materialize explicit assignments for existing dishes if not yet materialized.
         for existingID in updated.allRecipeIDs where existingID != Recipe.unplanned.id {
             if assignments[existingID] == nil {
-                assignments[existingID] = DishAssignment(memberIDs: updated.memberIDs)
+                assignments[existingID] = DishAssignment(memberIDs: slot.memberIDs)
             }
         }
 

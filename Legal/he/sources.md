@@ -29,3 +29,9 @@
 מתבצע חיפוש בקטלוג Novus ב־[zakaz.ua](https://novus.zakaz.ua/) באוקראינה, במחירי שופרסל בשרת שלנו בישראל וב־[Open Food Facts](https://world.openfoodfacts.org/). זכויות נתוני Open Food Facts שייכות לתורמי המאגר תחת [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). תמונות האריזות כפופות ל־CC BY-SA. ערכי התזונה מצוטטים מן התווית לפי המקור, ויש לבדוק את האריזה בפועל.
 
 זכויות תמונות האריזות והעותקים המוקטנים מיוחסות ל[תורמי Open Food Facts](https://world.openfoodfacts.org/) לפי [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Ladlekin יוצרת איורים כלליים לקטגוריות.
+
+## תקציב ומוצרים ארוזים
+
+בכרטיס המוצר מוצגים המקור ותאריך הבדיקה. הרכב המוצר שברשותכם עשוי להיות שונה. ערכי החלב ומשקה הסויה הומרו מנתונים ל־100 גרם לפי משקלה של כוס אמריקאית שנפחה כ־236.59 מ״ל. הנתונים לחלב 1.5% ולמשקה שיבולת שועל משוערים. במידת האפשר הזינו את הערכים מהאריזה שלכם.
+
+[USDA FoodData Central · SR Legacy](https://fdc.nal.usda.gov/download-datasets/) · 170872, 171269, 171265, 175215.

@@ -80,6 +80,16 @@ struct BodyMeasurementsView: View {
             }.foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.ink.gradient, in: RoundedRectangle(cornerRadius: 25))
 
+            NavigationLink { PersonalProgressView(ownerID: owner.id) } label: {
+                HStack {
+                    Label("Самочувствие и настроение", systemImage: "heart.text.square")
+                    Spacer()
+                    Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                .padding(16).background(Palette.paleSage, in: RoundedRectangle(cornerRadius: 18))
+            }.buttonStyle(.plain)
+
             NavigationLink {
                 ProgressGalleryView(ownerID: owner.id)
             } label: {
@@ -92,8 +102,6 @@ struct BodyMeasurementsView: View {
                         .accessibilityHidden(true)
                 }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18))
             }.buttonStyle(.plain)
-
-            PersonalProgressLink(ownerID: owner.id)
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("Период сравнения").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)

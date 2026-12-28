@@ -29,3 +29,9 @@ The Ukrainian, Moldovan, Georgian, Belarusian and Romanian home cooking packs co
 Shop products are searched in the Novus catalogue on [zakaz.ua](https://novus.zakaz.ua/) (Ukraine), in Shufersal prices on our server (Israel) and in [Open Food Facts](https://world.openfoodfacts.org/) (data © Open Food Facts contributors, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); package photos CC BY-SA). Nutrition comes from the label as given by the source; check the package.
 
 Package photographs and resized copies are credited to [Open Food Facts contributors](https://world.openfoodfacts.org/) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Ladlekin generates generic category illustrations.
+
+## Budget and packaged foods
+
+Each product card lists the source and date checked. Your package may differ. Milk and soy drink figures use the USDA weight of one US cup (about 236.59 ml) to convert values per 100 g to volumes. The 1.5% milk and oat drink figures are approximate. Enter the values from your own package when available.
+
+[USDA FoodData Central · SR Legacy](https://fdc.nal.usda.gov/download-datasets/) · 170872, 171269, 171265, 175215.

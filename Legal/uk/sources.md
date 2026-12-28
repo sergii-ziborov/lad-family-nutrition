@@ -29,3 +29,9 @@
 Товари магазину шукаються в каталозі Novus на [zakaz.ua](https://novus.zakaz.ua/) (Україна), у цінах Shufersal на нашому сервері (Ізраїль) та в [Open Food Facts](https://world.openfoodfacts.org/) (дані © учасники Open Food Facts, [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), фото упаковок — CC BY-SA). Склад і калорійність — з упаковки за даними джерела; перевіряйте етикетку.
 
 Фото упаковок і зменшені копії надані [учасниками Open Food Facts](https://world.openfoodfacts.org/) за ліцензією [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Ілюстрації категорій створені для Ladlekin.
+
+## Бюджет і продукти за етикеткою
+
+Картка продукту містить джерело й дату перевірки. Склад вашої упаковки може відрізнятися. Для молока й соєвого напою дані на 100 г перераховано за масою американської чашки об’ємом приблизно 236,59 мл. Значення для молока 1,5% і вівсяного напою приблизні. За можливості вводьте дані зі своєї упаковки.
+
+[USDA FoodData Central · SR Legacy](https://fdc.nal.usda.gov/download-datasets/) · 170872, 171269, 171265, 175215.

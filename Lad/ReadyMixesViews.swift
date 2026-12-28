@@ -36,13 +36,7 @@ struct ReadyMixesHubView: View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.text("ГОТОВЫЕ СМЕСИ И КОКТЕЙЛИ"))
-                        .font(.system(size: 10, weight: .bold)).tracking(1.4)
-                        .foregroundStyle(Palette.terracotta)
-                    Text(L10n.text("Коктейли и смеси"))
-                        .font(.system(size: 28, weight: .semibold, design: .serif))
-                        .foregroundStyle(Palette.ink)
-                    Text(L10n.text("Соберите свой коктейль по этикетке банки и повторите на нужные завтраки — общий стол семьи останется прежним."))
+                    Text(L10n.text("Выберите смесь и жидкость по этикетке. Готовый рецепт можно добавить в меню на выбранные дни."))
                         .font(.system(size: 13)).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -167,7 +161,7 @@ struct ReadyMixesHubView: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Palette.sage)
                 .padding(.top, 1)
-            Text(L10n.text("Независимый набор данных для учёта питания. Ladlekin не является официальным приложением Herbalife. Проверяйте значения и аллергены на вашей упаковке."))
+            Text(L10n.text("Проверьте порцию, состав и аллергены на своей упаковке. Ladlekin не связан с Herbalife. Карточки служат для записей и не рекомендуют заменять приёмы пищи."))
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -923,7 +917,7 @@ struct LabelProductEditorSheet: View {
     @State private var vitaminCText = ""
     @State private var vitaminDText = ""
     @State private var selectedAllergens: Set<String> = []
-    @State private var allergensDeclared = true
+    @State private var allergensDeclared = false
     @State private var error: String?
     @State private var initialized = false
 
@@ -933,7 +927,7 @@ struct LabelProductEditorSheet: View {
         NavigationStack {
             Form {
                 Section(L10n.text("Продукт и упаковка")) {
-                    TextField(L10n.text("Бренд (например, Herbalife или свой)"), text: $brand)
+                    TextField(L10n.text("Название бренда"), text: $brand)
                     TextField(L10n.text("Название с упаковки"), text: $packageTitle)
                     Picker(L10n.text("Рынок"), selection: $market) {
                         ForEach(LabelProduct.supportedMarkets, id: \.self) { code in

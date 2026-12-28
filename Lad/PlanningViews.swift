@@ -23,7 +23,14 @@ struct WeekView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center) {
-                    PageTitle(eyebrow: "МЕНЮ ДЛЯ ВСЕХ", title: "Меню")
+                    PageTitle(eyebrow: "МЕНЮ ДЛЯ ВСЕХ", title: "Меню на неделю")
+                    if store.hasSelectedCourses {
+                        Button { store.proposeWeekMenu() } label: {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.body.weight(.semibold)).foregroundStyle(.white)
+                                .frame(width: 42, height: 42).background(Palette.sage, in: Circle())
+                        }.accessibilityLabel(L10n.text("Подбор недели"))
+                    }
                     Menu {
                         Button { showMealTimes = true } label: { Label(L10n.text("Время еды"), systemImage: "clock") }
                         if store.canUndoReplan {
@@ -48,12 +55,12 @@ struct WeekView: View {
                         DayNutrientSummary(day: store.selectedDay).padding(.top, 8)
                     } label: {
                         Text(dayRecipes.isEmpty ? L10n.format("В этот день %@ не участвует в плане", store.currentMember.name) :
-                             store.currentMember.hidesEnergyNumbers ? L10n.format("План для %@", store.currentMember.name) :
+                             store.currentMember.hidesEnergyNumbers ? L10n.format("Меню · %@", store.currentMember.name) :
                              dayRecipes.allSatisfy { $0.effectiveKcal != nil && ($0.nutrients["protein"] != nil || $0.protein != nil) } ?
-                             L10n.format("План для %@: ~%d ккал · белок ~%d г", store.currentMember.name, energy, protein) :
+                             L10n.format("%@ · ~%d ккал · белок ~%d г", store.currentMember.name, energy, protein) :
                              dayRecipes.allSatisfy { $0.effectiveKcal != nil } ?
-                             L10n.format("План для %@: ~%d ккал", store.currentMember.name, energy) :
-                             L10n.format("План для %@", store.currentMember.name))
+                             L10n.format("%@ · ~%d ккал", store.currentMember.name, energy) :
+                             L10n.format("Меню · %@", store.currentMember.name))
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.leading)
                     }.tint(Palette.sage)

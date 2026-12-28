@@ -1338,9 +1338,10 @@ final class PlanningCoreTests: XCTestCase {
         defer { UserDefaults.standard.set(original, forKey: L10n.languageKey) }
         let store = LadStore()
         store.state = .initial()
-        for language in ["ru", "en", "uk"] {
+        for language in L10n.supportedLanguages {
             UserDefaults.standard.set(language, forKey: L10n.languageKey)
-            let views = [AnyView(TodayView()),
+            let views = [AnyView(TodayView(openWeek: {})),
+                         AnyView(ReadyMixesHubView()),
                          AnyView(WeekView()),
                          AnyView(FamilyView(openInvitation: { _ in })),
                          AnyView(CoursesView()),

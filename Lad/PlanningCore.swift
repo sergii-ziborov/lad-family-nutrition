@@ -33,9 +33,9 @@ enum MealPlanningGoal: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .energy: "Энергия на день"
-        case .focus: "Умственная нагрузка"
-        case .recovery: "Восстановление после болезни"
+        case .energy: "Витамины группы B и магний"
+        case .focus: "Железо, B12, холин и фолат"
+        case .recovery: "Белок, цинк, витамины C и D"
         case .economy: "Экономия"
         }
     }

@@ -48,7 +48,7 @@ struct ShoppingBudgetBreakdown: View {
                     if difference < 0 {
                         Text(L10n.format("Прогноз выше лимита на %@", money(-difference)))
                             .font(.caption.weight(.semibold)).foregroundStyle(Palette.terracotta)
-                    } else if !compact || !projection.isIncomplete {
+                    } else if !projection.isIncomplete {
                         Text(L10n.format("Запас по смете · %@", money(difference)))
                             .font(.caption).foregroundStyle(Palette.sage)
                     }

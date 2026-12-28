@@ -1,14 +1,14 @@
-# App Review notes for Ladlekin 1.0.7
+# App Review notes for Ladlekin 1.0.7 (57)
 
-Ladlekin is an iPhone family meal planner and a local food, wellbeing and measurement journal. Food and nutrition estimates are for general reference. The app does not diagnose or treat medical conditions, imposes no automatic calorie deficit, and makes no weight-loss promises. The one-time App Store purchase includes every family profile and the full 199-recipe course. Existing customers retain full access after updating. The app requires no login, subscription or separate payment.
+Ladlekin is an iPhone family meal planner and a local food, wellbeing and measurement journal. Food and nutrition estimates are for general reference. The app does not diagnose or treat medical conditions, imposes no automatic calorie deficit, and makes no weight-loss promises. The one-time App Store purchase includes every family profile and the full 199-recipe course. The app requires no login, subscription or separate payment.
 
 ## Independent nutrition dataset notice (Ready Mixes & Shakes)
 
-Ladlekin 1.0.7 adds an optional **Catalogue → Ready Mixes & Shakes** section where users can build shakes from packaged dry mixes (including independent nutrition reference cards verified from public Israel, UK/EU, and US Herbalife product labels) or add any packaged food from its own label. Ladlekin is an independent app and is not affiliated with, sponsored by, or endorsed by Herbalife. All shake imagery is bespoke editorial artwork of neutral glasses/bowls with no brand logos or third-party packaging photos.
+Ladlekin 1.0.7 adds an optional **Catalogue → Ready Mixes & Shakes** section where users can build shakes from packaged dry mixes (including independent nutrition reference cards based on specific Israeli, UK, and US Herbalife product labels) or add any packaged food from its own label. Ladlekin is an independent app and is not affiliated with, sponsored by, or endorsed by Herbalife. All shake imagery is bespoke editorial artwork of neutral glasses/bowls with no brand logos or third-party packaging photos.
 
 ## Review flow
 
-1. Set up a profile with a name, then open the diary. A plan is recorded as eaten only when the user logs the food.
+1. Set up a profile with a name. Today opens the weekly menu, weekly grocery budget and, for the phone owner, the measurements and wellbeing journal. A plan is recorded as eaten only when the user logs the food.
 2. Open **Home → Family profiles** and add several people (adults and children). The profile editor also provides an invitation for a family member's phone.
 3. Open **Catalogue → Ready Mixes & Shakes**:
    - Switch between IL, UK/EU, and US package markets (independent of phone language).

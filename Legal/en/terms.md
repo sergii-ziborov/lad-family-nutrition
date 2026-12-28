@@ -1,6 +1,6 @@
 # Terms of Use
 
-Version: 6 December 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
+Version: 28 December 2026. These service terms describe Ladlekin. The licence for the App Store application is Apple's Standard EULA: [https://www.apple.com/legal/internet-services/itunes/dev/stdeula/](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Mandatory consumer rights remain unaffected. Publisher: Serhii Ziborov. Support and privacy contact: sergii.ziborov@gmail.com.
 
 ## What Ladlekin does
 
@@ -27,3 +27,9 @@ You are responsible for the accuracy of records you enter and for choosing expor
 ## Availability and changes
 
 Catalogue updates, network availability and device storage may affect features. We may correct content and update these terms, with a new version date and notice for material changes where required. Nothing here excludes liability or remedies that cannot lawfully be excluded. The current catalogue, an author's programme description or a calculated ingredient cost is not a promise of a medical result, author revenue or a market price.
+
+## Budget and packaged foods
+
+The weekly budget compares recorded spending and estimated remaining purchases with your limit. Prices can be missing or out of date. The cost of the quantity used may differ from the cost of whole packages. You approve substitutions. Savings and meeting the limit are not guaranteed.
+
+Mix cards, including Herbalife products, identify foods for personal logging. Ladlekin is independent of the manufacturer and does not recommend replacing meals. Check the market, ingredients, allergens, instructions and restrictions on your own package. Consult a healthcare professional about children’s diets, pregnancy and medical restrictions.

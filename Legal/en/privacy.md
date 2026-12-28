@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version: 6 December 2026. Scope: the consumer App Store version of Ladlekin. Publisher: Serhii Ziborov. Privacy and support contact: sergii.ziborov@gmail.com. This policy does not authorise selling personal data.
+Version: 28 December 2026. Scope: the consumer App Store version of Ladlekin. Publisher: Serhii Ziborov. Privacy and support contact: sergii.ziborov@gmail.com. This policy does not authorise selling personal data.
 
 ## Information you enter
 
@@ -28,7 +28,7 @@ Grocery search sends the typed search terms to Ladlekin, which looks up results 
 
 ## Notifications and sharing
 
-Reminders require your permission and can be turned off in settings. Lock-screen notifications omit food names, calories and measurements. The purchase of the app is handled by Apple. Ladlekin does not receive your payment details. Version 1.0.5 uses no advertising SDK or cross-app tracking. Recipe photos in the catalogue are illustrations. CSV export starts when you choose a recipient in the system share sheet.
+Reminders require your permission and can be turned off in settings. Lock-screen notifications omit food names, calories and measurements. The purchase of the app is handled by Apple. Ladlekin does not receive your payment details. Version 1.0.7 uses no advertising SDK or cross-app tracking. Recipe photos in the catalogue are illustrations. CSV export starts when you choose a recipient in the system share sheet.
 
 An invitation file contains the chosen profile’s name or nickname and an invitation identifier. You choose who receives the file. The invitation carries no measurements, diary data or menus.
 
@@ -39,3 +39,7 @@ Local records are kept until you edit or delete them or remove the app. You can 
 ## Families, requests and changes
 
 Adults should manage children's profiles with appropriate permission and professional guidance. The app is not a child-directed social network and has no public profile, messaging or author access to your health records. For applicable access, correction, deletion or privacy requests, write to sergii.ziborov@gmail.com. Do not post health records in public issue trackers. Material changes to data use require an updated policy and any required permission; this version's date identifies its scope.
+
+## Budget and packaged foods
+
+Your weekly limit, grocery expenses, market selection and custom label data are stored in the app’s local records. When you open a label link, the source website receives standard connection data including your IP address. Its privacy policy applies.

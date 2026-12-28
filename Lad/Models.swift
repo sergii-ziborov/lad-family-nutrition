@@ -52,9 +52,9 @@ enum Palette {
     static let ink = Color(red: 0.17, green: 0.24, blue: 0.19)
     static let sage = Color(red: 0.29, green: 0.42, blue: 0.33)
     static let paleSage = Color(red: 0.89, green: 0.92, blue: 0.85)
-    static let terracotta = Color(red: 0.73, green: 0.39, blue: 0.27)
+    static let terracotta = Color(red: 0.63, green: 0.29, blue: 0.18)
     static let peach = Color(red: 0.96, green: 0.87, blue: 0.79)
-    static let muted = Color(red: 0.48, green: 0.52, blue: 0.47)
+    static let muted = Color(red: 0.34, green: 0.39, blue: 0.35)
     static let line = Color(red: 0.90, green: 0.89, blue: 0.84)
 }
 
@@ -694,6 +694,27 @@ struct MealSlot: Identifiable, Codable {
 
     var hasAnyPlannedDish: Bool {
         recipeID != Recipe.unplanned.id || !assignedExtraRecipeIDs.isEmpty
+    }
+
+    /// When only personal dishes remain, refill the shared meal for people
+    /// who still need one. A missing assignment means everyone at the table.
+    var sharedMealMemberIDs: [String] {
+        if recipeID != Recipe.unplanned.id {
+            return MealSlotResolver.participantIDs(for: recipeID, in: self)
+        }
+        let served = Set(assignedExtraRecipeIDs.flatMap { MealSlotResolver.participantIDs(for: $0, in: self) })
+        return memberIDs.filter { !served.contains($0) }
+    }
+
+    mutating func replaceSharedMeal(with newID: String) {
+        guard newID != recipeID else { return }
+        let people = sharedMealMemberIDs
+        let old = dishAssignments?.removeValue(forKey: recipeID)
+        if newID != Recipe.unplanned.id, old != nil || people != memberIDs {
+            if dishAssignments == nil { dishAssignments = [:] }
+            dishAssignments?[newID] = old ?? DishAssignment(memberIDs: people)
+        }
+        recipeID = newID
     }
 
     var allRecipeIDs: [String] {
@@ -2404,7 +2425,7 @@ struct AvoidedRecipe: Equatable {
             let slot = planned[index]
             let eaten = state.eatenIDs.contains { $0.hasPrefix("\(slot.id)-") }
             let locked = slot.recipeChosenManually == true || slot.budgetRecipeID == slot.recipeID || eaten || isSkipped(slot) ||
-                slot.memberIDs.isEmpty || isPastWindow(slot)
+                slot.sharedMealMemberIDs.isEmpty || isPastWindow(slot)
             if locked || (slot.recipeID != Recipe.unplanned.id && state.autoDayMenuStamp == stamp && !forced.contains(slot.id)) {
                 if slot.recipeID != Recipe.unplanned.id {
                     used.insert(slot.recipeID)
@@ -2429,10 +2450,7 @@ struct AvoidedRecipe: Equatable {
                 continue
             }
             used.insert(choice.id)
-            if let oldMainAssignment = planned[index].dishAssignments?.removeValue(forKey: previousMainID) {
-                planned[index].dishAssignments?[choice.id] = oldMainAssignment
-            }
-            planned[index].recipeID = choice.id
+            planned[index].replaceSharedMeal(with: choice.id)
             planned[index].recipeChosenManually = false
             planned[index].budgetRecipeID = nil
             var extras: [String] = manualExtras
@@ -2531,7 +2549,7 @@ struct AvoidedRecipe: Equatable {
                     used.insert(slot.recipeID)
                     continue
                 }
-                guard !slot.memberIDs.isEmpty else { continue }
+                guard !slot.sharedMealMemberIDs.isEmpty else { continue }
                 let ranked = rankedRecipes(eligibleRecipes(for: slot), slot: slot, usedToday: used,
                                            plannedSlots: proposedSlots)
                 let manualExtras = (slot.extraRecipeIDs ?? []).filter { recipesByID[$0]?.isManualOnly == true }
@@ -2562,10 +2580,9 @@ struct AvoidedRecipe: Equatable {
                     continue
                 }
                 used.insert(choice.id)
-                var nextAssignments = slot.dishAssignments
-                if choice.id != slot.recipeID, let oldMain = nextAssignments?.removeValue(forKey: slot.recipeID) {
-                    nextAssignments?[choice.id] = oldMain
-                }
+                var replacement = slot
+                replacement.replaceSharedMeal(with: choice.id)
+                let nextAssignments = replacement.dishAssignments
                 if let index = proposedSlots.firstIndex(where: { $0.id == slot.id }) {
                     proposedSlots[index].recipeID = choice.id
                     proposedSlots[index].dishAssignments = nextAssignments
@@ -2953,14 +2970,10 @@ struct AvoidedRecipe: Equatable {
               priceQuotes == ingredientPrices.map(ShoppingBudgetPriceQuote.init) else { return nil }
         let changes = zip(original, proposed).compactMap { old, new -> PlannedChange? in
             guard old.recipeID != new.recipeID else { return nil }
-            var nextAssignments = old.dishAssignments
-            if let oldMain = nextAssignments?.removeValue(forKey: old.recipeID) {
-                nextAssignments?[new.recipeID] = oldMain
-            }
             return PlannedChange(slotID: old.id, previousID: old.recipeID, nextID: new.recipeID,
                                  previousDishAssignments: old.dishAssignments,
-                                 nextDishAssignments: nextAssignments,
-                                 assignmentsChanged: nextAssignments != old.dishAssignments)
+                                 nextDishAssignments: new.dishAssignments,
+                                 assignmentsChanged: new.dishAssignments != old.dishAssignments)
         }
         return makePreview(title: title, explanation: explanation, changes: changes, emptyMessage: noChanges,
                            budgetImpact: ShoppingBudgetImpact(before: before, after: after, priceQuotes: priceQuotes))
@@ -3133,9 +3146,16 @@ struct AvoidedRecipe: Equatable {
             }
             if let issue = courseDraftIssue(recipe, for: slot) { return issue }
         }
-        state.slots[index].recipeID = recipe.id
+        guard !(slot.extraRecipeIDs ?? []).contains(recipe.id) else {
+            return L10n.text("Это блюдо уже есть в приёме.")
+        }
+        var updated = slot
+        updated.replaceSharedMeal(with: recipe.id)
+        if updated.sharedMealMemberIDs.isEmpty {
+            return L10n.text("У каждого уже есть своё блюдо. Сначала уберите его из меню.")
+        }
+        state.slots[index] = updated
         state.slots[index].recipeChosenManually = true
-        if slot.recipeID == Recipe.unplanned.id { state.slots[index].extraRecipeIDs = [] }
         let foods = [recipe] + (state.slots[index].extraRecipeIDs ?? []).compactMap { id in allRecipes.first { $0.id == id } }
         state.slots[index].setBeverages(suggestedBeverages(for: slot, foods: foods, plannedSlots: state.slots),
                                        manuallySelected: slot.hasManualBeverages)
@@ -3268,7 +3288,7 @@ struct AvoidedRecipe: Equatable {
             state.slots[index].memberIDs.append(id)
             if var assignments = state.slots[index].dishAssignments,
                state.slots[index].recipeID != Recipe.unplanned.id {
-                var mainAssignment = assignments[state.slots[index].recipeID] ?? DishAssignment(memberIDs: [])
+                var mainAssignment = assignments[state.slots[index].recipeID] ?? DishAssignment(memberIDs: state.slots[index].memberIDs)
                 if !mainAssignment.memberIDs.contains(id) { mainAssignment.memberIDs.append(id) }
                 assignments[state.slots[index].recipeID] = mainAssignment
                 state.slots[index].dishAssignments = assignments

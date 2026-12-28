@@ -419,3 +419,65 @@ final class LabelMixesTests: XCTestCase {
         XCTAssertNil(futureApp.validated(appVersion: "1.0.7"))
     }
 }
+
+extension LabelMixesTests {
+    private func shakeRecipe() -> Recipe {
+        let (powder, milk, products) = makeFixtureCatalog()
+        return makeFixtureShake(powder: powder, milk: milk).resolvedRecipe(products: products)
+    }
+
+    func testReferenceLiquidsUseUSDAWeightPerCupAndTheRightMilk() throws {
+        let catalog = LabelProductCatalog.index()
+        for (id, fdc, kcal, grams) in [
+            ("ref.milk.lowfat-1.v1", "170872", 42.0, 244.0),
+            ("ref.milk.nonfat-0-1.v1", "171269", 34.0, 245.0),
+            ("ref.milk.whole-3-25.v1", "171265", 61.0, 244.0),
+            ("ref.plant.soy-fortified.v1", "175215", 33.0, 243.0)
+        ] {
+            let product = try XCTUnwrap(catalog[id])
+            XCTAssertEqual(product.basisUnit, "мл")
+            XCTAssertEqual(product.basisQuantity, 100)
+            XCTAssertTrue(product.source.url?.contains(fdc) == true)
+            XCTAssertEqual(try XCTUnwrap(product.kcalPerBasis), kcal * grams / 236.5882365, accuracy: 0.0001)
+        }
+    }
+
+    func testPersonalBreakfastStaysSeparateWhenTheLastSharedDinerLeaves() {
+        let shake = shakeRecipe()
+        var slot = MealSlot(id: "breakfast", day: 0, kind: 0, recipeID: "oats", memberIDs: ["anna", "igor"])
+        slot = MealSlotResolver.assignPersonalDish(shake, to: "anna", in: slot, replaceMemberExisting: true)
+        slot.memberIDs.removeAll { $0 == "igor" }
+        MealSlotResolver.removeMember("igor", from: &slot)
+        XCTAssertEqual(slot.recipeID, Recipe.unplanned.id)
+        XCTAssertEqual(MealSlotResolver.recipeIDs(for: "anna", in: slot), [shake.id])
+        XCTAssertTrue(slot.sharedMealMemberIDs.isEmpty)
+        let requirements = PlanRequirements(slots: [:], shoppingNeeds: [], inventoryEmpty: true, freePantry: [])
+        XCTAssertEqual(MonthlyShoppingPlan(slots: [slot], requirements: requirements, forecastStart: nil).unplannedMealCount, 0)
+        slot.memberIDs.append("igor")
+        XCTAssertEqual(MonthlyShoppingPlan(slots: [slot], requirements: requirements, forecastStart: nil).unplannedMealCount, 1)
+        slot.replaceSharedMeal(with: "eggs")
+        XCTAssertEqual(MealSlotResolver.recipeIDs(for: "anna", in: slot), [shake.id])
+        XCTAssertEqual(MealSlotResolver.recipeIDs(for: "igor", in: slot), ["eggs"])
+    }
+
+    func testBudgetProposalUsesSameParticipantsAsAppliedMeal() {
+        let shake = shakeRecipe()
+        let breakfast = MealSlot(id: "breakfast", day: 0, kind: 0, recipeID: "oats", memberIDs: ["anna", "igor"])
+        let slot = MealSlotResolver.assignPersonalDish(shake, to: "anna", servings: 0.75, in: breakfast, replaceMemberExisting: true)
+        let cheaper = ShoppingBudgetPlanner.cheaperSlots([slot], options: [slot.id: ["eggs"]], target: 0) { slots in
+            let current = slots[0]
+            XCTAssertEqual(MealSlotResolver.recipeIDs(for: "anna", in: current), [shake.id])
+            XCTAssertEqual(MealSlotResolver.participantIDs(for: current.recipeID, in: current), ["igor"])
+            let need = ShoppingNeed(id: "milk", name: "Milk", unit: "мл", category: "Dairy",
+                                    required: current.recipeID == "oats" ? 500 : 200, available: 0,
+                                    amountUnknown: false, aiEstimated: false, sourceSlots: [current.id])
+            let price = IngredientPrice(productName: "Milk", packagePrice: 5, packageQuantity: 1000,
+                                        packageUnit: "мл", currency: "EUR")
+            return ShoppingBudgetProjection(budget: ShoppingBudget(currency: "EUR"), expenses: [],
+                                            unpaidReceipts: 0, needs: [need], prices: [price], manualCount: 0)
+        }
+        XCTAssertEqual(cheaper.first?.recipeID, "eggs")
+        XCTAssertNil(cheaper.first?.dishAssignments?["oats"])
+        XCTAssertEqual(cheaper.first?.dishAssignments?[shake.id]?.fixedServingsByMember?["anna"], 0.75)
+    }
+}

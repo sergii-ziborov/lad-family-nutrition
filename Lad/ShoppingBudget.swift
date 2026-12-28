@@ -24,7 +24,7 @@ struct MonthlyShoppingPlan {
 
     var unplannedMealCount: Int {
         slots.filter {
-            !$0.memberIDs.isEmpty && $0.recipeID == Recipe.unplanned.id
+            !$0.sharedMealMemberIDs.isEmpty && $0.recipeID == Recipe.unplanned.id
                 && requirements.slots[$0.id]?.availability != .skipped
                 && requirements.slots[$0.id]?.availability != .eaten
         }.count
@@ -154,7 +154,7 @@ enum ShoppingBudgetPlanner {
             var best: (id: String, projection: ShoppingBudgetProjection)?
             for id in options[slot.id] ?? [] where !used.contains(id) {
                 var candidate = slots
-                candidate[index].recipeID = id
+                candidate[index].replaceSharedMeal(with: id)
                 let estimate = projection(candidate)
                 guard estimate.unknownItems.isSubset(of: current.unknownItems),
                       current.remainingEstimate - estimate.remainingEstimate >= 0.01 else { continue }
@@ -163,7 +163,7 @@ enum ShoppingBudgetPlanner {
                 best = (id, estimate)
             }
             if let best {
-                slots[index].recipeID = best.id
+                slots[index].replaceSharedMeal(with: best.id)
                 current = best.projection
             }
         }

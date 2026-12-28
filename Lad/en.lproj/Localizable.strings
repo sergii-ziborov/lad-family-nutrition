@@ -2888,7 +2888,6 @@
 "Подаётся вместе с" = "Served with";
 "%d мин · ингредиентов: %d · шагов: %d" = "%d min · ingredients: %d · steps: %d";
 "Рецепт и шаги готовки" = "Recipe and cooking steps";
-"Собираем меню для семьи" = "Putting the family menu together";
 "Таймер готовки" = "Cooking timer";
 "Время вышло: %@" = "Time is up: %@";
 "Запустить таймер: %@" = "Start timer: %@";
@@ -3052,7 +3051,6 @@
 "Верхний предел указан для отдельных веществ. Оценка учитывает только еду с известным составом." = "Upper limits are shown for selected nutrients. Estimates use food with known nutritional information.";
 "Вес %@ · в обратную сторону" = "Weight %@ · away from your goal";
 "Вес %@ · по направлению к цели" = "Weight %@ · towards your goal";
-"Восстановление после болезни" = "Recovery after illness";
 "Выбрать из Фото" = "Choose from Photos";
 "Выросло: %d" = "Increased: %d";
 "Выше" = "Above";
@@ -3085,14 +3083,12 @@
 "Суточные ориентиры недоступны для этого профиля." = "Daily references are unavailable for this profile.";
 "Текущий вес: %@" = "Current weight: %@";
 "Удалить фото?" = "Delete this photo?";
-"Умственная нагрузка" = "Mental workload";
 "Учитываются запасы и стоимость блюд с известными ценами." = "Uses your pantry and prices when the full dish cost is known.";
 "Фотографии прогресса" = "Progress photos";
 "Фотографии хранятся на этом iPhone." = "Photos are stored on this iPhone.";
 "Частичная оценка" = "Partial estimate";
 "Экономия" = "Budget";
 "Энергия" = "Energy";
-"Энергия на день" = "Daily energy";
 "Каталог блюд и продуктов" = "Food and recipe catalogue";
 "Чья порция" = "Whose serving";
 "Плановые перекусы указаны в меню дня." = "Scheduled snacks appear in the day’s menu.";
@@ -3352,7 +3348,6 @@
 "По этикетке · только по выбору" = "Label-based · opt-in only";
 "Коктейли Formula 1, PDM, своё молоко и быстрый повтор завтрака только для одного участника." = "Formula 1 shakes, PDM, your chosen milk, and quick breakfast repeat for one person only.";
 "Сохранённых коктейлей: %d" = "Saved shakes: %d";
-"Соберите свой коктейль по этикетке банки и повторите на нужные завтраки — общий стол семьи останется прежним." = "Build your shake from the canister label and repeat it on chosen breakfasts — the rest of the family keeps their shared meals.";
 "Мои коктейли" = "My shakes";
 "%d ШТ." = "%d ITEMS";
 "Собрать коктейль" = "Build a shake";
@@ -3361,7 +3356,6 @@
 "Добавить свой продукт с этикетки" = "Add your own label product";
 "Рынок упаковки" = "Package market";
 "Рынок выбирается по вашей банке и не зависит от языка телефона: составы, вес порции и аллергены в разных странах отличаются." = "Choose the market printed on your canister — independent of phone language, since nutrition, serving weight, and allergens differ by country.";
-"Независимый набор данных для учёта питания. Ladlekin не является официальным приложением Herbalife. Проверяйте значения и аллергены на вашей упаковке." = "Independent nutrition dataset for personal tracking. Ladlekin is not an official Herbalife app. Always verify nutrition and allergens on your package.";
 "Повторить на дни" = "Repeat on days";
 "Приготовил / выпил" = "Prepared / drank";
 "белок %@ г" = "protein %@ g";
@@ -3435,7 +3429,6 @@
 "Цена упаковки сохранена." = "Package price saved.";
 "Запас дома обновлён." = "Pantry stock updated.";
 "Продукт и упаковка" = "Product & package";
-"Бренд (например, Herbalife или свой)" = "Brand (e.g. Herbalife or own)";
 "Название с упаковки" = "Package title";
 "Тип" = "Type";
 "Сухая смесь / порошок" = "Dry mix / powder";
@@ -3517,3 +3510,22 @@
 "Взбейте в блендере до однородности и подавайте сразу." = "Blend until smooth and serve right away.";
 "Налейте выбранную жидкость в шейкер или блендер и добавьте отмеренную сухую смесь." = "Pour your chosen liquid into a shaker or blender and add the measured dry mix.";
 "Тщательно взбейте до однородности." = "Shake or blend thoroughly until smooth.";
+"Меню на неделю" = "Weekly menu";
+"Лимит · %@" = "Limit · %@";
+"Самочувствие и настроение" = "Wellbeing and mood";
+"Нет блюда для этого профиля" = "No dish for this profile";
+"У каждого уже есть своё блюдо. Сначала уберите его из меню." = "Everyone has a personal dish. Remove one before adding a shared meal.";
+"Витамины группы B и магний" = "B vitamins and magnesium";
+"Железо, B12, холин и фолат" = "Iron, B12, choline and folate";
+"Белок, цинк, витамины C и D" = "Protein, zinc and vitamins C and D";
+"Проверьте порцию, состав и аллергены на своей упаковке. Ladlekin не связан с Herbalife. Карточки служат для записей и не рекомендуют заменять приёмы пищи." = "Check the serving, ingredients and allergens on your package. Ladlekin is independent of Herbalife. These cards are for logging and do not recommend replacing meals.";
+"Название бренда" = "Brand name";
+"Выберите смесь и жидкость по этикетке. Готовый рецепт можно добавить в меню на выбранные дни." = "Choose a mix and a liquid using the label. Add the saved recipe to the days you choose.";
+"Меню, покупки и замеры" = "Meals, groceries and measurements";
+"Только по известным ценам" = "Known prices only";
+"Для расчёта нужны цены" = "Add prices for an estimate";
+"Суммы приблизительные. Сверяйте состав и аллергены с упаковкой. По вопросам здоровья обратитесь к врачу." = "Amounts are estimates. Check the ingredients and allergens on the package. Ask a doctor about health concerns.";
+"План питания и расходы" = "Meal planning and spending";
+"Меню · %@" = "Menu · %@";
+"%@ · ~%d ккал" = "%@ · ~%d kcal";
+"%@ · ~%d ккал · белок ~%d г" = "%@ · ~%d kcal · ~%d g protein";
