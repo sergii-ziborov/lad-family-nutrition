@@ -46,6 +46,10 @@ enum WaterBalance {
         var total = 0.0
         for entry in entries where entry.memberID == memberID && calendar.isDate(entry.eatenAt, inSameDayAs: date) {
             for food in entry.foods {
+                if let liquid = food.liquidMillilitresPerServing, liquid.isFinite, liquid > 0 {
+                    total += liquid * max(0, food.servings)
+                    continue
+                }
                 guard let id = food.recipeID?.replacingOccurrences(of: "private:", with: ""),
                       let millilitres = drinkMillilitres[id] else { continue }
                 total += millilitres * max(0, food.servings)

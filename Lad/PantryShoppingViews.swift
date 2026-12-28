@@ -328,7 +328,7 @@ struct ShoppingView: View {
             if groups.isEmpty && visibleManual.isEmpty {
                 if !shoppingQuery.isEmpty {
                     emptyList("В списке ничего не найдено", icon: "magnifyingglass")
-                } else if !store.hasSelectedCourses {
+                } else if !store.hasVisibleMenu {
                     emptyList("Выберите курс, чтобы составить список по меню.", icon: "calendar")
                 } else if !incomplete && (plan?.unplannedMealCount ?? 0) == 0 {
                     emptyList("Покупок по меню нет", icon: "checkmark.circle")
@@ -566,6 +566,10 @@ private struct ShoppingPriceSummary: View {
                 } else {
                     Text(L10n.format("Оценка по количеству · %@", estimate.displayTotal))
                         .font(.subheadline.weight(.semibold))
+                    if !estimate.wholePackTotals.isEmpty && estimate.displayWholePackTotal != estimate.displayTotal {
+                        Text(L10n.format("Покупка упаковок · %@", estimate.displayWholePackTotal))
+                            .font(.caption.weight(.semibold)).foregroundStyle(Palette.sage)
+                    }
                     Text("Итог в магазине зависит от фасовки.").font(.caption).foregroundStyle(Palette.muted)
                 }
                 if estimate.unpricedCount > 0 && !estimate.totals.isEmpty {
@@ -596,8 +600,23 @@ private struct ShoppingProductRow: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                         : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
                     layout {
-                        Text(L10n.text(need.name)).font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(need.productRef != nil ? need.name : L10n.text(need.name)).font(.subheadline.weight(.semibold))
+                            if need.productRef != nil,
+                               let cost,
+                               let packs = cost.wholePacksNeeded,
+                               let packQty = cost.packageQuantity,
+                               let packUnit = cost.packageUnit,
+                               let packCost = cost.wholePacksCost {
+                                Text(L10n.format("Покупка: %d уп. (%@ %@) · %@",
+                                                 packs,
+                                                 packQty.formatted(.number.precision(.fractionLength(0...1))),
+                                                 L10n.text(packUnit),
+                                                 FoodCost.money(packCost, currency: cost.currency)))
+                                    .font(.caption2).foregroundStyle(Palette.sage)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
                             if need.amountUnknown {
                                 Label(need.listedAmount, systemImage: "questionmark.circle")
@@ -821,8 +840,23 @@ private struct PurchaseEntrySheet: View {
         }
         .onAppear {
             currency = store.shoppingBudget.currency
-            quantityText = need.missing > 0.001
-                ? need.missing.formatted(.number.grouping(.never).precision(.fractionLength(0...3))) : ""
+            if let ref = need.productRef,
+               let product = store.labelProductsByID[ref],
+               let packQty = product.packageQuantity, packQty > 0,
+               let packUnit = product.packageUnit,
+               LabelProduct.canonicalUnit(packUnit) == LabelProduct.canonicalUnit(need.unit),
+               need.missing > 0.001 {
+                let packs = max(1, Int(ceil(need.missing / packQty - 1e-9)))
+                let totalPack = Double(packs) * packQty
+                quantityText = totalPack.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
+                if let price = FoodCost.price(forProductRef: ref, prices: store.ingredientPrices) {
+                    currency = price.currency
+                    paidText = (Double(packs) * price.packagePrice).formatted(.number.grouping(.never).precision(.fractionLength(0...2)))
+                }
+            } else {
+                quantityText = need.missing > 0.001
+                    ? need.missing.formatted(.number.grouping(.never).precision(.fractionLength(0...3))) : ""
+            }
         }
     }
 }
@@ -868,11 +902,17 @@ struct ReplanPreviewSheet: View {
                             VStack(alignment: .leading, spacing: 7) {
                                 Text("\(store.dateLabel(slot.day)) · \(store.kinds[slot.kind])")
                                     .font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.terracotta)
-                                Text(change.previousID == change.nextID
-                                     ? L10n.format("Блюдо остаётся: %@", L10n.text(store.allRecipes.first { $0.id == change.nextID }?.title ?? Recipe.unplanned.title))
-                                     : "\(L10n.text(store.allRecipes.first { $0.id == change.previousID }?.title ?? Recipe.unplanned.title)) → \(L10n.text(store.allRecipes.first { $0.id == change.nextID }?.title ?? Recipe.unplanned.title))")
-                                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                if let detail = change.summaryDetail, !detail.isEmpty {
+                                    Text(detail)
+                                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                } else {
+                                    Text(change.previousID == change.nextID
+                                         ? L10n.format("Блюдо остаётся: %@", L10n.text(store.allRecipes.first { $0.id == change.nextID }?.title ?? Recipe.unplanned.title))
+                                         : "\(L10n.text(store.allRecipes.first { $0.id == change.previousID }?.title ?? Recipe.unplanned.title)) → \(L10n.text(store.allRecipes.first { $0.id == change.nextID }?.title ?? Recipe.unplanned.title))")
+                                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                                 if change.extrasChanged {
                                     if let extras = change.nextExtraRecipeIDs, !extras.isEmpty {
                                         Text(L10n.format("Дополнение: %@", extras.compactMap { id in

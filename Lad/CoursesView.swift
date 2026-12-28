@@ -167,6 +167,7 @@ struct CoursesView: View {
                 } else {
                     ForEach(store.courses.filter { !$0.isPersonal }) { course in CourseCatalogueCard(course: course) }
                 }
+                ReadyMixesCatalogueCard()
                 CuisineOffers()
             }
             .padding(.horizontal, 21)
@@ -218,6 +219,56 @@ struct CourseCatalogueCard: View {
         }.padding(19).frame(maxWidth: .infinity, alignment: .leading)
             .background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(isSelected ? Palette.sage : .clear, lineWidth: 1.5))
+    }
+}
+
+struct ReadyMixesCatalogueCard: View {
+    @EnvironmentObject var store: LadStore
+
+    private var savedCount: Int {
+        store.personalCookbook.visibleDishes.filter { $0.usesLabelProducts || $0.isFixedPortion }.count
+    }
+
+    var body: some View {
+        NavigationLink { ReadyMixesHubView() } label: {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(spacing: 8) {
+                    Label(L10n.text("По этикетке · только по выбору"), systemImage: "cup.and.straw")
+                    Spacer(minLength: 4)
+                    Text(LabelProduct.marketBadge(store.preferredMixMarket))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Palette.paleSage, in: Capsule())
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.sage)
+                HStack(alignment: .center, spacing: 13) {
+                    PackPhoto(name: "Shake-banana-milk", maxPixels: 280) { _ in Palette.paleSage }
+                        .frame(width: 68, height: 68)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L10n.text("Готовые смеси и коктейли"))
+                            .font(.system(size: 20, weight: .semibold, design: .serif))
+                            .foregroundStyle(Palette.ink)
+                            .multilineTextAlignment(.leading)
+                        Text(L10n.text("Коктейли Formula 1, PDM, своё молоко и быстрый повтор завтрака только для одного участника."))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.muted)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").foregroundStyle(Palette.sage)
+                }
+                if savedCount > 0 {
+                    Text(L10n.format("Сохранённых коктейлей: %d", savedCount))
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
+                }
+            }
+            .padding(19)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
     }
 }
 

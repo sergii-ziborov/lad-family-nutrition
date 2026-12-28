@@ -66,7 +66,12 @@ struct IngredientPrice: Codable, Identifiable {
     var updatedAt: Date = .now
     var deletedAt: Date? = nil
     var reference: PriceReference? = nil
-    var id: String { ProductNames.canonical(productName) }
+    /// Stable product variant reference (`LabelProduct.id`) when priced for a specific SKU/market.
+    var productRef: String? = nil
+    var id: String {
+        if let productRef, !productRef.isEmpty { return "label:\(productRef)" }
+        return ProductNames.canonical(productName)
+    }
     var isValid: Bool {
         !productName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         packagePrice.isFinite && packagePrice >= 0 && packageQuantity.isFinite && packageQuantity > 0 &&
@@ -80,6 +85,10 @@ struct IngredientCost {
     let maximum: Double
     let currency: String
     let approximate: Bool
+    var wholePacksNeeded: Int? = nil
+    var wholePacksCost: Double? = nil
+    var packageQuantity: Double? = nil
+    var packageUnit: String? = nil
 }
 
 struct RecipeCost {
@@ -94,6 +103,7 @@ struct RecipeCost {
 struct ShoppingEstimate {
     let itemCosts: [String: IngredientCost]
     let totals: [String: Double]
+    let wholePackTotals: [String: Double]
     let unpricedCount: Int
 
     init(needs: [ShoppingNeed], prices: [IngredientPrice], manualCount: Int = 0) {
@@ -103,19 +113,29 @@ struct ShoppingEstimate {
     init(needs: [ShoppingNeed], priceIndex: FoodCost.PriceIndex, manualCount: Int = 0) {
         var itemCosts: [String: IngredientCost] = [:]
         var totals: [String: Double] = [:]
+        var wholePackTotals: [String: Double] = [:]
         for need in needs {
-            let ingredient = Ingredient(name: need.name, amount: need.missing, unit: need.unit, category: need.category)
+            var ingredient = Ingredient(name: need.name, amount: need.missing, unit: need.unit, category: need.category)
+            ingredient.productRef = need.productRef
             guard let cost = FoodCost.ingredient(ingredient, priceIndex: priceIndex) else { continue }
             itemCosts[need.id] = cost
             totals[cost.currency, default: 0] += cost.amount
+            if let packCost = cost.wholePacksCost {
+                wholePackTotals[cost.currency, default: 0] += packCost
+            }
         }
         self.itemCosts = itemCosts
         self.totals = totals
+        self.wholePackTotals = wholePackTotals
         self.unpricedCount = needs.count - itemCosts.count + manualCount
     }
 
     var displayTotal: String {
         totals.keys.sorted().map { "≈ " + FoodCost.money(totals[$0] ?? 0, currency: $0) }.joined(separator: " · ")
+    }
+
+    var displayWholePackTotal: String {
+        wholePackTotals.keys.sorted().map { FoodCost.money(wholePackTotals[$0] ?? 0, currency: $0) }.joined(separator: " · ")
     }
 }
 
@@ -131,6 +151,13 @@ enum FoodCost {
 
         fileprivate func price(for name: String) -> IngredientPrice? {
             FoodCost.price(for: name) { key in prices[key] }
+        }
+
+        fileprivate func price(for ingredient: Ingredient) -> IngredientPrice? {
+            if let ref = ingredient.productRef, !ref.isEmpty {
+                return prices["label:\(ref)"].flatMap { $0.deletedAt == nil && $0.isValid ? $0 : nil }
+            }
+            return price(for: ingredient.name)
         }
     }
 
@@ -211,11 +238,19 @@ enum FoodCost {
         if let alias = priceAliases[key] { return match(alias) }
         return nil
     }
+    static func price(forProductRef ref: String, prices: [IngredientPrice]) -> IngredientPrice? {
+        let key = "label:\(ref)"
+        return prices.filter { $0.id == key }.max { $0.updatedAt < $1.updatedAt }
+            .flatMap { $0.deletedAt == nil && $0.isValid ? $0 : nil }
+    }
     static func ingredient(_ source: Ingredient, prices: [IngredientPrice], multiplier: Double = 1) -> IngredientCost? {
-        ingredient(source, price: price(for: source.name, prices: prices), multiplier: multiplier)
+        if let ref = source.productRef, !ref.isEmpty {
+            return ingredient(source, price: price(forProductRef: ref, prices: prices), multiplier: multiplier)
+        }
+        return ingredient(source, price: price(for: source.name, prices: prices), multiplier: multiplier)
     }
     static func ingredient(_ source: Ingredient, priceIndex: PriceIndex, multiplier: Double = 1) -> IngredientCost? {
-        ingredient(source, price: priceIndex.price(for: source.name), multiplier: multiplier)
+        ingredient(source, price: priceIndex.price(for: source), multiplier: multiplier)
     }
     private static func ingredient(_ source: Ingredient, price: IngredientPrice?, multiplier: Double) -> IngredientCost? {
         guard multiplier.isFinite, multiplier > 0, let price else { return nil }
@@ -226,22 +261,37 @@ enum FoodCost {
               let paid = pack.amount, paid.isFinite, paid > 0 else { return nil }
         var ratio: Double
         var approximate = food.aiEstimated == true || pack.aiEstimated == true || price.reference != nil ||
-            ProductNames.canonical(price.productName) != ProductNames.canonical(source.name)
-        if food.unit == pack.unit { ratio = used / paid }
-        else if let usedGrams = pricedGrams(food, name: source.name),
+            (source.productRef == nil && ProductNames.canonical(price.productName) != ProductNames.canonical(source.name))
+        var wholePacksNeeded: Int? = nil
+        var wholePacksCost: Double? = nil
+        if food.unit == pack.unit {
+            ratio = used / paid
+            let needed = used * multiplier
+            let packs = max(1, Int(ceil(needed / paid - 1e-9)))
+            wholePacksNeeded = packs
+            wholePacksCost = Double(packs) * price.packagePrice
+        }
+        else if source.productRef == nil,
+                let usedGrams = pricedGrams(food, name: source.name),
                 let paidGrams = pricedGrams(pack, name: source.name), paidGrams > 0 {
             ratio = usedGrams / paidGrams
             approximate = approximate || ProductNames.canonical(source.name) != ProductNames.canonical("Вода")
+            let packs = max(1, Int(ceil((usedGrams * multiplier) / paidGrams - 1e-9)))
+            wholePacksNeeded = packs
+            wholePacksCost = Double(packs) * price.packagePrice
         }
         else { return nil }
-        if ProductNames.canonical(price.productName) != ProductNames.canonical(source.name),
+        if source.productRef == nil,
+           ProductNames.canonical(price.productName) != ProductNames.canonical(source.name),
            let yield = cookedYield[ProductNames.normalized(source.name)] {
             ratio /= yield
         }
         let total = price.packagePrice * ratio * multiplier
         let maximum = total * max(1, (food.amountMax ?? used) / used)
         guard total.isFinite, maximum.isFinite else { return nil }
-        return IngredientCost(amount: total, maximum: maximum, currency: price.currency, approximate: approximate)
+        return IngredientCost(amount: total, maximum: maximum, currency: price.currency, approximate: approximate,
+                              wholePacksNeeded: wholePacksNeeded, wholePacksCost: wholePacksCost,
+                              packageQuantity: price.packageQuantity, packageUnit: price.packageUnit)
     }
     static func recipe(_ recipe: Recipe, prices: [IngredientPrice], servings: Double = 1) -> RecipeCost {
         self.recipe(recipe, priceIndex: PriceIndex(prices), servings: servings)

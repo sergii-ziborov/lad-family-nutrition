@@ -68,34 +68,57 @@ enum PackStrings {
 
 /// An optional cuisine: a course of its own, its recipes, their translations
 /// and photos, all in one pack. It is never selected for menus by itself.
+/// Supports optional verified `products` with schema/version gating and atomic validation.
 private struct CuisinePackContent: Decodable {
+    var schemaVersion: Int? = nil
+    var minAppVersion: String? = nil
     let course: LadCourse
     let recipes: [PrivateRecipePayload]
     var strings: [String: [String: String]]? = nil
+    var products: [LabelProduct]? = nil
 }
 
 enum CuisinePacks {
-    /// Courses and recipes of every installed cuisine. Registers their
-    /// translations as a side effect.
+    /// Courses, recipes, and optional product cards of every installed cuisine.
+    /// Registers their translations as a side effect.
     static func installed() -> (courses: [LadCourse], recipes: [Recipe]) {
+        let loaded = installedWithProducts()
+        return (loaded.courses, loaded.recipes)
+    }
+
+    static func installedWithProducts(appVersion: String = LabelProductCatalog.appVersion) -> (courses: [LadCourse], recipes: [Recipe], products: [LabelProduct]) {
         var courses: [LadCourse] = []
         var recipes: [Recipe] = []
+        var products: [LabelProduct] = []
         var strings: [String: [String: String]] = [:]
         for id in ContentPacks.installedIDs().sorted() where id != ContentPacks.coursePhotos {
             guard let url = ContentPacks.fileURL(id), let file = PackFile(url: url),
                   let data = file.file("pack.json"),
                   let pack = try? JSONDecoder().decode(CuisinePackContent.self, from: data), pack.course.id == id else { continue }
+            if let schema = pack.schemaVersion, schema > LabelProductPackPayload.currentSchemaVersion { continue }
+            if let minApp = pack.minAppVersion,
+               LabelProductPackPayload.compareVersions(appVersion, minApp) == .orderedAscending { continue }
+            // Atomic product validation: if the pack declares products and any fails validation,
+            // reject the whole pack so no half-broken recipes with missing powders are loaded.
+            if let declaredProducts = pack.products {
+                guard Set(declaredProducts.map(\.id)).count == declaredProducts.count,
+                      declaredProducts.allSatisfy(\.isValid) else { continue }
+                let productIDs = Set(declaredProducts.map(\.id))
+                let referencedIDs = Set(pack.recipes.flatMap(\.ingredients).compactMap(\.productRef))
+                guard referencedIDs.isSubset(of: productIDs.union(Set(LabelProductCatalog.bundled.map(\.id)))) else { continue }
+            }
             let converted = pack.recipes.compactMap { $0.recipe(privateAccess: false, remoteImage: false) }
             guard !converted.isEmpty, converted.count == pack.recipes.count,
                   Set(pack.course.recipeIDs).isSubset(of: Set(converted.map(\.id))) else { continue }
             courses.append(pack.course)
             recipes += converted
+            if let declaredProducts = pack.products { products += declaredProducts }
             for (language, table) in pack.strings ?? [:] {
                 strings[language, default: [:]].merge(table) { current, _ in current }
             }
         }
         PackStrings.replace(strings)
-        return (courses, recipes)
+        return (courses, recipes, products)
     }
 }
 

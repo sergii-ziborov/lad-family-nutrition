@@ -146,7 +146,7 @@ struct NutritionStatsView: View {
                 if nutrients["protein"] == nil, let protein = item.recipe.protein {
                     nutrients["protein"] = NutrientValue(amount: Double(protein), unit: "г", source: "", coverage: 1)
                 }
-                result.add(kcal: item.recipe.kcal.map(Double.init), values: nutrients,
+                result.add(kcal: item.recipe.effectiveKcal, values: nutrients,
                            isBeverage: item.recipe.isBeverage, portion: item.portion)
             }
         case .eaten:
@@ -215,7 +215,7 @@ struct NutritionStatsView: View {
     private func sources(for key: String) -> [Recipe] {
         let disliked = store.state.dislikes ?? []
         return store.visibleRecipes.filter { recipe in
-            !recipe.isBeverage && !recipe.isUnplanned && !recipe.isUnavailable &&
+            !recipe.isBeverage && !recipe.isUnplanned && !recipe.isUnavailable && !recipe.isManualOnly &&
                 store.isSelectedCourseRecipe(recipe.id) && !disliked.contains("\(member.id)|\(recipe.id)") &&
                 recipe.restrictionMatches(for: member).isEmpty && !recipe.requiresCompositionCheck(for: member) &&
                 (recipe.nutrients[key]?.amount ?? 0) > 0

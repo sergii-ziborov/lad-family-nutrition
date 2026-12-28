@@ -743,7 +743,7 @@ struct MemberEditor: View {
                                     ForEach(goals, id: \.self) { Text(L10n.text($0)) }
                                 }
                                 labeledInput("Ручной ориентир, ккал/день", text: $energyText)
-                                Text("Ручной ориентир заменяет расчёт. Снижение — 85% тарелки, набор — 115%. Это размер порции в семье, не назначение диеты.")
+                                Text("Ручной ориентир заменяет расчёт. Автоматического дефицита калорий нет; для цели «Набор» используется 115% тарелки. Это размер порции в семье, не назначение диеты.")
                                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
                             }.id(ProfileSetupDraft.Section.goal)
                         }

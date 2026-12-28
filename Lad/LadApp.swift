@@ -18,7 +18,11 @@ extension EnvironmentValues {
     @StateObject private var accessLock = AppAccessLock()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(L10n.languageKey) private var language = "system"
+    #if DEBUG
+    @State private var showsSplash = !ProcessInfo.processInfo.arguments.contains("--screenshots")
+    #else
     @State private var showsSplash = true
+    #endif
     @State private var phoneInvite: FamilyPhoneInvite?
     @State private var inviteFailed = false
     @State private var pendingInvitation: URL?
@@ -160,7 +164,7 @@ struct AppShell: View {
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal"] where args.contains("--screenshot-" + page) { return page }
+        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "ready-mixes"] where args.contains("--screenshot-" + page) { return page }
         #endif
         return nil
     }
@@ -194,7 +198,8 @@ struct AppShell: View {
             }.tabItem { Label("Дневник", systemImage: "book.closed") }.tag(0)
             NavigationStack { WeekView() }.tabItem { Label("Меню", systemImage: "calendar") }.tag(1)
             NavigationStack {
-                if let screenshotCourseID { CourseDetailView(courseID: screenshotCourseID) }
+                if screenshotPage == "ready-mixes" { ReadyMixesHubView() }
+                else if let screenshotCourseID { CourseDetailView(courseID: screenshotCourseID) }
                 else { CatalogHubView() }
             }.tabItem { Label("Каталог", systemImage: "books.vertical") }.tag(2)
             NavigationStack { ShoppingView() }.tabItem { Label("Продукты", systemImage: "refrigerator") }.tag(3)
@@ -342,7 +347,7 @@ struct TodayView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 header
-                if store.hasSelectedCourses {
+                if store.hasVisibleMenu {
                     DaySummaryCard(day: store.currentDay)
                 }
                 Button {
@@ -355,7 +360,7 @@ struct TodayView: View {
                         .foregroundStyle(Palette.sage)
                         .background(Palette.paleSage.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
                 }.buttonStyle(.plain)
-                if store.hasSelectedCourses {
+                if store.hasVisibleMenu {
                     ForEach(daySlots) { slot in
                         MealRow(slot: slot) { editingSlot = $0 }
                     }
@@ -557,12 +562,13 @@ struct MealRow: View {
     private var canLog: Bool { slot.day <= store.currentDay }
 
     var body: some View {
-        let recipe = store.recipe(slot)
-        let dishes = store.recipes(slot)
+        let dishes = store.recipes(slot, for: store.currentMember.id)
         let foodDishes = dishes.filter { !$0.isBeverage }
-        let mealKcal = dishes.reduce(0.0) { $0 + Double($1.kcal ?? 0) * store.portion(for: store.currentMember, recipe: $1, slot: slot) }
+        let recipe = foodDishes.first ?? dishes.first ?? store.recipe(slot)
+        let mealKcal = dishes.reduce(0.0) { $0 + ($1.effectiveKcal ?? 0) * store.portion(for: store.currentMember, recipe: $1, slot: slot) }
         let eaten = store.hasEaten(slot, member: store.currentMember)
         let skipped = store.isSkipped(slot)
+        let hasMemberDish = !dishes.isEmpty && !recipe.isUnplanned && !recipe.isUnavailable
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 HStack(spacing: 7) {
@@ -599,7 +605,7 @@ struct MealRow: View {
                         }
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(recipe.isUnavailable || recipe.isUnplanned)
+                }.buttonStyle(.plain).disabled(!hasMemberDish)
                     .accessibilityLabel(L10n.format("Открыть рецепт: %@", recipe.displayTitle))
                 Button {
                     diaryDraft = store.diaryDraft(for: slot)
@@ -611,7 +617,7 @@ struct MealRow: View {
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
-                .disabled(recipe.isUnplanned || recipe.isUnavailable || !canLog)
+                .disabled(!hasMemberDish || !canLog)
                 .opacity(canLog ? 1 : 0.4)
                 .accessibilityLabel(L10n.text(eaten ? "Изменить запись о съеденном" : "Отметить как съеденное"))
             }
@@ -626,9 +632,9 @@ struct MealRow: View {
 
     @ViewBuilder
     private func notes(recipe: Recipe) -> some View {
-        let outside = !recipe.isUnplanned && store.isOutsideSelectedCourses(slot.recipeID, for: slot)
+        let outside = !recipe.isUnplanned && !recipe.isManualOnly && store.isOutsideSelectedCourses(recipe.id, for: slot)
         let notice = store.mealCardNotice(for: slot)
-        let cautions = recipe.isUnplanned ? [] : store.dietCautions(slot)
+        let cautions = recipe.isUnplanned ? [] : store.dietCautions(slot, recipe: recipe)
         if outside || notice != nil || !cautions.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 DietCautionLines(cautions: cautions)
@@ -652,10 +658,15 @@ struct MealRow: View {
         if let entry = store.diaryEntry(for: slot), entry.foods.compactMap(\.recipeID) != dishes.map(\.id) {
             return L10n.format("Съел: %@", entry.foods.map(\.displayTitle).joined(separator: ", "))
         }
-        if dishes.allSatisfy({ $0.kcal != nil }) && !store.currentMember.hidesEnergyNumbers {
+        if dishes.allSatisfy({ $0.effectiveKcal != nil }) && !store.currentMember.hidesEnergyNumbers {
             parts.append(L10n.format("~%d ккал", Int(kcal.rounded())))
         }
-        if recipe.minutes > 0 { parts.append(L10n.format("%d мин", recipe.minutes)) }
+        if let ml = recipe.liquidMillilitresPerServing, ml > 0 {
+            parts.append(L10n.format("%d мл", Int(ml.rounded())))
+        } else if recipe.minutes > 0 {
+            parts.append(L10n.format("%d мин", recipe.minutes))
+        }
+        if recipe.isFixedPortion { parts.append(L10n.text("фикс. порция")) }
         var line = parts.joined(separator: " · ")
         let extras = foodDishes.dropFirst().map { L10n.text($0.title) } +
             dishes.filter(\.isBeverage).map { L10n.text($0.title) }
@@ -678,9 +689,10 @@ struct MealPlanMenu: View {
 
     var body: some View {
         let recipe = store.recipe(slot)
+        let memberHasDish = !store.recipes(slot, for: store.currentMember.id).isEmpty
         let skipped = store.isSkipped(slot)
         Menu {
-            if slot.day <= store.currentDay && !recipe.isUnplanned && slot.memberIDs.contains(store.currentMember.id) {
+            if slot.day <= store.currentDay && memberHasDish && slot.memberIDs.contains(store.currentMember.id) {
                 Button(action: onPortion) { Label(L10n.text("Порция или другое блюдо"), systemImage: "fork.knife") }
             }
             if canChange && !skipped {
@@ -694,7 +706,7 @@ struct MealPlanMenu: View {
                     }
                 }
             }
-            if store.hasSelectedCourses && !recipe.isUnplanned {
+            if store.hasVisibleMenu && slot.hasAnyPlannedDish {
                 Button(action: onDrinks) { Label(L10n.text("Напитки"), systemImage: "cup.and.saucer") }
             }
             if canChange && !slot.memberIDs.isEmpty {

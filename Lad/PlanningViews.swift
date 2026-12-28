@@ -35,12 +35,12 @@ struct WeekView: View {
                             .background(Palette.paleSage, in: Circle())
                     }.accessibilityLabel(L10n.text("Ещё"))
                 }
-                if store.hasSelectedCourses {
+                if store.hasVisibleMenu {
                 DayPicker()
                 VStack(alignment: .leading, spacing: 9) {
                     let portions = store.dayRecipes(for: store.currentMember, day: store.selectedDay)
                     let dayRecipes = portions.map(\.recipe)
-                    let energy = Int(portions.reduce(0.0) { $0 + Double($1.recipe.kcal ?? 0) * $1.portion }.rounded())
+                    let energy = Int(portions.reduce(0.0) { $0 + ($1.recipe.effectiveKcal ?? 0) * $1.portion }.rounded())
                     let protein = Int(portions.reduce(0.0) {
                         $0 + ($1.recipe.nutrients["protein"]?.amount ?? Double($1.recipe.protein ?? 0)) * $1.portion
                     }.rounded())
@@ -49,9 +49,9 @@ struct WeekView: View {
                     } label: {
                         Text(dayRecipes.isEmpty ? L10n.format("В этот день %@ не участвует в плане", store.currentMember.name) :
                              store.currentMember.hidesEnergyNumbers ? L10n.format("План для %@", store.currentMember.name) :
-                             dayRecipes.allSatisfy { $0.kcal != nil && ($0.nutrients["protein"] != nil || $0.protein != nil) } ?
+                             dayRecipes.allSatisfy { $0.effectiveKcal != nil && ($0.nutrients["protein"] != nil || $0.protein != nil) } ?
                              L10n.format("План для %@: ~%d ккал · белок ~%d г", store.currentMember.name, energy, protein) :
-                             dayRecipes.allSatisfy { $0.kcal != nil } ?
+                             dayRecipes.allSatisfy { $0.effectiveKcal != nil } ?
                              L10n.format("План для %@: ~%d ккал", store.currentMember.name, energy) :
                              L10n.format("План для %@", store.currentMember.name))
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -81,6 +81,8 @@ struct WeekView: View {
                                          onPortion: { diaryDraft = store.diaryDraft(for: slot) },
                                          onDrinks: { drinksSlot = slot })
                         }.padding(.bottom, 6)
+                        let hasAssignedExtras = !(slot.extraRecipeIDs ?? []).isEmpty
+                        if !recipe.isUnplanned || !hasAssignedExtras {
                         NavigationLink { RecipeDetailView(recipe: recipe, slot: slot) } label: {
                             HStack(spacing: 14) {
                                 RecipePicture(recipe: recipe, thumbnail: true).frame(width: 64, height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
@@ -90,7 +92,14 @@ struct WeekView: View {
                                     Text(weekSubtitle(slot: slot, recipe: recipe))
                                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                                         .multilineTextAlignment(.leading)
-                                    if !recipe.isUnplanned && store.isOutsideSelectedCourses(slot.recipeID, for: slot) {
+                                    if !recipe.isUnplanned, slot.dishAssignments != nil {
+                                        let eaters = store.participants(for: recipe.id, in: slot).map(\.name)
+                                        if !eaters.isEmpty {
+                                            Text(eaters.joined(separator: ", "))
+                                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sage)
+                                        }
+                                    }
+                                    if !recipe.isUnplanned && !recipe.isManualOnly && store.isOutsideSelectedCourses(slot.recipeID, for: slot) {
                                         Text("Вне выбранных курсов")
                                             .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.terracotta)
                                     }
@@ -105,23 +114,68 @@ struct WeekView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityLabel(L10n.format("Открыть рецепт: %@", recipe.displayTitle))
+                        }
                         ForEach(slot.extraRecipeIDs ?? [], id: \.self) { extraID in
                             if let extra = store.allRecipes.first(where: { $0.id == extraID }) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.sage)
-                                    NavigationLink { RecipeDetailView(recipe: extra, slot: slot) } label: {
-                                        Text(L10n.text(extra.title)).font(.system(size: 13, weight: .medium))
-                                            .multilineTextAlignment(.leading)
-                                    }
-                                    Spacer()
-                                    if slot.day >= store.currentDay && !store.state.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") }) {
-                                        Button { store.removeExtraDish(extraID, from: slot) } label: {
-                                            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
-                                                .foregroundStyle(Palette.muted).frame(width: 30, height: 26)
-                                                .accessibilityLabel(L10n.text("Убрать дополнительное блюдо"))
+                                let isAssignedPersonal = slot.dishAssignments?[extraID] != nil || extra.isFixedPortion
+                                if isAssignedPersonal {
+                                    let assignedMembers = store.participants(for: extraID, in: slot)
+                                    HStack(spacing: 12) {
+                                        NavigationLink { RecipeDetailView(recipe: extra, slot: slot) } label: {
+                                            HStack(spacing: 12) {
+                                                RecipePicture(recipe: extra, thumbnail: true)
+                                                    .frame(width: 48, height: 48).clipped().clipShape(RoundedRectangle(cornerRadius: 11))
+                                                VStack(alignment: .leading, spacing: 3) {
+                                                    Text(extra.displayTitle)
+                                                        .font(.system(size: 15, weight: .semibold, design: .serif))
+                                                        .foregroundStyle(Palette.ink)
+                                                        .multilineTextAlignment(.leading)
+                                                    HStack(spacing: 6) {
+                                                        if !assignedMembers.isEmpty {
+                                                            Text(assignedMembers.map(\.name).joined(separator: ", "))
+                                                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sage)
+                                                        }
+                                                        if !store.currentMember.hidesEnergyNumbers, let kcal = extra.effectiveKcal {
+                                                            Text(L10n.format("· ~%d ккал", Int(kcal.rounded())))
+                                                                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                                                        }
+                                                        if extra.isFixedPortion {
+                                                            Text(L10n.text("· фикс. порция"))
+                                                                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(minLength: 0)
+                                            }.contentShape(Rectangle())
                                         }.buttonStyle(.plain)
+                                        if slot.day >= store.currentDay && !store.state.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") }) {
+                                            Button { store.removeExtraDish(extraID, from: slot) } label: {
+                                                Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(Palette.muted).frame(width: 30, height: 30)
+                                                    .accessibilityLabel(L10n.text("Убрать дополнительное блюдо"))
+                                            }.buttonStyle(.plain)
+                                        }
                                     }
-                                }.foregroundStyle(Palette.ink).padding(.top, 8).padding(.leading, 78)
+                                    .padding(10)
+                                    .background(Palette.paleSage.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
+                                    .padding(.top, recipe.isUnplanned ? 0 : 10)
+                                } else {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.sage)
+                                        NavigationLink { RecipeDetailView(recipe: extra, slot: slot) } label: {
+                                            Text(L10n.text(extra.title)).font(.system(size: 13, weight: .medium))
+                                                .multilineTextAlignment(.leading)
+                                        }
+                                        Spacer()
+                                        if slot.day >= store.currentDay && !store.state.eatenIDs.contains(where: { $0.hasPrefix("\(slot.id)-") }) {
+                                            Button { store.removeExtraDish(extraID, from: slot) } label: {
+                                                Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(Palette.muted).frame(width: 30, height: 26)
+                                                    .accessibilityLabel(L10n.text("Убрать дополнительное блюдо"))
+                                            }.buttonStyle(.plain)
+                                        }
+                                    }.foregroundStyle(Palette.ink).padding(.top, 8).padding(.leading, 78)
+                                }
                             }
                         }
                         if store.state.members.count > 1 {
@@ -144,7 +198,7 @@ struct WeekView: View {
                             Label(issue, systemImage: "exclamationmark.triangle.fill")
                                 .font(.system(size: 11)).foregroundStyle(Palette.terracotta).padding(.top, 9)
                         }
-                        if !recipe.isUnplanned {
+                        if slot.hasAnyPlannedDish {
                             DietCautionLines(cautions: store.dietCautions(slot)).padding(.top, 6)
                         }
                     }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 22))
@@ -224,8 +278,8 @@ struct DayNutrientSummary: View {
         store.mealKinds(on: day, forMember: store.currentMember.id).compactMap { kind in
             let slot = store.slot(day, kind)
             guard slot.memberIDs.contains(store.currentMember.id), !store.isSkipped(slot) else { return nil }
-            let kcal = store.recipes(slot).filter { !$0.isUnplanned && !$0.isUnavailable }.reduce(0.0) { sum, recipe in
-                sum + Double(recipe.kcal ?? 0) * store.portion(for: store.currentMember, recipe: recipe, slot: slot)
+            let kcal = store.recipes(slot, for: store.currentMember.id).filter { !$0.isUnplanned && !$0.isUnavailable }.reduce(0.0) { sum, recipe in
+                sum + (recipe.effectiveKcal ?? 0) * store.portion(for: store.currentMember, recipe: recipe, slot: slot)
             }
             guard kcal > 0 else { return nil }
             return (kind, Int(kcal.rounded()))
@@ -233,7 +287,7 @@ struct DayNutrientSummary: View {
     }
     private var gapTargets: WeightGap.Targets? { WeightGap.targets(for: store.currentMember) }
     private var consumedEnergy: Double {
-        portions.reduce(0) { $0 + Double($1.recipe.kcal ?? 0) * $1.portion }
+        portions.reduce(0) { $0 + ($1.recipe.effectiveKcal ?? 0) * $1.portion }
     }
     private func missingText(_ missing: Double, unit: String) -> String? {
         guard missing >= 0.5 else { return nil }
@@ -502,7 +556,7 @@ struct RecipesView: View {
         let inCourses = Set(store.courses.flatMap(\.recipeIDs))
         return store.visibleRecipes.filter { recipe in
             guard !recipe.isBeverage,
-                  (!combined || inCourses.contains(recipe.id) ||
+                  (!combined || inCourses.contains(recipe.id) || recipe.isManualOnly ||
                    (filter == "Перекус" && store.offersPreLunchSnack && recipe.mealKinds == [3])),
                   (query.isEmpty || recipe.title.localizedCaseInsensitiveContains(query) ||
                    recipe.displayTitle.localizedCaseInsensitiveContains(query)) else { return false }
@@ -597,11 +651,13 @@ struct RecipeDetailView: View {
     @State private var showCooking = false
     @State private var showDishShopping = false
     @State private var showReady = false
+    @State private var showRepeatBreakfast = false
+    @State private var showQuickShakeLog = false
     @State private var justCooked = false
     @State private var showAllNutrients = false
     private var plannedPortions: Double? {
         guard let slot else { return nil }
-        let total = store.participating(slot).reduce(0) { $0 + store.portion(for: $1, recipe: recipe, slot: slot) }
+        let total = store.participants(for: recipe.id, in: slot).reduce(0) { $0 + store.portion(for: $1, recipe: recipe, slot: slot) }
         return total > 0 ? total : nil
     }
     private var availableNutrients: Set<String> { Set(NutrientGuide.displayOrder.filter { nutrientValue($0) != nil }) }
@@ -633,6 +689,22 @@ struct RecipeDetailView: View {
                 }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sage)
                 Label(L10n.format("%d мин", recipe.minutes), systemImage: "clock")
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                if recipe.isFixedPortion || recipe.isManualOnly {
+                    HStack(spacing: 8) {
+                        if recipe.mealKinds.contains(0) {
+                            MenuActionButton(title: "Повторить на дни", icon: "calendar.badge.plus", prominence: .primary) {
+                                showRepeatBreakfast = true
+                            }
+                        }
+                        MenuActionButton(title: "Приготовил / выпил", icon: "checkmark.circle", prominence: .secondary) {
+                            showQuickShakeLog = true
+                        }
+                    }
+                    if let provenance = recipe.provenanceLabel {
+                        Label(provenance, systemImage: "tag")
+                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    }
+                }
                 if let slot, let issue = store.incompatibility(slot) {
                     Label(issue, systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.terracotta)
@@ -767,6 +839,12 @@ struct RecipeDetailView: View {
                 ReadyDishSheet(recipe: recipe, slot: slot, justCooked: justCooked,
                                portions: justCooked ? portions : max(1, planned ?? 1))
             }
+            .sheet(isPresented: $showRepeatBreakfast) {
+                RepeatBreakfastSheet(recipe: recipe)
+            }
+            .sheet(isPresented: $showQuickShakeLog) {
+                QuickShakeLogSheet(recipe: recipe, slot: slot)
+            }
             .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
             .onAppear {
                 #if DEBUG
@@ -790,7 +868,19 @@ struct RecipeDetailView: View {
     private func nutritionSection(portions: Double, servingsLabel: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading(title: "Нутриенты", trailing: servingsLabel)
-            detailMetric("КАЛОРИИ ВСЕГО", recipe.kcal.map { L10n.format("~%d ккал", Int((Double($0) * portions).rounded())) } ?? L10n.text("нет данных"))
+            detailMetric("КАЛОРИИ ВСЕГО", recipe.effectiveKcal.map { L10n.format("~%d ккал", Int(($0 * portions).rounded())) } ?? L10n.text("нет данных"))
+            if let ml = recipe.liquidMillilitresPerServing, ml > 0 {
+                Label(L10n.format("Учтено жидкости: %d мл", Int((ml * portions).rounded())), systemImage: "drop")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sage)
+            }
+            if let outMl = recipe.outputVolumeMl, outMl > 0, let kcal = recipe.effectiveKcal {
+                Text(L10n.format("По измеренному выходу (%d мл): ~%d ккал / 100 мл", Int(outMl.rounded()), Int((kcal * 100 / outMl).rounded())))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            }
+            if let outG = recipe.outputWeightGrams, outG > 0, let kcal = recipe.effectiveKcal {
+                Text(L10n.format("По измеренному весу (%d г): ~%d ккал / 100 г", Int(outG.rounded()), Int((kcal * 100 / outG).rounded())))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            }
             ForEach(NutrientGuide.visibleKeys(available: availableNutrients, expanded: showAllNutrients), id: \.self) { key in
                 if let value = nutrientValue(key) {
                     HStack {
@@ -816,33 +906,44 @@ struct RecipeDetailView: View {
             if recipe.nutrients.isEmpty {
                 Text("Данные по витаминам и минералам пока отсутствуют.")
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            } else if recipe.nutrientCompleteness.values.contains(false) {
+                Text(L10n.text("Часть витаминов и минералов не указана на этикетке — неизвестное не считается нулём."))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
         }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
             .background(.white, in: RoundedRectangle(cornerRadius: 18))
     }
     @ViewBuilder private var participantSection: some View {
         if let slot {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Одна кухня — разные порции").font(.system(size: 16, weight: .semibold))
-                ForEach(store.participating(slot)) { member in
-                    let factor = store.portion(for: member, recipe: recipe, slot: slot)
-                    let amount = factor.formatted(.number.precision(.fractionLength(0...1)))
-                    HStack {
-                        Text(member.name).font(.system(size: 14))
-                        Spacer()
-                        Text(member.hidesEnergyNumbers ? L10n.format("%@ порц.", amount) :
-                             recipe.kcal.map { L10n.format("%@ порц. · ~%d ккал", amount, Int((Double($0) * factor).rounded())) } ??
-                             L10n.format("%@ порц. · ккал неизвестны", amount))
-                            .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.sage)
+            let eaters = store.participants(for: recipe.id, in: slot)
+            if !eaters.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(recipe.isFixedPortion ? L10n.text("Фиксированная порция") : L10n.text("Одна кухня — разные порции"))
+                        .font(.system(size: 16, weight: .semibold))
+                    ForEach(eaters) { member in
+                        let factor = store.portion(for: member, recipe: recipe, slot: slot)
+                        let amount = factor.formatted(.number.precision(.fractionLength(0...1)))
+                        HStack {
+                            Text(member.name).font(.system(size: 14))
+                            Spacer()
+                            Text(member.hidesEnergyNumbers ? L10n.format("%@ порц.", amount) :
+                                 recipe.effectiveKcal.map { L10n.format("%@ порц. · ~%d ккал", amount, Int(($0 * factor).rounded())) } ??
+                                 L10n.format("%@ порц. · ккал неизвестны", amount))
+                                .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.sage)
+                        }
                     }
-                }
-                Text("Порция следует за возрастом и целью каждого. Под лёгкое меню она растёт не больше чем на четверть, остальное дадут перекус или фрукты. Ручной размер задаётся в профиле.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }.padding(18).background(Palette.paleSage.opacity(0.65), in: RoundedRectangle(cornerRadius: 19))
-            Button("Предложить другое") {
-                store.proposeNotToday(slot)
-            }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.terracotta)
+                    Text(recipe.isFixedPortion
+                         ? L10n.text("Порция зафиксирована по вашим граммам и мл и не масштабируется автоматически по весу или цели.")
+                         : L10n.text("Порция следует за возрастом и целью каждого. Под лёгкое меню она растёт не больше чем на четверть, остальное дадут перекус или фрукты. Ручной размер задаётся в профиле."))
+                        .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }.padding(18).background(Palette.paleSage.opacity(0.65), in: RoundedRectangle(cornerRadius: 19))
+            }
+            if !recipe.isManualOnly {
+                Button("Предложить другое") {
+                    store.proposeNotToday(slot)
+                }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.terracotta)
+            }
         }
     }
     private func nutrientValue(_ key: String) -> NutrientValue? {

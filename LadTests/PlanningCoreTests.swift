@@ -1004,11 +1004,11 @@ final class PlanningCoreTests: XCTestCase {
             PersonalPortions.multiplier(member: member, recipe: food, day: day, slots: day0 ?? slots,
                                         byID: recipes ?? byID, skippedIDs: [])
         }
-        XCTAssertEqual(share(maria), 0.85 * 1.25, accuracy: 0.0001)
+        XCTAssertEqual(share(maria), 1.0 * 1.25, accuracy: 0.0001)
         XCTAssertEqual(share(sergey), 1.25, accuracy: 0.0001)
         XCTAssertEqual(share(ester), 1.0, accuracy: 0.0001)
         XCTAssertEqual(share(beatrice), 0.65 * 1.25, accuracy: 0.0001)
-        XCTAssertEqual(people.map { share($0) }.reduce(0, +), 4.125, accuracy: 0.0001, "about four servings for the family, not eight")
+        XCTAssertEqual(people.map { share($0) }.reduce(0, +), 4.3125, accuracy: 0.0001, "about four servings for the family, not eight")
         XCTAssertEqual(share(beatrice) / share(sergey), 0.65, accuracy: 0.0001)
         XCTAssertNil(PersonalPortions.profileDailyEnergy(beatrice), "an age-based plate does not establish a calorie target")
         // A hearty menu still shrinks the plate to the day's energy.
@@ -1222,7 +1222,7 @@ final class PlanningCoreTests: XCTestCase {
         var slots = portionDay(food)
         slots.append(MealSlot(id: "0-3", day: 0, kind: 3, recipeID: snack.id, memberIDs: [member.id]))
         let recipes = [food, snack]
-        let target = 2021 * 0.85
+        let target = 2021.0
         XCTAssertEqual(try XCTUnwrap(PersonalPortions.energyTarget(member)), target, accuracy: 0.01)
         XCTAssertEqual(NutrientNorms.energy(for: member), PersonalPortions.energyTarget(member))
         XCTAssertEqual(try XCTUnwrap(WeightGap.targets(for: member)).energy, target, accuracy: 0.01)
@@ -1255,7 +1255,7 @@ final class PlanningCoreTests: XCTestCase {
         store.state.slots = chosen.enumerated().map { kind, recipe in
             MealSlot(id: "0-\(kind)", day: 0, kind: kind, recipeID: recipe.id, memberIDs: [first.id, second.id])
         }
-        XCTAssertEqual(try XCTUnwrap(NutrientNorms.energy(for: first)), 2397.697, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(NutrientNorms.energy(for: first)), 2820.82, accuracy: 0.01)
         XCTAssertEqual(try XCTUnwrap(NutrientNorms.energy(for: second)), 3404.4, accuracy: 0.01)
         XCTAssertEqual(PersonalPortions.profileShare(second), 1.6)
         let firstPlan = try XCTUnwrap(store.plannedDayEnergy(for: first, day: 0))
@@ -3887,14 +3887,14 @@ extension PlanningCoreTests {
         let sergey = person("Сергей", age: 39, goal: "Без цели по весу")
         let ester = person("Естер", age: 10, goal: "Без цели по весу")
         let beatrice = person("Беатрис", age: 5, goal: "Без цели по весу")
-        XCTAssertEqual(PersonalPortions.profileShare(maria), 0.85, accuracy: 0.0001)
+        XCTAssertEqual(PersonalPortions.profileShare(maria), 1.0, accuracy: 0.0001)
         XCTAssertEqual(PersonalPortions.profileShare(sergey), 1, accuracy: 0.0001)
         XCTAssertEqual(PersonalPortions.profileShare(ester), 0.80, accuracy: 0.0001)
         XCTAssertEqual(PersonalPortions.profileShare(beatrice), 0.65, accuracy: 0.0001)
-        XCTAssertEqual(PersonalPortions.percent(PersonalPortions.profileShare(maria)), 85)
+        XCTAssertEqual(PersonalPortions.percent(PersonalPortions.profileShare(maria)), 100)
         XCTAssertEqual(PersonalPortions.percent(PersonalPortions.profileShare(beatrice)), 65)
         let food = portionMeal(kcal: 450)
-        XCTAssertEqual(PersonalPortions.multiplier(member: maria, recipe: food, day: 0, slots: [], recipes: [food], skippedIDs: []), 0.85, accuracy: 0.0001)
+        XCTAssertEqual(PersonalPortions.multiplier(member: maria, recipe: food, day: 0, slots: [], recipes: [food], skippedIDs: []), 1.0, accuracy: 0.0001)
         XCTAssertEqual(PersonalPortions.multiplier(member: beatrice, recipe: food, day: 0, slots: [], recipes: [food], skippedIDs: []), 0.65, accuracy: 0.0001)
         let wine = try XCTUnwrap(CourseBeverages.all.first { $0.id == "course-drink-red-wine" })
         XCTAssertEqual(PersonalPortions.multiplier(member: beatrice, recipe: wine, day: 0, slots: [], recipes: [wine], skippedIDs: []), 1)
@@ -3958,10 +3958,10 @@ extension PlanningCoreTests {
         var reducing = portionProfile()
         reducing.goal = "Снижение"
         let fitted = try XCTUnwrap(PersonalPortions.foodMultiplier(member: reducing, day: 0, slots: portionDay(food), recipes: [food], skippedIDs: []))
-        XCTAssertEqual(fitted, 2021 * 0.85 / 1350, accuracy: 0.0001)
+        XCTAssertEqual(fitted, 2021.0 / 1350, accuracy: 0.0001)
         XCTAssertEqual(PersonalPortions.multiplier(member: reducing, recipe: food, day: 0, slots: portionDay(food), recipes: [food], skippedIDs: []),
                        min(fitted, PersonalPortions.menuCeiling(reducing)), accuracy: 0.0001)
-        XCTAssertEqual(try XCTUnwrap(PersonalPortions.energyTarget(reducing)), 2021 * 0.85, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(PersonalPortions.energyTarget(reducing)), 2021.0, accuracy: 0.01)
         var incomplete = portionDay(food)
         incomplete.removeLast()
         XCTAssertNil(PersonalPortions.foodMultiplier(member: reducing, day: 0, slots: incomplete, recipes: [food], skippedIDs: []))

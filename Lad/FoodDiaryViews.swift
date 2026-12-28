@@ -185,6 +185,10 @@ struct DiaryEntryEditor: View {
                                 Text(food.kcal.map { L10n.format("На эту порцию: %.0f ккал", $0) } ?? L10n.text("Калорийность не указана"))
                                     .font(.caption).foregroundStyle(Palette.sage)
                             }
+                            if let ml = food.liquidMillilitresPerServing, ml > 0 {
+                                Text(L10n.format("Учтено жидкости: %d мл", Int((ml * food.servings).rounded())))
+                                    .font(.caption).foregroundStyle(Palette.muted)
+                            }
                             if food.preparation.reheated {
                                 Text("Потери витаминов при повторном разогреве учтены там, где есть коэффициенты USDA. Для разных приборов используется одна модель.")
                                     .font(.caption).foregroundStyle(Palette.muted)
@@ -352,7 +356,8 @@ struct DiaryEntryEditor: View {
     private func addRecipe(_ recipe: Recipe) {
         let person = store.state.members.first { $0.id == entry.memberID }
         let portion: Double
-        if let person, let slot = plannedSlot { portion = store.portion(for: person, recipe: recipe, slot: slot) }
+        if recipe.isFixedPortion { portion = 1 }
+        else if let person, let slot = plannedSlot { portion = store.portion(for: person, recipe: recipe, slot: slot) }
         else { portion = person?.portion ?? 1 }
         entry.foods.append(DiaryFood(recipe: recipe, servings: portion))
     }
@@ -664,6 +669,14 @@ struct FoodDiaryReport: View {
                                 Text(food.displayTitle).font(.system(size: 15, weight: .medium))
                                 Text(L10n.format("%.2f базовой порции · %@", food.servings, L10n.text(food.preparation.label)))
                                     .font(.caption).foregroundStyle(Palette.muted)
+                                if let ml = food.liquidMillilitresPerServing, ml > 0 {
+                                    Text(L10n.format("Учтено жидкости: %d мл", Int((ml * food.servings).rounded())))
+                                        .font(.caption).foregroundStyle(Palette.sage)
+                                }
+                                if let components = food.components, !components.isEmpty {
+                                    Text(components.map { "\($0.name) \($0.amount.formatted(.number.precision(.fractionLength(0...1)))) \(L10n.text($0.unit))" }.joined(separator: " + "))
+                                        .font(.caption2).foregroundStyle(Palette.muted)
+                                }
                                 if let weight = food.actualWeightGrams { Text(L10n.format("Фактический вес: %.0f г", weight)).font(.caption).foregroundStyle(Palette.muted) }
                             }
                         }
@@ -704,11 +717,12 @@ struct FoodDiaryReport: View {
             if unknown > 0 { Text(L10n.format("Без калорийности: %d. Итог неполный.", unknown)).font(.caption).foregroundStyle(Palette.muted) }
             let available = Set(foods.flatMap { $0.nutrients.keys })
             ForEach(NutrientGuide.visibleKeys(available: available, expanded: showNutrients), id: \.self) { key in
-                let total = DiaryCore.total(entries, key: key)
+                let total = DiaryCore.detailedTotal(entries, key: key)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack { Text(NutrientGuide.name(key)); Spacer(); Text("\(total.amount.formatted(.number.precision(.fractionLength(0...1)))) \(L10n.text(total.unit))").foregroundStyle(Palette.sage) }.font(.system(size: 14, weight: .medium))
                     NutrientRoleLine(key: key)
-                    if total.unknown > 0 { Text(L10n.format("Нет данных у %d позиций", total.unknown)).font(.caption2).foregroundStyle(Palette.muted) }
+                    if total.partial > 0 { Text(L10n.format("Частичные данные у %d позиций", total.partial)).font(.caption2).foregroundStyle(Palette.terracotta) }
+                    if total.missing > 0 { Text(L10n.format("Нет данных у %d позиций", total.missing)).font(.caption2).foregroundStyle(Palette.muted) }
                 }
             }
             if !available.subtracting(NutrientGuide.primaryKeys).isEmpty {

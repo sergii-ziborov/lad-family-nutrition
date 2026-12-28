@@ -137,13 +137,13 @@ enum PersonalPortions {
         member.automaticPortions == false
     }
 
-    /// Household plate scale for an adult goal. 15% either way, and only when
-    /// the person did not type their own daily calories. Not a prescribed diet.
+    /// Household plate scale for an adult goal. Ladlekin does not assign an
+    /// automatic calorie deficit for weight loss; weight gain uses 115% when no
+    /// manual daily calorie guide is typed. Not a prescribed diet.
     static func goalScale(_ member: FamilyMember) -> Double {
         guard (member.ageYears ?? 0) >= 18 else { return 1 }
         if manualEnergyTarget(member) != nil { return 1 }
         switch member.goal {
-        case "Снижение": return 0.85
         case "Набор": return 1.15
         default: return 1
         }
@@ -226,20 +226,28 @@ enum PersonalPortions {
         guard mainMeals.count == 3, Set(mainMeals.map(\.kind)) == Set(0..<3),
               meals.filter({ $0.kind == 3 }).count <= 1 else { return nil }
         var foodEnergy = 0.0
-        var drinkEnergy = 0.0
+        var fixedEnergyTotal = 0.0
         for meal in meals {
-            guard let main = byID[meal.recipeID], !main.isBeverage else { return nil }
-            for id in meal.allRecipeIDs {
+            let assignedIDs = MealSlotResolver.recipeIDs(for: member.id, in: meal)
+            guard !assignedIDs.isEmpty else { return nil }
+            if meal.recipeID != Recipe.unplanned.id, assignedIDs.contains(meal.recipeID),
+               let main = byID[meal.recipeID], main.isBeverage { return nil }
+            for id in assignedIDs {
                 guard let dish = byID[id], !dish.isUnplanned, !dish.isUnavailable,
-                      let kcal = dish.kcal, kcal >= 0 else { return nil }
-                if dish.isBeverage || meal.kind == 3 { drinkEnergy += Double(kcal) * member.portion }
-                else { foodEnergy += Double(kcal) }
+                      let kcal = dish.effectiveKcal, kcal >= 0 else { return nil }
+                if let fixedServings = MealSlotResolver.explicitFixedServings(for: member.id, recipe: dish, in: meal) {
+                    fixedEnergyTotal += kcal * fixedServings
+                } else if dish.isBeverage || meal.kind == 3 {
+                    fixedEnergyTotal += kcal * member.portion
+                } else {
+                    foodEnergy += kcal
+                }
             }
         }
-        guard foodEnergy > 0, target > drinkEnergy else { return nil }
+        guard foodEnergy > 0, target > fixedEnergyTotal else { return nil }
         // Guard against extreme scaling of an unsuitable menu; callers expose
         // the remaining energy difference. This is a UI limit, not a DRI norm.
-        return min(3, max(0.5, (target - drinkEnergy) / foodEnergy))
+        return min(3, max(0.5, (target - fixedEnergyTotal) / foodEnergy))
     }
 
     static func multiplier(member: FamilyMember, recipe: Recipe, day: Int, slots: [MealSlot],
@@ -249,6 +257,7 @@ enum PersonalPortions {
 
     static func multiplier(member: FamilyMember, recipe: Recipe, day: Int, slots: [MealSlot],
                            byID: [String: Recipe], skippedIDs: Set<String>) -> Double {
+        if recipe.isFixedPortion { return 1.0 }
         // Drink and optional snack doses stay at their chosen serving size.
         guard !recipe.isBeverage, !recipe.mealKinds.contains(3) else { return member.portion }
         return foodShare(member: member, day: day, slots: slots, byID: byID, skippedIDs: skippedIDs)
@@ -302,7 +311,8 @@ enum PersonalPortions {
         // Infants are outside the age bands; keep their stored slider.
         if let age = member.ageYears, age < 2 { return nil }
         let need = profileDailyEnergy(member) ?? profileShare(member) * referenceEnergy
-        let menu = householdMenuEnergy(day: day, slots: slots, byID: byID, skippedIDs: skippedIDs) ?? {
+        let menu = scalableMenuEnergy(member: member, day: day, slots: slots, byID: byID, skippedIDs: skippedIDs) ??
+            householdMenuEnergy(day: day, slots: slots, byID: byID, skippedIDs: skippedIDs) ?? {
             let days = Set(slots.map(\.day)).sorted()
             let complete = days.compactMap { householdMenuEnergy(day: $0, slots: slots, byID: byID, skippedIDs: skippedIDs) }
             return complete.isEmpty ? nil : complete.reduce(0, +) / Double(complete.count)
@@ -313,6 +323,29 @@ enum PersonalPortions {
         // A hearty menu shrinks the plate; a light one stretches it only up to
         // the ceiling. Callers show what is left of the day.
         return min(menuCeiling(member), max(0.4, (need - fixed) / menu))
+    }
+
+    /// Scalable (non-fixed) food energy for `member` on `day` when slots carry
+    /// per-dish assignments. Nil when no per-dish assignment applies to `member`
+    /// on this day, falling back to `householdMenuEnergy`.
+    private static func scalableMenuEnergy(member: FamilyMember, day: Int, slots: [MealSlot],
+                                           byID: [String: Recipe], skippedIDs: Set<String>) -> Double? {
+        let mains = slots.filter { $0.day == day && $0.kind != 3 }
+        guard mains.contains(where: { $0.dishAssignments != nil }) else { return nil }
+        guard Set(mains.map(\.kind)) == Set(0..<3),
+              !mains.contains(where: { skippedIDs.contains($0.id) || !$0.memberIDs.contains(member.id) }) else { return nil }
+        var total = 0.0
+        for meal in mains {
+            let assignedIDs = MealSlotResolver.recipeIDs(for: member.id, in: meal)
+            guard !assignedIDs.isEmpty else { return nil }
+            for id in assignedIDs {
+                guard let dish = byID[id], !dish.isUnplanned, !dish.isUnavailable else { return nil }
+                if dish.isBeverage || MealSlotResolver.explicitFixedServings(for: member.id, recipe: dish, in: meal) != nil { continue }
+                guard let kcal = dish.effectiveKcal, kcal >= 0 else { return nil }
+                total += kcal
+            }
+        }
+        return total > 0 ? total : nil
     }
 
     /// Food energy of one serving of each planned breakfast, lunch and dinner
@@ -327,24 +360,29 @@ enum PersonalPortions {
         for meal in mains {
             guard let main = byID[meal.recipeID], !main.isBeverage, !main.isUnplanned, !main.isUnavailable else { return nil }
             for id in meal.allRecipeIDs {
+                if meal.dishAssignments != nil, id != meal.recipeID, byID[id]?.isFixedPortion == true { continue }
                 guard let dish = byID[id], !dish.isUnplanned, !dish.isUnavailable else { return nil }
                 if dish.isBeverage { continue }
-                guard let kcal = dish.kcal, kcal >= 0 else { return nil }
-                total += Double(kcal)
+                guard let kcal = dish.effectiveKcal, kcal >= 0 else { return nil }
+                total += kcal
             }
         }
         return total > 0 ? total : nil
     }
 
-    /// Drinks and the optional snack keep their fixed size; their energy is
-    /// taken out of the day before the food plate is sized.
+    /// Drinks, optional snacks, and fixed-portion dishes keep their chosen size;
+    /// their energy is taken out of the day before the scalable food plate is sized.
     static func fixedEnergy(member: FamilyMember, day: Int, slots: [MealSlot], byID: [String: Recipe],
                             skippedIDs: Set<String>) -> Double {
         var total = 0.0
         for meal in slots where meal.day == day && meal.memberIDs.contains(member.id) && !skippedIDs.contains(meal.id) {
-            for id in meal.allRecipeIDs {
-                guard let dish = byID[id], let kcal = dish.kcal, dish.isBeverage || meal.kind == 3 else { continue }
-                total += Double(kcal) * member.portion
+            for id in MealSlotResolver.recipeIDs(for: member.id, in: meal) {
+                guard let dish = byID[id], let kcal = dish.effectiveKcal else { continue }
+                if let fixedServings = MealSlotResolver.explicitFixedServings(for: member.id, recipe: dish, in: meal) {
+                    total += kcal * fixedServings
+                } else if dish.isBeverage || meal.kind == 3 {
+                    total += kcal * member.portion
+                }
             }
         }
         return total
@@ -456,6 +494,7 @@ struct ShoppingNeed: Identifiable {
     let amountUnknown: Bool
     let aiEstimated: Bool
     let sourceSlots: [String]
+    var productRef: String? = nil
 
     var missing: Double { max(0, required - available) }
 }
@@ -486,6 +525,7 @@ struct ResolvedIngredient: Identifiable {
     let allocated: Double
     let uncertain: Bool
     let aiEstimated: Bool
+    var productRef: String? = nil
 
     var shortage: Double? { required.map { max(0, $0 - allocated) } }
     var isReady: Bool { required != nil && (shortage ?? 0) < 0.001 && !uncertain }
@@ -538,7 +578,7 @@ struct PlanRequirements {
         return totals.values.map { item in
             ShoppingNeed(id: item.line.id, name: item.line.name, unit: item.line.unit, category: item.line.category,
                          required: item.required, available: item.allocated, amountUnknown: item.uncertain,
-                         aiEstimated: item.estimated, sourceSlots: item.sourceSlots)
+                         aiEstimated: item.estimated, sourceSlots: item.sourceSlots, productRef: item.line.productRef)
         }.filter { $0.missing > 0.001 || $0.amountUnknown }
     }
 }
@@ -1238,16 +1278,32 @@ enum CookingGuide {
 }
 
 enum PlanningCore {
-    static func key(_ name: String, _ unit: String) -> String {
-        ProductNames.canonical(name) + "|" + ProductNames.normalized(unit)
+    static func key(_ name: String, _ unit: String, productRef: String? = nil) -> String {
+        if let productRef, !productRef.isEmpty {
+            return "label:\(productRef)|" + ProductNames.normalized(unit)
+        }
+        return ProductNames.canonical(name) + "|" + ProductNames.normalized(unit)
+    }
+
+    static func key(for ingredient: Ingredient) -> String {
+        key(ingredient.name, ingredient.unit, productRef: ingredient.productRef)
+    }
+
+    static func key(for item: PantryItem) -> String {
+        key(item.name, item.unit, productRef: item.productRef)
+    }
+
+    static func productIdentity(name: String, productRef: String?) -> String {
+        if let productRef, !productRef.isEmpty { return "label:\(productRef)" }
+        return ProductNames.canonical(name)
     }
 
     static func ingredientSuggestions(recipes: [Recipe], pantry: [PantryItem], query: String) -> [Ingredient] {
-        let stocked = Set(pantry.map(IngredientMeasures.normalized).map { key($0.name, $0.unit) })
+        let stocked = Set(pantry.map(IngredientMeasures.normalized).map { key(for: $0) })
         let searchesHebrew = query.range(of: "\\p{Hebrew}", options: .regularExpression) != nil
         var unique: [String: Ingredient] = [:]
         for ingredient in recipes.flatMap(\.ingredients).map(IngredientMeasures.normalized) {
-            let id = key(ingredient.name, ingredient.unit)
+            let id = key(for: ingredient)
             if !stocked.contains(id) && unique[id] == nil &&
                 (ProductNames.matches(ingredient.name, query: query) ||
                  (searchesHebrew && ProductNames.matches(L10n.translated(ingredient.name, in: "he"), query: query))) {
@@ -1259,13 +1315,15 @@ enum PlanningCore {
 
     static func stock(for ingredient: Ingredient, pantry: [PantryItem], now: Date = .now) -> (known: Double, uncertain: Bool) {
         let ingredient = IngredientMeasures.normalized(ingredient)
+        let targetProduct = productIdentity(name: ingredient.name, productRef: ingredient.productRef)
+        let targetKey = key(for: ingredient)
         let active = pantry.map(IngredientMeasures.normalized).filter {
-            ProductNames.canonical($0.name) == ProductNames.canonical(ingredient.name) &&
+            productIdentity(name: $0.name, productRef: $0.productRef) == targetProduct &&
             ($0.expiresOn.map { Calendar.current.startOfDay(for: $0) >= Calendar.current.startOfDay(for: now) } ?? true)
         }
-        let matching = active.filter { key($0.name, $0.unit) == key(ingredient.name, ingredient.unit) }
+        let matching = active.filter { key(for: $0) == targetKey }
         let incomparable = active.contains {
-            key($0.name, $0.unit) != key(ingredient.name, ingredient.unit) && ($0.quantity ?? 1) > 0
+            key(for: $0) != targetKey && ($0.quantity ?? 1) > 0
         }
         return (matching.compactMap(\.quantity).reduce(0, +), matching.contains { $0.quantity == nil } || incomparable)
     }
@@ -1318,6 +1376,7 @@ enum PlanningCore {
             let unit: String
             let category: String
             let expiresOn: Date?
+            let productRef: String?
             var remaining: Double?
         }
         let membersByID = members.reduce(into: [String: FamilyMember]()) { result, member in
@@ -1327,9 +1386,9 @@ enum PlanningCore {
             if result[recipe.id] == nil { result[recipe.id] = recipe }
         }
         var lots = pantry.map(IngredientMeasures.normalized).map { item in
-            Lot(key: key(item.name, item.unit), product: ProductNames.canonical(item.name),
+            Lot(key: key(for: item), product: productIdentity(name: item.name, productRef: item.productRef),
                 name: item.name, unit: item.unit, category: item.category,
-                expiresOn: item.expiresOn, remaining: item.quantity.map { max(0, $0) })
+                expiresOn: item.expiresOn, productRef: item.productRef, remaining: item.quantity.map { max(0, $0) })
         }.sorted { left, right in
             switch (left.expiresOn, right.expiresOn) {
             case let (l?, r?): return l < r
@@ -1374,14 +1433,18 @@ enum PlanningCore {
             var grouped: [String: (ingredient: Ingredient, amount: Double, unresolved: Bool, aiEstimated: Bool)] = [:]
             var readyUsed = 0.0
             for dish in recipeIDs.compactMap({ recipesByID[$0] }) {
-              var portions = participants.filter { !eatenIDs.contains("\(slot.id)-\($0.id)") }.reduce(0.0) { sum, member in
-                  if dish.isBeverage || dish.mealKinds.contains(3) { return sum + member.portion }
+              let dishParticipants = MealSlotResolver.participants(for: dish.id, in: slot, membersByID: membersByID)
+              var portions = dishParticipants.filter { !eatenIDs.contains("\(slot.id)-\($0.id)") }.reduce(0.0) { sum, member in
                   let cacheKey = "\(member.id)|\(slot.day)"
-                  if let share = foodShares[cacheKey] { return sum + share }
-                  let share = PersonalPortions.foodShare(member: member, day: slot.day, slots: slots,
-                                                         byID: recipesByID, skippedIDs: skippedIDs)
-                  foodShares[cacheKey] = share
-                  return sum + share
+                  let amount = MealSlotResolver.portion(for: member, recipe: dish, slot: slot, allSlots: slots,
+                                                        byID: recipesByID, skippedIDs: skippedIDs) {
+                      if let share = foodShares[cacheKey] { return share }
+                      let share = PersonalPortions.foodShare(member: member, day: slot.day, slots: slots,
+                                                             byID: recipesByID, skippedIDs: skippedIDs)
+                      foodShares[cacheKey] = share
+                      return share
+                  }
+                  return sum + amount
               }
               if let id = slot.preparedDishIDs?[dish.id], let batch = batches[id],
                  batch.food.recipeID == dish.id, batch.discardedAt == nil,
@@ -1394,7 +1457,7 @@ enum PlanningCore {
               }
               guard portions > 0.001 else { continue }
               for ingredient in dish.ingredients.map(IngredientMeasures.normalized) {
-                let id = key(ingredient.name, ingredient.unit)
+                let id = key(for: ingredient)
                 var entry = grouped[id] ?? (ingredient, 0, false, false)
                 if let amount = ingredient.amount, amount > 0 {
                     entry.amount += amount * portions / max(1, dish.baseServings)
@@ -1417,8 +1480,9 @@ enum PlanningCore {
                     allocated += taken
                     toAllocate -= taken
                 }
+                let groupProduct = productIdentity(name: group.ingredient.name, productRef: group.ingredient.productRef)
                 let uncertainStock = lots.contains { lot in
-                    guard lot.product == ProductNames.canonical(group.ingredient.name) else { return false }
+                    guard lot.product == groupProduct else { return false }
                     if let expiry = lot.expiresOn,
                        calendar.startOfDay(for: expiry) < calendar.startOfDay(for: useDate) { return false }
                     return lot.remaining == nil || (lot.key != id && (lot.remaining ?? 0) > 0)
@@ -1427,7 +1491,8 @@ enum PlanningCore {
                 lines.append(ResolvedIngredient(id: id, name: group.ingredient.name, unit: group.ingredient.unit,
                                                 category: group.ingredient.category,
                                                 required: group.amount > 0 ? group.amount : nil,
-                                                allocated: allocated, uncertain: uncertain, aiEstimated: group.aiEstimated))
+                                                allocated: allocated, uncertain: uncertain, aiEstimated: group.aiEstimated,
+                                                productRef: group.ingredient.productRef))
                 var entry = totals[id] ?? Aggregate(ingredient: group.ingredient, required: 0, allocated: 0,
                                                     uncertain: false, aiEstimated: false, sourceSlots: [])
                 entry.required += group.amount
@@ -1446,11 +1511,12 @@ enum PlanningCore {
                                 category: aggregate.ingredient.category, required: aggregate.required,
                                 available: aggregate.allocated, amountUnknown: aggregate.uncertain,
                                 aiEstimated: aggregate.aiEstimated,
-                                sourceSlots: aggregate.sourceSlots)
+                                sourceSlots: aggregate.sourceSlots,
+                                productRef: aggregate.ingredient.productRef)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let freePantry = lots.map {
             PantryItem(name: $0.name, quantity: $0.remaining, unit: $0.unit,
-                       category: $0.category, expiresOn: $0.expiresOn)
+                       category: $0.category, expiresOn: $0.expiresOn, productRef: $0.productRef)
         }
         return PlanRequirements(slots: resolvedSlots, shoppingNeeds: needs,
                                 inventoryEmpty: pantry.isEmpty, freePantry: freePantry)
@@ -1458,7 +1524,7 @@ enum PlanningCore {
 
     static func shoppingNeeds(recipe: Recipe, servings: Double, pantry: [PantryItem], now: Date) -> [ShoppingNeed] {
         guard !recipe.isUnavailable, !recipe.isBeverage, servings.isFinite, servings > 0, recipe.baseServings > 0 else { return [] }
-        let grouped = Dictionary(grouping: recipe.ingredients.map(IngredientMeasures.normalized)) { key($0.name, $0.unit) }
+        let grouped = Dictionary(grouping: recipe.ingredients.map(IngredientMeasures.normalized)) { key(for: $0) }
         return grouped.compactMap { id, parts in
             guard let ingredient = parts.first else { return nil }
             let required = parts.compactMap(\.amount).filter { $0 > 0 }.reduce(0, +) * servings / recipe.baseServings
@@ -1468,7 +1534,8 @@ enum PlanningCore {
             guard required - allocated > 0.001 || uncertain else { return nil }
             return ShoppingNeed(id: id, name: ingredient.name, unit: ingredient.unit, category: ingredient.category,
                                 required: required, available: allocated, amountUnknown: uncertain,
-                                aiEstimated: parts.contains { $0.aiEstimated == true }, sourceSlots: [])
+                                aiEstimated: parts.contains { $0.aiEstimated == true }, sourceSlots: [],
+                                productRef: ingredient.productRef)
         }
     }
 

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "build": "55",
+  "version": "1.0.7",
+  "build": "56",
   "bundleIdentifier": "app.lad.family",
   "publisherLegalName": null,
   "supportEmail": null,
@@ -17,7 +17,7 @@
   "appPrice": "USD 3.99 in the United States, with App Store regional equivalents",
   "paidCoursesAvailable": false,
   "authorPayoutsAvailable": false,
-  "submissionStatus": "Ladlekin 1.0.6 (55) adds personal recipes, an optional app lock, and full-month shopping estimates.",
+  "submissionStatus": "Ladlekin 1.0.7 (56) adds Ready Mixes & Shakes by canister label (IL, UK/EU, US), per-person mixed breakfasts, whole-package shopping cost estimates, and removes automatic calorie deficits.",
   "appName": "Ladlekin: Family Meal Planner",
   "subtitle": "One meal, different portions",
   "primaryLocaleProposal": "en-US",

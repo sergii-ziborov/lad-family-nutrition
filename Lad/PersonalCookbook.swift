@@ -15,18 +15,72 @@ struct PersonalDish: Codable, Equatable, Identifiable {
     var ingredients: [Ingredient] = []
     var steps: [String] = []
     var archived = false
+    /// Fixed-portion dish (e.g. a saved shake): chosen grams/ml stay fixed
+    /// regardless of weight, goal, `automaticPortions`, or family plate scaling.
+    var fixedPortion: Bool? = nil
+    /// Excluded from automatic menu generation, budget replanning, vitamin
+    /// suggestions, and monthly auto-projection; only appears where explicitly chosen.
+    var manualOnly: Bool? = nil
+    var imageName: String? = nil
+    var templateID: String? = nil
+    var packID: String? = nil
+    /// Explicit measured final output volume/mass (optional, never inferred as g + ml).
+    var outputVolumeMl: Double? = nil
+    var outputWeightGrams: Double? = nil
+
+    var isFixedPortion: Bool { fixedPortion == true }
+    var isManualOnly: Bool { manualOnly == true }
+    var usesLabelProducts: Bool { ingredients.contains { $0.productRef != nil } }
 
     var recipe: Recipe {
+        resolvedRecipe(products: LabelProductCatalog.index())
+    }
+
+    func resolvedRecipe(products: [String: LabelProduct]) -> Recipe {
+        if usesLabelProducts || isFixedPortion {
+            let resolved = LabelCompositionResolver.evaluate(ingredients: ingredients,
+                                                             baseServings: Double(servings),
+                                                             products: products)
+            let proteinInt = resolved.nutrientsPerServing["protein"].map { Int($0.amount.rounded()) }
+            let cuisineLabel = packID == LabelProductCatalog.herbalifePackID ? "Готовые смеси и коктейли" : "Своё блюдо"
+            var result = Recipe(id: id, title: name, caption: "", image: imageName ?? "", cuisine: cuisineLabel,
+                                minutes: minutes, kcal: resolved.roundedKcalPerServing, protein: proteinInt,
+                                allergens: resolved.allergens, ingredients: ingredients, steps: steps,
+                                allergensVerified: resolved.allergensVerified, mealKinds: mealKinds)
+            result.baseServings = Double(servings)
+            result.exactKcal = resolved.exactKcalPerServing
+            result.energyIncomplete = resolved.energyIncomplete
+            result.kcalEstimated = resolved.usesApproximateReference
+            result.nutrients = resolved.nutrientsPerServing
+            result.nutrientCompleteness = Dictionary(uniqueKeysWithValues: NutrientEstimator.calculationOrder.map {
+                ($0, !resolved.incompleteNutrientKeys.contains($0))
+            })
+            result.isFixedPortion = isFixedPortion
+            result.isManualOnly = isManualOnly
+            result.liquidMillilitresPerServing = resolved.liquidMillilitresPerServing
+            result.liquidIncomplete = resolved.liquidIncomplete
+            result.componentSnapshots = resolved.componentSnapshots
+            result.provenanceLabel = resolved.provenanceSummary
+            result.outputVolumeMl = outputVolumeMl
+            result.outputWeightGrams = outputWeightGrams
+            result.energyEstimate = EnergyEstimate(knownBatchKcal: Int((resolved.knownKcalPerServing * Double(servings)).rounded()),
+                                                   unresolvedNames: resolved.unresolvedIngredientNames,
+                                                   usesEstimatedMeasures: resolved.usesApproximateReference,
+                                                   aiEstimatedNames: [])
+            return result
+        }
         let energy = EnergyEstimator.evaluate(ingredients.map(IngredientMeasures.normalized))
         let perServing = energy.unresolvedNames.isEmpty && !ingredients.isEmpty
             ? Int((Double(energy.knownBatchKcal) / Double(servings)).rounded()) : nil
-        var result = Recipe(id: id, title: name, caption: "", image: "", cuisine: "Своё блюдо",
+        var result = Recipe(id: id, title: name, caption: "", image: imageName ?? "", cuisine: "Своё блюдо",
                             minutes: minutes, kcal: perServing, protein: nil, allergens: [],
                             ingredients: ingredients, steps: steps, mealKinds: mealKinds)
         result.baseServings = Double(servings)
         result.energyEstimate = energy
         result.kcalEstimated = perServing != nil
         result.nutrients = NutrientEstimator.estimate(result)
+        result.isFixedPortion = isFixedPortion
+        result.isManualOnly = isManualOnly
         return result
     }
 
@@ -65,7 +119,9 @@ struct PersonalCookbook: Codable, Equatable {
 
     var courses: [LadCourse] {
         groups.compactMap { kitchen in
-            let ids = visibleDishes.filter { $0.kitchenID == kitchen.id }.map(\.id)
+            // Manual-only personal dishes (e.g. saved shakes) are never pushed
+            // into automatic course selection pools.
+            let ids = visibleDishes.filter { $0.kitchenID == kitchen.id && !$0.isManualOnly }.map(\.id)
             guard !ids.isEmpty else { return nil }
             return LadCourse(id: kitchen.id, titleRu: kitchen.name, titleEn: kitchen.name, summaryRu: "", summaryEn: "",
                              category: "personal", access: "free", status: "published", recipeIDs: ids,

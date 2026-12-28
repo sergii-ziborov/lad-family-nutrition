@@ -30,12 +30,20 @@ struct DiaryFood: Identifiable, Codable {
     var preparation: FoodPreparation = .fresh
     var preparedDishID: String? = nil
     var isBeverage: Bool = false
+    /// Snapshot of exact component amounts and label revisions at logging time.
+    var components: [DiaryFoodComponent]? = nil
+    /// Nutrient keys whose total in this food came from partial component coverage.
+    var incompleteNutrientKeys: Set<String>? = nil
+    /// Known liquid component volume (ml) per 1 base serving (separate from final yield).
+    var liquidMillilitresPerServing: Double? = nil
+    var liquidIncomplete: Bool? = nil
+    var isFixedPortion: Bool? = nil
 
     init(recipe: Recipe, servings: Double) {
         recipeID = recipe.id
         title = recipe.title
         self.servings = servings
-        kcalPerServing = recipe.kcal.map(Double.init)
+        kcalPerServing = recipe.effectiveKcal
         nutrientsPerServing = recipe.nutrients
         if !recipe.isPersonal {
             localizedTitles = Dictionary(uniqueKeysWithValues: L10n.supportedLanguages.map {
@@ -45,8 +53,14 @@ struct DiaryFood: Identifiable, Codable {
         if nutrientsPerServing["protein"] == nil, let protein = recipe.protein {
             nutrientsPerServing["protein"] = NutrientValue(amount: Double(protein), unit: "г", source: "", coverage: 1)
         }
-        reheatedNutrientsPerServing = recipe.isBeverage ? nil : nutrientsPerServing.merging(NutrientEstimator.reheated(recipe), uniquingKeysWith: { _, reheated in reheated })
+        reheatedNutrientsPerServing = (recipe.isBeverage || recipe.isFixedPortion) ? nil : nutrientsPerServing.merging(NutrientEstimator.reheated(recipe), uniquingKeysWith: { _, reheated in reheated })
         isBeverage = recipe.isBeverage
+        components = recipe.componentSnapshots
+        let incomplete = Set(recipe.nutrientCompleteness.filter { !$0.value }.keys)
+        incompleteNutrientKeys = incomplete.isEmpty ? nil : incomplete
+        liquidMillilitresPerServing = recipe.liquidMillilitresPerServing
+        liquidIncomplete = recipe.liquidIncomplete ? true : nil
+        isFixedPortion = recipe.isFixedPortion ? true : nil
     }
 
     init(title: String, servings: Double = 1, kcal: Double? = nil, nutrients: [String: NutrientValue] = [:]) {
@@ -124,9 +138,27 @@ enum DiaryCore {
         }.sorted { ($0.eatenAt, $0.id) < ($1.eatenAt, $1.id) }
     }
     static func total(_ entries: [DiaryEntry], key: String) -> (amount: Double, unit: String, unknown: Int) {
+        let detailed = detailedTotal(entries, key: key)
+        return (detailed.amount, detailed.unit, detailed.missing + detailed.partial)
+    }
+    static func detailedTotal(_ entries: [DiaryEntry], key: String) -> (amount: Double, unit: String, missing: Int, partial: Int) {
         let foods = entries.flatMap(\.foods)
-        let values = foods.compactMap { $0.nutrients[key] }
-        return (values.reduce(0) { $0 + $1.amount }, values.first?.unit ?? "г", foods.count - values.count)
+        var amount = 0.0
+        var unit = "г"
+        var missing = 0
+        var partial = 0
+        for food in foods {
+            if let value = food.nutrients[key] {
+                amount += value.amount
+                unit = value.unit
+                if value.coverage < 0.999 || food.incompleteNutrientKeys?.contains(key) == true {
+                    partial += 1
+                }
+            } else {
+                missing += 1
+            }
+        }
+        return (amount, unit, missing, partial)
     }
     static func preparationLabel(_ kind: Int) -> String {
         L10n.text(["Завтрак", "Обед", "Ужин", "Перекус"][min(3, max(0, kind))])
@@ -136,7 +168,8 @@ enum DiaryCore {
         // not zero. RFC 4180 quoting and spreadsheet formula-injection defense.
         let keys = NutrientGuide.displayOrder
         let columns = ["entry_id", "person", "eaten_at", "meal", "food", "base_servings", "actual_weight_g",
-                       "preparation", "kcal", "time_estimated", "prepared_batch_id", "note"] + keys.flatMap { [$0, $0 + "_unit"] }
+                       "preparation", "kcal", "time_estimated", "prepared_batch_id", "note", "liquid_ml"] +
+            keys.flatMap { [$0, $0 + "_unit", $0 + "_status"] }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         iso.timeZone = .current
@@ -149,13 +182,22 @@ enum DiaryCore {
         var rows = [columns.map(cell).joined(separator: ",")]
         for entry in entries.sorted(by: { $0.eatenAt < $1.eatenAt }) {
             for food in entry.foods {
+                let liquid = food.liquidMillilitresPerServing.map { $0 * food.servings }
                 var values = [entry.id, entry.memberName, iso.string(from: entry.eatenAt), preparationLabel(entry.mealKind),
                               food.displayTitle, number(food.servings), number(food.actualWeightGrams),
                               L10n.text(food.preparation.label), number(food.kcal), entry.timeEstimated ? "true" : "false",
-                              food.preparedDishID ?? "", entry.note]
+                              food.preparedDishID ?? "", entry.note, number(liquid)]
                 for key in keys {
-                    let unit = food.nutrients[key]?.unit ?? ""
-                    values += [number(food.nutrients[key]?.amount), ["г": "g", "мг": "mg", "мкг": "mcg", "мл": "ml"][unit] ?? unit]
+                    let nutrient = food.nutrients[key]
+                    let unit = nutrient?.unit ?? ""
+                    let status: String
+                    if let nutrient {
+                        let isPartial = nutrient.coverage < 0.999 || food.incompleteNutrientKeys?.contains(key) == true
+                        status = isPartial ? "partial" : "complete"
+                    } else {
+                        status = "unknown"
+                    }
+                    values += [number(nutrient?.amount), ["г": "g", "мг": "mg", "мкг": "mcg", "мл": "ml"][unit] ?? unit, status]
                 }
                 rows.append(values.map(cell).joined(separator: ","))
             }
@@ -195,6 +237,9 @@ struct PersonalCloudSnapshot: Codable {
         result.state.shoppingBudget = local.state.shoppingBudget
         result.state.groceryExpenses = local.state.groceryExpenses
         result.state.personalCookbook = local.state.personalCookbook
+        result.state.labelProducts = local.state.labelProducts
+        result.state.labelProductSnapshots = local.state.labelProductSnapshots
+        result.state.preferredMixMarket = local.state.preferredMixMarket
         result.state.activeCourseIDs = CourseAliases.canonical(result.state.activeCourseIDs ?? [CourseAliases.mediterranean])
         // Reconcile meal marks against merged facts, including removed facts.
         for slot in result.state.slots {
@@ -225,7 +270,8 @@ extension LadStore {
         let time = Calendar.current.isDate(day, inSameDayAs: now) ? now :
             Calendar.current.date(bySettingHour: mealSchedule.endMinute(for: slot.kind) / 60,
                                   minute: mealSchedule.endMinute(for: slot.kind) % 60, second: 0, of: day) ?? day
-        let foods = recipes(slot).filter { !$0.isUnavailable }.map { recipe -> DiaryFood in
+        let memberRecipes = recipes(slot, for: currentMember.id)
+        let foods = memberRecipes.filter { !$0.isUnavailable }.map { recipe -> DiaryFood in
             let portions = portion(for: currentMember, recipe: recipe, slot: slot)
             var food = DiaryFood(recipe: recipe, servings: portions)
             if let batchID = slot.preparedDishIDs?[recipe.id],
@@ -247,7 +293,7 @@ extension LadStore {
     /// planned dishes for that person, a second tap removes their record. Someone
     /// who was not at the table is added to it first.
     func toggleEaten(_ slot: MealSlot, member: FamilyMember) {
-        guard slot.day <= currentDay, !recipe(slot).isUnplanned else { return }
+        guard slot.day <= currentDay, slot.hasAnyPlannedDish else { return }
         if let entry = diaryEntry(for: slot, memberID: member.id) {
             removeDiaryEntry(entry)
             return
@@ -364,29 +410,52 @@ extension LadStore {
         (state.preparedDishes ?? []).filter { $0.discardedAt == nil && $0.remaining(in: diary) > 0.001 }
             .sorted { $0.useBy < $1.useBy }
     }
+    struct PreparedConsumptionReport: Equatable {
+        var consumed: Bool = false
+        var shortIngredients: [String] = []
+        var unknownStockIngredients: [String] = []
+    }
+
     func savePreparedDish(_ dish: PreparedDish, cookedRecipe: Recipe? = nil, consumePantry: Bool = false) {
+        _ = savePreparedDishWithReport(dish, cookedRecipe: cookedRecipe, consumePantry: consumePantry)
+    }
+
+    @discardableResult
+    func savePreparedDishWithReport(_ dish: PreparedDish, cookedRecipe: Recipe? = nil, consumePantry: Bool = false) -> PreparedConsumptionReport {
         guard dish.totalServings.isFinite, dish.totalServings > 0, dish.totalServings <= 100,
-              dish.food.isValid, dish.useBy >= dish.preparedAt else { return }
+              dish.food.isValid, dish.useBy >= dish.preparedAt else { return PreparedConsumptionReport() }
+        var report = PreparedConsumptionReport()
         var next = state
         let isNew = !(next.preparedDishes ?? []).contains { $0.id == dish.id }
         if isNew && consumePantry, let recipe = cookedRecipe {
+            report.consumed = true
             var items = pantry.map(IngredientMeasures.normalized)
             for ingredient in recipe.ingredients.map(IngredientMeasures.normalized) {
-                guard let amount = ingredient.amount else { continue }
+                guard let amount = ingredient.amount, amount > 0 else { continue }
+                let targetKey = PlanningCore.key(for: ingredient)
                 var needed = amount * dish.totalServings / max(1, recipe.baseServings)
                 let indices = items.indices.sorted { (items[$0].expiresOn ?? .distantFuture) < (items[$1].expiresOn ?? .distantFuture) }
-                for index in indices where needed > 0 && PlanningCore.key(items[index].name, items[index].unit) == PlanningCore.key(ingredient.name, ingredient.unit) {
-                    guard let available = items[index].quantity,
-                          items[index].expiresOn.map({ Calendar.current.startOfDay(for: $0) >= Calendar.current.startOfDay(for: dish.preparedAt) }) ?? true else { continue }
+                var sawMatchingUnknown = false
+                for index in indices where needed > 0.0001 && PlanningCore.key(for: items[index]) == targetKey {
+                    guard items[index].expiresOn.map({ Calendar.current.startOfDay(for: $0) >= Calendar.current.startOfDay(for: dish.preparedAt) }) ?? true else { continue }
+                    guard let available = items[index].quantity else {
+                        sawMatchingUnknown = true
+                        continue
+                    }
                     let taken = min(needed, max(0, available))
-                    items[index].quantity = available - taken
+                    items[index].quantity = max(0, available - taken)
                     needed -= taken
+                }
+                if needed > 0.001 {
+                    if sawMatchingUnknown { report.unknownStockIngredients.append(ingredient.name) }
+                    else { report.shortIngredients.append(ingredient.name) }
                 }
             }
             next.pantryItems = items
         }
         next.preparedDishes = (next.preparedDishes ?? []).filter { $0.id != dish.id } + [dish]
         state = next
+        return report
     }
     func discardPreparedDish(_ dish: PreparedDish) {
         guard let index = state.preparedDishes?.firstIndex(where: { $0.id == dish.id }) else { return }

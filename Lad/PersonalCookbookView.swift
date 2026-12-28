@@ -5,12 +5,32 @@ struct PersonalCookbookView: View {
     @State private var editingDish: PersonalDish?
     @State private var editingKitchen: PersonalKitchen?
     @State private var planningDish: PersonalDish?
+    @State private var repeatingRecipe: Recipe?
+    @State private var loggingRecipe: Recipe?
     @State private var removingDish: PersonalDish?
     @State private var removingKitchen: PersonalKitchen?
     @State private var failed = false
 
+    private var quickBreakfasts: [(dish: PersonalDish, recipe: Recipe)] {
+        store.personalCookbook.visibleDishes
+            .filter { $0.mealKinds.contains(0) && ($0.usesLabelProducts || $0.isFixedPortion) }
+            .compactMap { dish in store.recipesByID[dish.id].map { (dish, $0) } }
+    }
+
     var body: some View {
         List {
+            Section {
+                NavigationLink { ReadyMixesHubView() } label: {
+                    Label("Готовые смеси и коктейли", systemImage: "cup.and.straw")
+                }
+                if let primary = quickBreakfasts.first {
+                    Button { repeatingRecipe = primary.recipe } label: {
+                        Label(L10n.format("Повторить завтрак: %@", primary.recipe.displayTitle), systemImage: "calendar.badge.plus")
+                    }
+                }
+            } header: {
+                Text("Мой привычный завтрак")
+            }
             Section {
                 Button { editingDish = PersonalDish() } label: { Label("Создать блюдо", systemImage: "fork.knife") }
                 Button { editingKitchen = PersonalKitchen() } label: { Label("Создать кухню", systemImage: "plus.rectangle.on.folder") }
@@ -29,6 +49,8 @@ struct PersonalCookbookView: View {
         .sheet(item: $editingDish) { PersonalDishEditor(dish: $0) }
         .sheet(item: $editingKitchen) { PersonalKitchenEditor(kitchen: $0) }
         .sheet(item: $planningDish) { PersonalDishPlanSheet(dish: $0) }
+        .sheet(item: $repeatingRecipe) { RepeatBreakfastSheet(recipe: $0) }
+        .sheet(item: $loggingRecipe) { QuickShakeLogSheet(recipe: $0) }
         .confirmationDialog("Убрать блюдо из каталога?", isPresented: isRemovingDish) {
             Button("Убрать блюдо", role: .destructive) {
                 if let dish = removingDish { failed = !store.archivePersonalDish(dish.id) }
@@ -59,8 +81,9 @@ struct PersonalCookbookView: View {
     }
 
     private func kitchenSection(_ kitchen: PersonalKitchen, dishes: [PersonalDish]) -> some View {
-        Section {
-            if !dishes.isEmpty {
+        let autoPoolDishes = dishes.filter { !$0.isManualOnly }
+        return Section {
+            if !autoPoolDishes.isEmpty {
                 Toggle("Подбирать блюда этой кухни", isOn: Binding(
                     get: { store.activeCourseIDs.contains(kitchen.id) },
                     set: { _ in store.toggleCourse(kitchen.id) }
@@ -73,11 +96,19 @@ struct PersonalCookbookView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(dish.name)
-                            Text(L10n.format("%d мин · %d порц.", dish.minutes, dish.servings))
+                            Text(dish.isFixedPortion
+                                 ? L10n.format("%d мин · фикс. порция", dish.minutes)
+                                 : L10n.format("%d мин · %d порц.", dish.minutes, dish.servings))
                                 .font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 4)
                     }
                     Menu {
+                        if dish.mealKinds.contains(0), let recipe = store.recipesByID[dish.id] {
+                            Button("Повторить на дни", systemImage: "calendar.badge.plus") { repeatingRecipe = recipe }
+                        }
+                        if (dish.usesLabelProducts || dish.isFixedPortion), let recipe = store.recipesByID[dish.id] {
+                            Button("Приготовил / выпил", systemImage: "checkmark.circle") { loggingRecipe = recipe }
+                        }
                         Button("Добавить в меню", systemImage: "calendar.badge.plus") { planningDish = dish }
                         Button("Редактировать блюдо", systemImage: "pencil") { editingDish = dish }
                         Button("Убрать блюдо", systemImage: "trash", role: .destructive) { removingDish = dish }
@@ -145,6 +176,9 @@ private struct PersonalDishEditor: View {
         var name = ""
         var quantity = ""
         var unit = "г"
+        var category: String? = nil
+        var productRef: String? = nil
+        var productRevision: String? = nil
     }
 
     @EnvironmentObject private var store: LadStore
@@ -153,13 +187,18 @@ private struct PersonalDishEditor: View {
     @State private var ingredients: [IngredientDraft]
     @State private var steps: String
     @State private var error: String?
+    @State private var showLabelPicker = false
 
     init(dish: PersonalDish) {
         _dish = State(initialValue: dish)
         _steps = State(initialValue: dish.steps.joined(separator: "\n"))
         _ingredients = State(initialValue: dish.ingredients.isEmpty ? [IngredientDraft()] : dish.ingredients.map {
-            IngredientDraft(name: L10n.text($0.name),
-                            quantity: $0.amount.map { $0.formatted(.number.grouping(.never)) } ?? "", unit: $0.unit)
+            IngredientDraft(name: $0.productRef != nil ? $0.name : L10n.text($0.name),
+                            quantity: $0.amount.map { $0.formatted(.number.grouping(.never)) } ?? "",
+                            unit: $0.unit,
+                            category: $0.category,
+                            productRef: $0.productRef,
+                            productRevision: $0.productRevision)
         })
     }
 
@@ -203,6 +242,7 @@ private struct PersonalDishEditor: View {
                     }
                     .onDelete { ingredients.remove(atOffsets: $0) }
                     Button("Добавить ингредиент", systemImage: "plus") { ingredients.append(IngredientDraft()) }
+                    Button("Добавить продукт с этикетки", systemImage: "cup.and.straw") { showLabelPicker = true }
                 }
                 Section {
                     TextField("Способ приготовления", text: $steps, axis: .vertical).lineLimit(4...12)
@@ -214,6 +254,37 @@ private struct PersonalDishEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Сохранить", action: save) }
+            }
+            .sheet(isPresented: $showLabelPicker) {
+                NavigationStack {
+                    List(store.allLabelProducts.filter(\.isUsableAsEditableIngredient)) { product in
+                        Button {
+                            let qty = (product.servingQuantity ?? (product.role == "liquid" ? 250 : 26))
+                                .formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
+                            let unit = LabelProduct.canonicalUnit(product.servingUnit ?? product.basisUnit) == "мл" ? "мл" : "г"
+                            ingredients.append(IngredientDraft(
+                                name: product.displayTitle(includeMarket: !product.isReferenceLiquid),
+                                quantity: qty,
+                                unit: unit,
+                                category: product.category,
+                                productRef: product.id,
+                                productRevision: product.labelRevision
+                            ))
+                            showLabelPicker = false
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(product.displayTitle(includeMarket: !product.isReferenceLiquid))
+                                    .foregroundStyle(Palette.ink)
+                                Text("\(product.brand) · \(product.labelRevision)")
+                                    .font(.caption).foregroundStyle(Palette.muted)
+                            }
+                        }
+                    }
+                    .navigationTitle("Продукты по этикетке")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Отмена") { showLabelPicker = false } }
+                    }
+                }
             }
         }
     }
@@ -231,7 +302,13 @@ private struct PersonalDishEditor: View {
                 error = "Проверьте названия и количества ингредиентов."
                 return
             }
-            items.append(PersonalDish.ingredient(named: name, amount: QuantityInput.parse(raw), unit: row.unit))
+            if let ref = row.productRef {
+                items.append(Ingredient(name: name, amount: QuantityInput.parse(raw), unit: row.unit,
+                                        category: row.category ?? "Коктейли и смеси",
+                                        productRef: ref, productRevision: row.productRevision))
+            } else {
+                items.append(PersonalDish.ingredient(named: name, amount: QuantityInput.parse(raw), unit: row.unit))
+            }
         }
         dish.ingredients = items
         guard dish.isValid else {
@@ -262,7 +339,7 @@ private struct PersonalDishPlanSheet: View {
         NavigationStack {
             Form {
                 Text(dish.name).font(.headline)
-                if !store.activeCourseIDs.contains(dish.kitchenID) {
+                if !dish.isManualOnly && !store.activeCourseIDs.contains(dish.kitchenID) {
                     Button("Включить кухню в подбор") { store.toggleCourse(dish.kitchenID) }
                 }
                 Picker("Приём пищи", selection: $target) {
@@ -285,7 +362,7 @@ private struct PersonalDishPlanSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Добавить", action: add)
-                        .disabled(target == nil || !store.activeCourseIDs.contains(dish.kitchenID))
+                        .disabled(target == nil || (!dish.isManualOnly && !store.activeCourseIDs.contains(dish.kitchenID)))
                 }
             }
         }
