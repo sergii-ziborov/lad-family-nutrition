@@ -115,7 +115,7 @@ enum PrivateRecipeAccess {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("private-recipes-v1.json")
     }
-    static var savedURL: String? { UserDefaults.standard.string(forKey: urlKey) }
+    static var savedURL: String? { CourseCatalogAccess.storedEndpoint(forKey: urlKey) }
     static var catalogToken: String? { isConfigured ? token() : nil }
     static var isConfigured: Bool {
         guard !ReleasePolicy.isStoreRelease else { return false }
@@ -144,7 +144,8 @@ enum PrivateRecipeAccess {
     #endif
 
     static func save(url: String, token: String) throws {
-        let normalized = url.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normalized = CourseCatalogAccess.currentEndpoint(url.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/")))
         guard let parsed = URL(string: normalized), parsed.scheme == "https", parsed.host != nil,
               parsed.user == nil, parsed.password == nil, parsed.query == nil, parsed.fragment == nil else { throw PrivateCatalogError.invalidURL }
         let normalizedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)

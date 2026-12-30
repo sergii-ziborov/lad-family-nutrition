@@ -358,7 +358,29 @@ enum CourseCatalogAccess {
     }
 
     private static let urlKey = "lad.catalogURL"
-    static let defaultURL = "https://116.203.99.11"
+    static let defaultURL = "https://46.225.60.104"
+
+    // The private token belongs to this catalogue only. Never rewrite a
+    // custom host, nonstandard port or unrecognized path by prefix.
+    static func currentEndpoint(_ value: String) -> String {
+        let old = "https://116.203.99.11"
+        switch value {
+        case old, old + "/", old + ":443", old + ":443/":
+            return defaultURL
+        case old + "/sandbox", old + "/sandbox/", old + ":443/sandbox", old + ":443/sandbox/":
+            return defaultURL + "/sandbox"
+        default:
+            return value
+        }
+    }
+
+    static func storedEndpoint(forKey key: String) -> String? {
+        guard let stored = UserDefaults.standard.string(forKey: key) else { return nil }
+        let current = currentEndpoint(stored)
+        if current != stored { UserDefaults.standard.set(current, forKey: key) }
+        return current
+    }
+
     private struct BundledCourses: Decodable { let programs: [LadCourse] }
     static let bundledCourses: [LadCourse] = {
         guard let url = Bundle.main.url(forResource: "public-recipes", withExtension: "json"),
@@ -378,12 +400,12 @@ enum CourseCatalogAccess {
                                recipes: recipes + cuisines.recipes)
     }
     static var savedURL: String? {
-        UserDefaults.standard.string(forKey: urlKey) ?? PrivateRecipeAccess.savedURL ?? defaultURL
+        storedEndpoint(forKey: urlKey) ?? PrivateRecipeAccess.savedURL ?? defaultURL
     }
 
     static func saveURL(_ raw: String) throws {
-        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normalized = currentEndpoint(raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/")))
         guard let parsed = URL(string: normalized), parsed.scheme == "https", parsed.host != nil,
               parsed.user == nil, parsed.password == nil, parsed.query == nil, parsed.fragment == nil else {
             throw PrivateCatalogError.invalidURL
