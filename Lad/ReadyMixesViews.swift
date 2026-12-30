@@ -5,7 +5,10 @@ import SwiftUI
 /// or separate shopping list.
 struct ReadyMixesHubView: View {
     @EnvironmentObject var store: LadStore
+    @Environment(\.festive) private var festive
     @State private var selectedTemplate: ShakeTemplate?
+    @State private var selectedIdea: ShakeIdea?
+    @State private var showBreakfastWeek = false
     @State private var selectedProduct: LabelProduct?
     @State private var showNewProduct = false
     @State private var repeatingRecipe: Recipe?
@@ -23,6 +26,10 @@ struct ReadyMixesHubView: View {
         return store.allLabelProducts.filter { !$0.isReferenceLiquid && ($0.marketCode == market || $0.isLocalOverride) }
     }
 
+    private var pricedLiquids: [LabelProduct] {
+        store.allLabelProducts.filter { $0.isReferenceLiquid && $0.packageQuantity != nil }
+    }
+
     private var savedShakes: [(dish: PersonalDish, recipe: Recipe)] {
         store.personalCookbook.visibleDishes
             .filter { $0.usesLabelProducts || $0.isFixedPortion }
@@ -35,21 +42,45 @@ struct ReadyMixesHubView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.text("Выберите смесь и жидкость по этикетке. Готовый рецепт можно добавить в меню на выбранные дни."))
-                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                marketPickerCard
+                Text(L10n.text("Для тех, у кого уже есть банка Formula 1 или Protein Drink Mix: соберите коктейль по этикетке, посмотрите цену порции и добавьте его в меню на выбранные дни."))
+                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 disclaimerCard
+
+                marketPickerCard
 
                 if !savedShakes.isEmpty {
                     SectionHeading(title: "Мои коктейли", trailing: L10n.format("%d ШТ.", savedShakes.count))
                     ForEach(savedShakes, id: \.dish.id) { item in
                         savedShakeCard(dish: item.dish, recipe: item.recipe)
                     }
+                    Button { showBreakfastWeek = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "calendar")
+                                .font(.system(size: 17, weight: .semibold))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(L10n.text("Мои завтраки на неделю"))
+                                    .font(.system(size: 15, weight: .semibold))
+                                Text(L10n.text("Разные коктейли по дням или по очереди — только для одного человека."))
+                                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(Palette.sage)
+                        .padding(15)
+                        .background(Palette.paleSage.opacity(0.75), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                SectionHeading(title: "Готовые сочетания", trailing: L10n.format("%d ШТ.", ShakeIdea.all.count))
+                ForEach(ShakeIdea.ordered(newYearFirst: festive)) { idea in
+                    Button { selectedIdea = idea } label: { ideaRow(idea) }
+                        .buttonStyle(.plain)
                 }
 
                 SectionHeading(title: "Собрать коктейль", trailing: L10n.format("%d ФОРМЫ", ShakeTemplate.all.count))
@@ -91,6 +122,14 @@ struct ReadyMixesHubView: View {
                     .buttonStyle(.plain)
                 }
 
+                SectionHeading(title: "Молоко и напитки")
+                ForEach(pricedLiquids) { product in
+                    Button { selectedProduct = product } label: {
+                        productRow(product)
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 Button { showNewProduct = true } label: {
                     HStack {
                         Label(L10n.text("Добавить свой продукт с этикетки"), systemImage: "plus.circle.fill")
@@ -109,12 +148,20 @@ struct ReadyMixesHubView: View {
             .padding(.bottom, 34)
         }
         .background(Palette.canvas.ignoresSafeArea())
-        .navigationTitle(L10n.text("Готовые смеси и коктейли"))
+        .navigationTitle(L10n.text("Herbalife и другие смеси"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedTemplate) { template in
             ShakeRecipeBuilderSheet(template: template) { savedRecipe in
                 repeatingRecipe = savedRecipe
             }
+        }
+        .sheet(item: $selectedIdea) { idea in
+            ShakeRecipeBuilderSheet(template: idea.template, idea: idea) { savedRecipe in
+                repeatingRecipe = savedRecipe
+            }
+        }
+        .sheet(isPresented: $showBreakfastWeek) {
+            BreakfastWeekSheet(shakes: savedShakes.map(\.recipe))
         }
         .sheet(item: $selectedProduct) { product in
             LabelProductDetailSheet(product: product)
@@ -156,19 +203,42 @@ struct ReadyMixesHubView: View {
     }
 
     private var disclaimerCard: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "info.circle")
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L10n.text("Мы не связаны с Herbalife"), systemImage: "info.circle")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Palette.sage)
-                .padding(.top, 1)
-            Text(L10n.text("Проверьте порцию, состав и аллергены на своей упаковке. Ladlekin не связан с Herbalife. Карточки служат для записей и не рекомендуют заменять приёмы пищи."))
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Palette.ink)
+            Text(L10n.text("Ladlekin — независимое приложение. Мы не партнёры и не дистрибьюторы Herbalife, ничего не продаём и ничего не получаем за упоминание. Названия принадлежат их владельцам и стоят здесь, чтобы вы узнали свою банку."))
+            Text(L10n.text("Цифры взяты с опубликованных этикеток и могут отличаться от вашей банки: сверяйте порцию, состав и аллергены. Это запись еды и расходов, а не программа похудения и не медицинский совет. При беременности, грудном вскармливании, приёме лекарств и для детей сначала спросите врача."))
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(Palette.muted)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.paleSage.opacity(0.55), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func ideaRow(_ idea: ShakeIdea) -> some View {
+        HStack(spacing: 14) {
+            PackPhoto(name: idea.imageName, maxPixels: 240) { _ in Palette.paleSage }
+                .frame(width: 58, height: 58)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(idea.title.localized)
+                    .font(.system(size: 16, weight: .semibold, design: .serif))
+                    .foregroundStyle(Palette.ink)
+                Text(idea.addInsLine)
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Image(systemName: idea.isNewYear ? "snowflake" : "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(idea.isNewYear ? Palette.terracotta : Palette.sage)
         }
         .padding(13)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.paleSage.opacity(0.55), in: RoundedRectangle(cornerRadius: 15))
+        .background(.white, in: RoundedRectangle(cornerRadius: 19))
     }
 
     private func savedShakeCard(dish: PersonalDish, recipe: Recipe) -> some View {
@@ -186,6 +256,10 @@ struct ReadyMixesHubView: View {
                         Text(shakeMetricsLine(recipe))
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.muted)
+                            .multilineTextAlignment(.leading)
+                        Text(shakeCostLine(recipe))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Palette.sage)
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 4)
@@ -225,6 +299,16 @@ struct ReadyMixesHubView: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Cost is shown only when every ingredient has a price; a partial sum would look too cheap.
+    private func shakeCostLine(_ recipe: Recipe) -> String {
+        let cost = FoodCost.recipe(recipe, prices: store.ingredientPrices)
+        guard cost.hasPrices, cost.missingNames.isEmpty else {
+            return L10n.text("Укажите цену банки, чтобы видеть стоимость порции")
+        }
+        let total = cost.totals.sorted { $0.key < $1.key }.map { FoodCost.money($0.value, currency: $0.key) }.joined(separator: " + ")
+        return L10n.format("≈ %@ за порцию", total)
+    }
+
     private func productRow(_ product: LabelProduct) -> some View {
         let price = FoodCost.price(forProductRef: product.id, prices: store.ingredientPrices)
         return VStack(alignment: .leading, spacing: 6) {
@@ -253,15 +337,22 @@ struct ReadyMixesHubView: View {
                 }
                 Spacer(minLength: 4)
                 if let price {
-                    Text(FoodCost.money(price.packagePrice, currency: price.currency))
+                    Text(packPriceLine(product, price: price))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Palette.sage)
+                        .multilineTextAlignment(.trailing)
                 }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.white, in: RoundedRectangle(cornerRadius: 17))
+    }
+
+    private func packPriceLine(_ product: LabelProduct, price: IngredientPrice) -> String {
+        let pack = FoodCost.money(price.packagePrice, currency: price.currency)
+        guard let serving = product.pricePerServing(price) else { return pack }
+        return L10n.format("%@ · порция ≈ %@", pack, FoodCost.money(serving, currency: price.currency))
     }
 
     private func productSubtitle(_ product: LabelProduct) -> String {
@@ -287,6 +378,7 @@ struct ShakeRecipeBuilderSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let template: ShakeTemplate
+    var idea: ShakeIdea? = nil
     var onSavedAndRepeat: ((Recipe) -> Void)? = nil
 
     @State private var marketCode: String = "IL"
@@ -299,15 +391,19 @@ struct ShakeRecipeBuilderSheet: View {
     @State private var secondPowderGramsText: String = "28"
     @State private var liquidID: String = ""
     @State private var liquidMlText: String = "250"
-    @State private var includeAddIn: Bool = false
-    @State private var addInName: String = "Банан"
-    @State private var addInGramsText: String = "100"
+    @State private var addIns: [AddInRow] = []
     @State private var outputVolumeText: String = ""
     @State private var outputWeightText: String = ""
     @State private var mealKinds: Set<Int> = [0]
     @State private var showMeasuredYield = false
     @State private var validationError: String?
     @State private var initialized = false
+
+    private struct AddInRow: Identifiable {
+        let id = UUID()
+        var name: String
+        var gramsText: String
+    }
 
     private let imageChoices = [
         ("Shake-banana-milk", "Светлый коктейль"),
@@ -352,9 +448,9 @@ struct ShakeRecipeBuilderSheet: View {
             result.append(Ingredient(name: liquid.displayTitle(includeMarket: false), amount: ml, unit: "мл",
                                      category: liquid.category, productRef: liquid.id, productRevision: liquid.labelRevision))
         }
-        if includeAddIn {
-            let cleanName = addInName.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !cleanName.isEmpty, let grams = QuantityInput.parse(addInGramsText), grams > 0 {
+        for row in addIns {
+            let cleanName = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleanName.isEmpty, let grams = QuantityInput.parse(row.gramsText), grams > 0 {
                 result.append(PersonalDish.ingredient(named: cleanName, amount: grams, unit: "г"))
             }
         }
@@ -430,19 +526,30 @@ struct ShakeRecipeBuilderSheet: View {
                     }
                 }
 
-                Section(L10n.text("Добавка (по желанию)")) {
-                    Toggle(L10n.text("Добавить фрукт или ягоды"), isOn: $includeAddIn)
-                        .tint(Palette.sage)
-                    if includeAddIn {
-                        TextField(L10n.text("Например, Банан или Ягоды"), text: $addInName)
-                        HStack {
-                            Text(L10n.text("Вес, г"))
-                            Spacer()
-                            TextField("100", text: $addInGramsText)
+                Section {
+                    ForEach($addIns) { $row in
+                        HStack(spacing: 10) {
+                            TextField(L10n.text("Например, Банан или Ягоды"), text: $row.name)
+                            TextField("0", text: $row.gramsText)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
-                                .frame(width: 90)
+                                .frame(width: 56)
+                                .accessibilityLabel(L10n.text("Вес, г"))
+                            Text(L10n.text("г")).foregroundStyle(Palette.muted)
                         }
+                    }
+                    .onDelete { addIns.remove(atOffsets: $0) }
+                    if addIns.count < 6 {
+                        Button { addIns.append(AddInRow(name: "", gramsText: "")) } label: {
+                            Label(L10n.text("Добавить продукт"), systemImage: "plus")
+                        }
+                        .tint(Palette.sage)
+                    }
+                } header: {
+                    Text(L10n.text("Добавки (по желанию)"))
+                } footer: {
+                    if !addIns.isEmpty {
+                        Text(L10n.text("Чтобы убрать добавку, смахните строку или поставьте 0 г."))
                     }
                 }
 
@@ -606,13 +713,21 @@ struct ShakeRecipeBuilderSheet: View {
         marketCode = store.preferredMixMarket
         selectedImage = template.imageName
         useSecondPowder = template.usesSecondPowder
-        includeAddIn = template.includesBanana
+        if let idea {
+            selectedImage = idea.imageName
+            title = idea.title.localized
+            addIns = idea.addIns.map {
+                AddInRow(name: L10n.text($0.name), gramsText: $0.grams.formatted(.number.grouping(.never).precision(.fractionLength(0...1))))
+            }
+        } else if template.includesBanana {
+            addIns = [AddInRow(name: L10n.text("Банан"), gramsText: "100")]
+        }
         applyMarketDefaults(marketCode)
     }
 
     private func applyMarketDefaults(_ market: String) {
         let f1s = f1Candidates
-        if let first = f1s.first {
+        if let first = idea?.powder(from: f1s) ?? f1s.first {
             primaryPowderID = first.id
             if let serving = first.servingQuantity {
                 primaryPowderGramsText = serving.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
@@ -625,7 +740,7 @@ struct ShakeRecipeBuilderSheet: View {
                 secondPowderGramsText = serving.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
             }
         }
-        liquidID = ShakeTemplate.defaultLiquidID(for: template, marketCode: market)
+        liquidID = idea?.liquidID ?? ShakeTemplate.defaultLiquidID(for: template, marketCode: market)
         let defaultMl = ShakeTemplate.defaultLiquidMl(for: template, marketCode: market)
         liquidMlText = defaultMl.formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
         if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -639,7 +754,7 @@ struct ShakeRecipeBuilderSheet: View {
             if useSecondPowder {
                 return "\(flavor) + PDM"
             }
-            if includeAddIn {
+            if template.includesBanana, idea == nil, !addIns.isEmpty {
                 return L10n.format("Коктейль %@ с бананом", flavor)
             }
             return L10n.format("Коктейль %@", flavor)
@@ -661,7 +776,7 @@ struct ShakeRecipeBuilderSheet: View {
         dish.servings = 1
         dish.mealKinds = mealKinds.sorted()
         dish.ingredients = ingredients
-        dish.steps = ShakeTemplate.defaultSteps(for: template)
+        dish.steps = ShakeTemplate.defaultSteps(for: template, hasAddIns: ingredients.contains { $0.productRef == nil })
         dish.fixedPortion = true
         dish.manualOnly = true
         dish.imageName = selectedImage
@@ -1183,10 +1298,7 @@ struct RepeatBreakfastSheet: View {
     }
 
     private var openDays: [Int] {
-        (store.currentDay..<7).filter { day in
-            guard let slot = store.state.slots.first(where: { $0.day == day && $0.kind == 0 }) else { return false }
-            return !store.isSkipped(slot) && !store.state.eatenIDs.contains("\(slot.id)-\(selectedMemberID)")
-        }
+        store.openBreakfastDays(for: selectedMemberID)
     }
 
     private var preview: ReplanPreview {
@@ -1257,7 +1369,7 @@ struct RepeatBreakfastSheet: View {
                             }
                         )) {
                             HStack {
-                                Text(store.dateLabel(day).capitalized)
+                                Text(store.dateLabel(day))
                                 Spacer()
                                 if !isOpen {
                                     Text(L10n.text("недоступно")).font(.caption).foregroundStyle(Palette.muted)
@@ -1284,7 +1396,7 @@ struct RepeatBreakfastSheet: View {
                         ForEach(currentPreview.changes) { change in
                             if let slot = store.state.slots.first(where: { $0.id == change.slotID }) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(store.dateLabel(slot.day).capitalized)
+                                    Text(store.dateLabel(slot.day))
                                         .font(.caption.weight(.bold)).foregroundStyle(Palette.terracotta)
                                     Text(change.summaryDetail ?? recipe.displayTitle)
                                         .font(.subheadline).foregroundStyle(Palette.ink)
@@ -1326,18 +1438,138 @@ struct RepeatBreakfastSheet: View {
     private func configureDefaults() {
         guard !initialized else { return }
         initialized = true
-        // Default strictly to the current member if confirmed adult (>=18),
-        // otherwise the first confirmed adult; never silently default to a child.
-        if (store.currentMember.ageYears ?? 0) >= 18 {
-            selectedMemberID = store.currentMember.id
-        } else if let adult = store.state.members.first(where: { ($0.ageYears ?? 0) >= 18 }) {
-            selectedMemberID = adult.id
-        } else {
-            selectedMemberID = store.currentMember.id
-        }
+        selectedMemberID = store.defaultShakeMemberID
         if let firstOpen = openDays.first {
             selectedDays = [firstOpen]
         }
+    }
+}
+
+/// One person's breakfasts for the open days of this week, each day with its own shake.
+/// Applies through the same preview as a single repeat, so nothing changes silently.
+struct BreakfastWeekSheet: View {
+    @EnvironmentObject var store: LadStore
+    @Environment(\.dismiss) private var dismiss
+
+    let shakes: [Recipe]
+
+    @State private var memberID = ""
+    @State private var choices: [Int: String] = [:]
+    @State private var confirmNonAdult = false
+
+    private var member: FamilyMember? { store.state.members.first { $0.id == memberID } }
+    private var needsAgeConfirmation: Bool { (member?.ageYears ?? 0) < 18 }
+    private var openDays: [Int] { store.openBreakfastDays(for: memberID) }
+    private var preview: ReplanPreview {
+        let byID = Dictionary(shakes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return store.makeBreakfastWeekPreview(recipesByDay: choices.compactMapValues { byID[$0] }, memberID: memberID)
+    }
+
+    var body: some View {
+        NavigationStack {
+            let current = preview
+            Form {
+                Section {
+                    Picker(L10n.text("Для кого"), selection: $memberID) {
+                        ForEach(store.state.members) { Text($0.name).tag($0.id) }
+                    }
+                    if needsAgeConfirmation {
+                        Label(L10n.text("Возраст участника меньше 18 лет или не указан. Коктейли и заменители еды не подбираются автоматически для детей — убедитесь, что это подходит."),
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote).foregroundStyle(Palette.terracotta)
+                        Toggle(L10n.text("Подтверждаю назначение вручную"), isOn: $confirmNonAdult)
+                            .tint(Palette.terracotta)
+                    }
+                } footer: {
+                    Text(L10n.text("Завтраки остальной семьи, обеды и ужины не меняются."))
+                }
+
+                Section {
+                    if openDays.isEmpty {
+                        Text(L10n.text("На этой неделе не осталось открытых завтраков."))
+                            .foregroundStyle(Palette.muted)
+                    }
+                    ForEach(openDays, id: \.self) { day in
+                        Picker(store.dateLabel(day), selection: Binding(
+                            get: { choices[day] ?? "" },
+                            set: { choices[day] = $0.isEmpty ? nil : $0 }
+                        )) {
+                            Text(L10n.text("Не менять")).tag("")
+                            ForEach(shakes) { Text($0.displayTitle).tag($0.id) }
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text(L10n.text("Дни текущей недели"))
+                        Spacer()
+                        Button(L10n.text("По очереди")) {
+                            choices = BreakfastRotation.fill(openDays: openDays, recipeIDs: shakes.map(\.id))
+                        }
+                        .font(.caption.weight(.semibold))
+                        .disabled(openDays.isEmpty)
+                    }
+                } footer: {
+                    Text(L10n.text("Список покупок обновится, дневник и запасы — нет."))
+                }
+
+                if !choices.isEmpty {
+                    Section(L10n.text("Предпросмотр изменений")) {
+                        if current.changes.isEmpty {
+                            Text(current.explanation).font(.footnote).foregroundStyle(Palette.muted)
+                            Text(current.emptyMessage).font(.subheadline)
+                        }
+                        ForEach(current.changes) { change in
+                            if let slot = store.state.slots.first(where: { $0.id == change.slotID }) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(store.dateLabel(slot.day))
+                                        .font(.caption.weight(.bold)).foregroundStyle(Palette.terracotta)
+                                    Text(change.summaryDetail ?? "").font(.subheadline)
+                                }
+                            }
+                        }
+                        ForEach(current.shoppingDelta, id: \.self) { line in
+                            Text("• \(line)").font(.caption).foregroundStyle(Palette.muted)
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.canvas.ignoresSafeArea())
+            .navigationTitle(L10n.text("Завтраки"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Отмена")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.text("Применить")) {
+                        store.applyReplan(preview)
+                        dismiss()
+                    }
+                    .disabled(current.changes.isEmpty || (needsAgeConfirmation && !confirmNonAdult))
+                }
+            }
+            .onAppear { if memberID.isEmpty { memberID = store.defaultShakeMemberID } }
+            .onChange(of: memberID) { _, _ in
+                confirmNonAdult = false
+                let open = Set(openDays)
+                choices = choices.filter { open.contains($0.key) }
+            }
+        }
+    }
+}
+
+extension LadStore {
+    /// Breakfasts that can still change this week for one person.
+    func openBreakfastDays(for memberID: String) -> [Int] {
+        (currentDay..<7).filter { day in
+            guard let slot = state.slots.first(where: { $0.day == day && $0.kind == 0 }) else { return false }
+            return !isSkipped(slot) && !state.eatenIDs.contains("\(slot.id)-\(memberID)")
+        }
+    }
+
+    /// Current member when a confirmed adult, otherwise the first confirmed adult; a child is never picked silently.
+    var defaultShakeMemberID: String {
+        if (currentMember.ageYears ?? 0) >= 18 { return currentMember.id }
+        return state.members.first { ($0.ageYears ?? 0) >= 18 }?.id ?? currentMember.id
     }
 }
 

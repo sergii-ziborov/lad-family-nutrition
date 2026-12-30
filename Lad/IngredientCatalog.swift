@@ -243,14 +243,22 @@ enum FoodCost {
         return prices.filter { $0.id == key }.max { $0.updatedAt < $1.updatedAt }
             .flatMap { $0.deletedAt == nil && $0.isValid ? $0 : nil }
     }
+    /// A reference milk card is generic milk, so without its own price it costs
+    /// what the family's milk costs. Branded label products never borrow a price.
+    private static func genericMilk(for source: Ingredient) -> Ingredient? {
+        guard source.productRef?.hasPrefix("ref.milk.") == true else { return nil }
+        return Ingredient(name: "Молоко", amount: source.amount, unit: source.unit, category: source.category)
+    }
     static func ingredient(_ source: Ingredient, prices: [IngredientPrice], multiplier: Double = 1) -> IngredientCost? {
         if let ref = source.productRef, !ref.isEmpty {
-            return ingredient(source, price: price(forProductRef: ref, prices: prices), multiplier: multiplier)
+            if let own = price(forProductRef: ref, prices: prices) { return ingredient(source, price: own, multiplier: multiplier) }
+            return genericMilk(for: source).flatMap { ingredient($0, prices: prices, multiplier: multiplier) }
         }
         return ingredient(source, price: price(for: source.name, prices: prices), multiplier: multiplier)
     }
     static func ingredient(_ source: Ingredient, priceIndex: PriceIndex, multiplier: Double = 1) -> IngredientCost? {
-        ingredient(source, price: priceIndex.price(for: source), multiplier: multiplier)
+        if let cost = ingredient(source, price: priceIndex.price(for: source), multiplier: multiplier) { return cost }
+        return genericMilk(for: source).flatMap { ingredient($0, price: priceIndex.price(for: $0), multiplier: multiplier) }
     }
     private static func ingredient(_ source: Ingredient, price: IngredientPrice?, multiplier: Double) -> IngredientCost? {
         guard multiplier.isFinite, multiplier > 0, let price else { return nil }
@@ -299,7 +307,7 @@ enum FoodCost {
     static func recipe(_ recipe: Recipe, priceIndex: PriceIndex, servings: Double = 1) -> RecipeCost {
         var result = RecipeCost()
         guard servings.isFinite, servings > 0, recipe.baseServings > 0 else { return result }
-        for ingredient in recipe.ingredients {
+        for ingredient in recipe.ingredients where ingredient.productRef != LabelProductCatalog.drinkingWaterID {
             if let cost = self.ingredient(ingredient, priceIndex: priceIndex, multiplier: servings / recipe.baseServings) {
                 result.totals[cost.currency, default: 0] += cost.amount
                 result.maximums[cost.currency, default: 0] += cost.maximum

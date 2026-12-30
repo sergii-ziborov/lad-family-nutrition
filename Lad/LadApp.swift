@@ -18,6 +18,7 @@ extension EnvironmentValues {
     @StateObject private var accessLock = AppAccessLock()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(L10n.languageKey) private var language = "system"
+    @AppStorage(FestiveSeason.modeKey) private var festiveMode = FestiveSeason.automatic
     #if DEBUG
     @State private var showsSplash = !ProcessInfo.processInfo.arguments.contains("--screenshots")
     #else
@@ -48,6 +49,7 @@ extension EnvironmentValues {
             .environmentObject(accessLock)
             .environment(\.locale, Locale(identifier: language == "system" ? L10n.languageCode : language))
             .environment(\.layoutDirection, L10n.languageCode == "he" ? .rightToLeft : .leftToRight)
+            .environment(\.festive, FestiveSeason.isOn(festiveMode, date: store.now))
             .tint(Palette.sage)
             .preferredColorScheme(.light)
             .onChange(of: scenePhase) { _, phase in
@@ -164,9 +166,14 @@ struct AppShell: View {
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "ready-mixes"] where args.contains("--screenshot-" + page) { return page }
+        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "ready-mixes", "shake-idea", "breakfast-week", "feeds", "feed-recipe", "feed-save", "feed-custom", "new-year"] where args.contains("--screenshot-" + page) { return page }
         #endif
         return nil
+    }
+    @ViewBuilder private var feedScreenshotPage: some View {
+        #if DEBUG
+        FeedScreenshotPage(page: screenshotPage ?? "feeds")
+        #endif
     }
     init(openInvitation: @escaping (URL) -> Void) {
         self.openInvitation = openInvitation
@@ -202,6 +209,10 @@ struct AppShell: View {
             NavigationStack { WeekView() }.tabItem { Label("Меню", systemImage: "calendar") }.tag(1)
             NavigationStack {
                 if screenshotPage == "ready-mixes" { ReadyMixesHubView() }
+                else if screenshotPage == "shake-idea" { ShakeRecipeBuilderSheet(template: ShakeIdea.all[7].template, idea: ShakeIdea.all[7]) }
+                else if screenshotPage == "new-year" { NewYearTableSheet() }
+                else if screenshotPage == "breakfast-week" { BreakfastWeekSheet(shakes: Array(store.allRecipes.filter { $0.mealKinds.contains(0) }.prefix(3))) }
+                else if screenshotPage?.hasPrefix("feed") == true { feedScreenshotPage }
                 else if let screenshotCourseID { CourseDetailView(courseID: screenshotCourseID) }
                 else { CatalogHubView() }
             }.tabItem { Label("Каталог", systemImage: "books.vertical") }.tag(2)
@@ -224,6 +235,25 @@ struct AppShell: View {
     }
 
 }
+
+#if DEBUG
+/// Connects the first open collection for local screenshots only.
+private struct FeedScreenshotPage: View {
+    @ObservedObject private var library = RecipeFeedLibrary.shared
+    @StateObject private var translator = FeedTranslator()
+    let page: String
+    var body: some View {
+        Group {
+            if page == "feed-custom" { CustomFeedSheet() }
+            else if page != "feeds", let entry = library.recipes.first(where: { $0.recipe.image != nil && $0.recipe.ingredients.count > 5 && $0.recipe.isComplete }) {
+                if page == "feed-save" { PersonalDishEditor(dish: entry.recipe.personalDish(from: entry.feed), originalLines: entry.recipe.ingredients) }
+                else { FeedRecipeView(feed: entry.feed, recipe: entry.recipe, translator: translator) }
+            } else { RecipeFeedsView() }
+        }
+        .task { for feed in RecipeFeed.builtIn where !library.isConnected(feed.id) { await library.connect(feed) } }
+    }
+}
+#endif
 
 struct MenuSourceEmptyState: View {
     @Environment(\.openCatalogueTab) private var openCatalogueTab
@@ -324,6 +354,7 @@ struct DayPicker: View {
 
 struct TodayView: View {
     @EnvironmentObject var store: LadStore
+    @Environment(\.festive) private var festive
     let openWeek: () -> Void
     @State private var showBudget = false
     @State private var replanAfterBudget = false
@@ -349,7 +380,7 @@ struct TodayView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
-                header
+                header.festiveGarland(festive)
                 PlannerOverview(openWeek: openWeek, openBudget: { showBudget = true })
                 if store.hasVisibleMenu {
                     let slots = daySlots
@@ -396,9 +427,9 @@ struct TodayView: View {
                     .padding(.horizontal, 4).padding(.vertical, 8)
                 }.buttonStyle(.plain)
             }
-            .padding(.horizontal, 21).padding(.top, 8).padding(.bottom, 24)
+            .padding(.horizontal, 21).padding(.top, festive ? 0 : 8).padding(.bottom, 24)
         }
-        .background(Palette.canvas.ignoresSafeArea())
+        .festiveBackground(festive)
         .onAppear {
             store.maintainsDayMenu = true; store.scheduleDayMenuFill()
             #if DEBUG
@@ -484,6 +515,7 @@ struct TodayView: View {
 private struct PlannerOverview: View {
     @EnvironmentObject private var store: LadStore
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.festive) private var festive
     let openWeek: () -> Void
     let openBudget: () -> Void
 
@@ -493,6 +525,10 @@ private struct PlannerOverview: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
         VStack(alignment: .leading, spacing: 12) {
+            if festive {
+                Label(FestiveSeason.greeting(store.now), systemImage: "sparkles")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Garland.gold)
+            }
             Button(action: openBudget) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -541,10 +577,11 @@ private struct PlannerOverview: View {
         .buttonStyle(.plain)
         .multilineTextAlignment(.leading)
         .foregroundStyle(.white)
-        .padding(18)
+        .padding(18).padding(.top, festive ? 8 : 0)
         .background(LinearGradient(colors: [Palette.ink, Palette.sage],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 23))
+        .festiveCard(festive, cornerRadius: 23)
     }
 }
 
@@ -1007,7 +1044,7 @@ struct PersonPickerSheet: View {
                         Text(member.initials).frame(width: 38, height: 38).background(Palette.paleSage, in: Circle())
                         VStack(alignment: .leading) {
                             Text(member.name).font(.system(size: 15, weight: .semibold))
-                            Text(member.goal).font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            Text(L10n.text(member.goal)).font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
                         if member.id == store.state.selectedMemberID { Image(systemName: "checkmark").foregroundStyle(Palette.sage) }

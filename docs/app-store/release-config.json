@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "build": "57",
+  "version": "1.0.8",
+  "build": "58",
   "bundleIdentifier": "app.lad.family",
   "publisherLegalName": "Serhii Ziborov",
   "supportEmail": "sergii.ziborov@gmail.com",
@@ -17,7 +17,7 @@
   "appPrice": "USD 3.99 in the United States, with App Store regional equivalents",
   "paidCoursesAvailable": false,
   "authorPayoutsAvailable": false,
-  "submissionStatus": "1.0.7 (57) local candidate. Review distribution countries, label rights, privacy declarations and content provenance before submission.",
+  "submissionStatus": "1.0.8 (58) TestFlight candidate. Review distribution countries, label rights, privacy declarations and content provenance before submission.",
   "appName": "Ladlekin: Weekly Meal Planner",
   "subtitle": "Grocery budget & body log",
   "primaryLocaleProposal": "en-US",

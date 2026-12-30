@@ -232,6 +232,12 @@ struct LabelProduct: Identifiable, Codable, Equatable, Hashable {
         nutrientsPerBasis.values.allSatisfy(\.isValid)
     }
 
+    /// Pack price split by the label serving. `nil` when the units cannot be compared.
+    func pricePerServing(_ price: IngredientPrice) -> Double? {
+        guard let serving = servingQuantity, serving > 0, price.packageQuantity > 0, servingUnit == price.packageUnit else { return nil }
+        return price.packagePrice * serving / price.packageQuantity
+    }
+
     func displayTitle(includeMarket: Bool = true) -> String {
         if isReferenceLiquid {
             return flavorTitle.localized
@@ -423,9 +429,11 @@ struct LabelProductPackPayload: Codable, Equatable {
 enum LabelProductCatalog {
     static let herbalifePackID = "herbalife-shakes"
     static let referenceLiquidsPackID = "reference-liquids"
+    /// Tap water in a shake is not a shopping expense.
+    static let drinkingWaterID = "ref.water.drinking.v1"
 
     static var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.7"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.8"
     }
 
     static let bundled: [LabelProduct] = {
@@ -862,10 +870,10 @@ struct ShakeTemplate: Identifiable, Hashable {
         return template.defaultLiquidMl
     }
 
-    static func defaultSteps(for template: ShakeTemplate) -> [String] {
-        if template.includesBanana {
+    static func defaultSteps(for template: ShakeTemplate, hasAddIns: Bool? = nil) -> [String] {
+        if hasAddIns ?? template.includesBanana {
             return [
-                L10n.text("Отмерьте жидкость, сухую смесь и фрукт по вашим количествам."),
+                L10n.text("Отмерьте жидкость, сухую смесь и добавки по вашим количествам."),
                 L10n.text("Взбейте в блендере до однородности и подавайте сразу.")
             ]
         }
@@ -874,6 +882,90 @@ struct ShakeTemplate: Identifiable, Hashable {
             L10n.text("Тщательно взбейте до однородности.")
         ]
     }
+}
+
+/// One weighed ingredient added to a shake next to the dry mix and the liquid.
+struct ShakeAddIn: Hashable {
+    /// Catalogue ingredient name (Russian key), so energy, price and allergens resolve.
+    let name: String
+    let grams: Double
+}
+
+/// A ready combination for the shake builder. It only prefills the form: the mix
+/// and its serving still come from the label of the chosen market, and every
+/// amount stays editable. Ideas describe taste, never an effect on the body.
+struct ShakeIdea: Identifiable, Hashable {
+    let id: String
+    let title: LocalizedText
+    let imageName: String
+    /// Preferred flavours as fragments of `LabelProduct.id`, best first.
+    let flavors: [String]
+    let liquidID: String?
+    let addIns: [ShakeAddIn]
+    var isNewYear = false
+
+    /// Neutral base: one dry mix with a liquid.
+    var template: ShakeTemplate {
+        ShakeTemplate.all.first { $0.id == (liquidID == nil ? "f1-milk" : "f1-plant") } ?? ShakeTemplate.all[0]
+    }
+
+    func powder(from candidates: [LabelProduct]) -> LabelProduct? {
+        for flavor in flavors {
+            if let match = candidates.first(where: { $0.id.contains(flavor) }) { return match }
+        }
+        return candidates.first
+    }
+
+    var addInsLine: String {
+        addIns.map { "\(L10n.text($0.name)) \($0.grams.formatted(.number.precision(.fractionLength(0...1)))) \(L10n.text("г"))" }
+            .joined(separator: " · ")
+    }
+
+    static func ordered(newYearFirst: Bool) -> [ShakeIdea] {
+        guard newYearFirst else { return all }
+        return all.filter(\.isNewYear) + all.filter { !$0.isNewYear }
+    }
+
+    static let all: [ShakeIdea] = [
+        ShakeIdea(id: "banana-cinnamon",
+                  title: LocalizedText(ru: "Банан и корица", en: "Banana and cinnamon", uk: "Банан і кориця", he: "בננה וקינמון"),
+                  imageName: "Shake-banana-milk", flavors: ["banana", "vanilla"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Банан", grams: 80), ShakeAddIn(name: "Корица", grams: 1)]),
+        ShakeIdea(id: "berries",
+                  title: LocalizedText(ru: "Ягодный", en: "Berry", uk: "Ягідний", he: "פירות יער"),
+                  imageName: "Shake-fruit-blend", flavors: ["summer-berries", "strawberry", "vanilla", "banana"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Ягоды", grams: 80)]),
+        ShakeIdea(id: "chocolate-banana",
+                  title: LocalizedText(ru: "Шоколад и банан", en: "Chocolate and banana", uk: "Шоколад і банан", he: "שוקולד ובננה"),
+                  imageName: "Shake-chocolate-milk", flavors: ["smooth-chocolate", "dutch-chocolate", "chocolate"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Банан", grams: 80)]),
+        ShakeIdea(id: "apple-cinnamon",
+                  title: LocalizedText(ru: "Яблоко и корица", en: "Apple and cinnamon", uk: "Яблуко і кориця", he: "תפוח וקינמון"),
+                  imageName: "Shake-vanilla-protein", flavors: ["vanilla", "cookie", "banana"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Яблоко", grams: 100), ShakeAddIn(name: "Корица", grams: 1)]),
+        ShakeIdea(id: "oats-berries",
+                  title: LocalizedText(ru: "Овсянка и ягоды", en: "Oats and berries", uk: "Вівсянка і ягоди", he: "שיבולת שועל ופירות יער"),
+                  imageName: "Shake-fruit-blend", flavors: ["cookie", "strawberry", "vanilla", "banana"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Овсяные хлопья", grams: 15), ShakeAddIn(name: "Ягоды", grams: 60)]),
+        ShakeIdea(id: "kiwi-spinach",
+                  title: LocalizedText(ru: "Киви и шпинат", en: "Kiwi and spinach", uk: "Ківі та шпинат", he: "קיווי ותרד"),
+                  imageName: "Shake-vanilla-protein", flavors: ["vanilla", "banana"], liquidID: "ref.plant.oat-unsweetened.v1",
+                  addIns: [ShakeAddIn(name: "Киви", grams: 70), ShakeAddIn(name: "Шпинат", grams: 20)]),
+        ShakeIdea(id: "orange",
+                  title: LocalizedText(ru: "Апельсиновый", en: "Orange", uk: "Апельсиновий", he: "תפוז"),
+                  imageName: "Shake-banana-milk", flavors: ["vanilla", "banana"], liquidID: "ref.plant.soy-fortified.v1",
+                  addIns: [ShakeAddIn(name: "Апельсин", grams: 100)]),
+        ShakeIdea(id: "new-year-mandarin",
+                  title: LocalizedText(ru: "Новогодний: мандарин и корица", en: "New Year: mandarin and cinnamon",
+                                       uk: "Новорічний: мандарин і кориця", he: "לשנה החדשה: מנדרינה וקינמון"),
+                  imageName: "Shake-banana-milk", flavors: ["vanilla", "banana"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Мандарин", grams: 100), ShakeAddIn(name: "Корица", grams: 1)], isNewYear: true),
+        ShakeIdea(id: "new-year-chocolate-orange",
+                  title: LocalizedText(ru: "Новогодний: шоколад, апельсин и имбирь", en: "New Year: chocolate, orange and ginger",
+                                       uk: "Новорічний: шоколад, апельсин та імбир", he: "לשנה החדשה: שוקולד, תפוז וג׳ינג׳ר"),
+                  imageName: "Shake-chocolate-milk", flavors: ["smooth-chocolate", "dutch-chocolate", "chocolate"], liquidID: nil,
+                  addIns: [ShakeAddIn(name: "Апельсин", grams: 80), ShakeAddIn(name: "Имбирь", grams: 2)], isNewYear: true)
+    ]
 }
 
 /// Per-dish participant & explicit fixed-serving assignment inside one `MealSlot`.
@@ -1090,5 +1182,15 @@ enum BreakfastRepeatPreset: String, CaseIterable, Identifiable {
         case .everyOtherDay:
             return Set(sorted.enumerated().compactMap { $0.offset.isMultiple(of: 2) ? $0.element : nil })
         }
+    }
+}
+
+/// Fills the open breakfasts of the week with several saved shakes in turn.
+enum BreakfastRotation {
+    static func fill(openDays: [Int], recipeIDs: [String]) -> [Int: String] {
+        guard !recipeIDs.isEmpty else { return [:] }
+        return Dictionary(uniqueKeysWithValues: Set(openDays).sorted().enumerated().map { offset, day in
+            (day, recipeIDs[offset % recipeIDs.count])
+        })
     }
 }

@@ -14,12 +14,18 @@ struct LaunchSplash: View {
         return 1_300_000_000
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.festive) private var festive
     @State private var appeared = false
     @State private var start = Date()
 
     var body: some View {
         ZStack {
             Palette.canvas.ignoresSafeArea()
+            if festive {
+                // Fades in after the hand-off, because the system launch screen has no snow.
+                Snowfall(count: 46, color: Color(red: 0.70, green: 0.80, blue: 0.80))
+                    .opacity(appeared ? 1 : 0).animation(.easeOut(duration: 0.6), value: appeared)
+            }
             TimelineView(.animation(paused: reduceMotion)) { timeline in
                 let time = timeline.date.timeIntervalSince(start)
                 // A slow breath, starting from exactly the launch-screen size.

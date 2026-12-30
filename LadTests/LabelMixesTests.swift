@@ -95,7 +95,7 @@ final class LabelMixesTests: XCTestCase {
     // MARK: - Bundled Label Catalog Validation (IL + GB + US + Reference Liquids)
     func testBundledLabelProductsCatalogIntegrity() throws {
         let products = LabelProductCatalog.bundled
-        XCTAssertEqual(products.count, 16, "9 Herbalife SKUs (IL/GB/US) + 7 reference liquids")
+        XCTAssertEqual(products.count, 22, "15 Herbalife SKUs (IL/GB/US) + 7 reference liquids")
         XCTAssertTrue(products.allSatisfy(\.isValid))
         let byID = Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0) })
 
@@ -111,6 +111,15 @@ final class LabelMixesTests: XCTestCase {
         let gbChoc = try XCTUnwrap(byID["herbalife.f1.smooth-chocolate.gb.v1"])
         XCTAssertTrue(ilChoc.allergens.contains("Злаки с глютеном"))
         XCTAssertFalse(gbChoc.allergens.contains("Злаки с глютеном"))
+
+        // Every UK Formula 1 label prints soy and gluten-free oat fibre in bold as allergens.
+        let ukFormula1 = products.filter { $0.marketCode == "GB" && $0.line == "Formula 1" }
+        XCTAssertEqual(Set(ukFormula1.compactMap(\.sku)), ["4462", "4463", "4465", "4466", "4467", "4468", "4470", "4471"])
+        for product in ukFormula1 {
+            XCTAssertEqual(product.allergens, ["Соя", "Овёс"], product.id)
+            XCTAssertEqual(product.kcalPerBasis, 398, product.id)
+            XCTAssertTrue(product.source.link?.absoluteString.contains("pl-\(product.sku ?? "?")-gb.pdf") == true, product.id)
+        }
 
         // US Formula 1 & PDM exact dry basis servings & zero vs nil fiber
         let usVanilla = try XCTUnwrap(byID["herbalife.f1.french-vanilla.us.v1"])
@@ -128,6 +137,84 @@ final class LabelMixesTests: XCTestCase {
         XCTAssertNil(ilPDM.nutrientsPerBasis["iron"])
         XCTAssertTrue(ilPDM.allergens.contains("Молоко"))
         XCTAssertTrue(ilPDM.allergens.contains("Соя"))
+    }
+
+    // MARK: - Ready combinations, weekly breakfasts and serving price
+    func testShakeIdeasResolveInEveryMarket() throws {
+        let products = LabelProductCatalog.index()
+        XCTAssertEqual(Set(ShakeIdea.all.map(\.id)).count, ShakeIdea.all.count)
+        for market in LabelProduct.supportedMarkets {
+            let powders = products.values.filter { $0.marketCode == market && $0.role == "powder" && $0.line == "Formula 1" }.sorted { $0.id < $1.id }
+            for idea in ShakeIdea.all {
+                let powder = try XCTUnwrap(idea.powder(from: powders), "\(market) \(idea.id)")
+                let liquidID = idea.liquidID ?? ShakeTemplate.defaultLiquidID(for: idea.template, marketCode: market)
+                let liquid = try XCTUnwrap(products[liquidID], "\(market) \(idea.id)")
+                let ingredients = [
+                    Ingredient(name: powder.packageTitle, amount: powder.servingQuantity, unit: "г", category: powder.category, productRef: powder.id),
+                    Ingredient(name: liquid.packageTitle, amount: 250, unit: "мл", category: liquid.category, productRef: liquid.id)
+                ] + idea.addIns.map { PersonalDish.ingredient(named: $0.name, amount: $0.grams, unit: "г") }
+                let result = LabelCompositionResolver.evaluate(ingredients: ingredients, baseServings: 1, products: products)
+                XCTAssertNotNil(result.exactKcalPerServing, "\(market) \(idea.id): \(result.unresolvedIngredientNames)")
+            }
+        }
+        XCTAssertTrue(ShakeIdea.ordered(newYearFirst: true).prefix(2).allSatisfy(\.isNewYear))
+        XCTAssertEqual(ShakeIdea.ordered(newYearFirst: false), ShakeIdea.all)
+    }
+
+    func testBreakfastRotationAlternatesShakes() {
+        XCTAssertEqual(BreakfastRotation.fill(openDays: [4, 1, 2], recipeIDs: ["a", "b"]), [1: "a", 2: "b", 4: "a"])
+        XCTAssertTrue(BreakfastRotation.fill(openDays: [1], recipeIDs: []).isEmpty)
+    }
+
+    @MainActor
+    func testBreakfastWeekGivesOnePersonDifferentShakesPerDay() throws {
+        let store = LadStore()
+        var state = DemoState.initial()
+        let anna = FamilyMember(id: "anna", name: "Анна", goal: "Баланс", portion: 1, allergies: [], ageYears: 34)
+        let igor = FamilyMember(id: "igor", name: "Игорь", goal: "Баланс", portion: 1, allergies: [], ageYears: 38)
+        state.members = [anna, igor]
+        state.selectedMemberID = anna.id
+        for index in state.slots.indices { state.slots[index].memberIDs = [anna.id, igor.id] }
+        let (powder, milk, _) = makeFixtureCatalog()
+        state.labelProducts = [powder, milk]
+        let first = makeFixtureShake(powder: powder, milk: milk, id: "personal-dish-one")
+        let second = makeFixtureShake(powder: powder, milk: milk, id: "personal-dish-two")
+        state.personalCookbook = PersonalCookbook(kitchens: [], dishes: [first, second])
+        store.state = state
+        store.refreshClock(Calendar.current.date(byAdding: .hour, value: 7, to: store.state.startDate)!)
+        let dinners = store.state.slots.filter { $0.kind != 0 }.map(\.allRecipeIDs)
+        let choices = BreakfastRotation.fill(openDays: [1, 2, 3], recipeIDs: [first.id, second.id]).compactMapValues { store.recipesByID[$0] }
+
+        let preview = store.makeBreakfastWeekPreview(recipesByDay: choices, memberID: anna.id)
+        XCTAssertEqual(preview.changes.count, 3)
+        store.applyReplan(preview)
+        for (day, id) in [(1, first.id), (2, second.id), (3, first.id)] {
+            XCTAssertEqual(store.recipes(store.slot(day, 0), for: anna.id).map(\.id), [id], "day \(day)")
+            XCTAssertFalse(store.recipes(store.slot(day, 0), for: igor.id).contains { $0.id == id }, "day \(day)")
+        }
+        XCTAssertEqual(store.state.slots.filter { $0.kind != 0 }.map(\.allRecipeIDs), dinners)
+        XCTAssertTrue(store.makeBreakfastWeekPreview(recipesByDay: choices, memberID: anna.id).changes.isEmpty, "Applying twice changes nothing")
+    }
+
+    func testServingPriceUsesFamilyMilkAndIgnoresTapWater() throws {
+        let products = LabelProductCatalog.index()
+        let powder = try XCTUnwrap(products["herbalife.f1.vanilla-cream.gb.v1"])
+        let canister = IngredientPrice(productName: "F1", packagePrice: 55, packageQuantity: 550, packageUnit: "г", currency: "GBP", productRef: powder.id)
+        let milk = IngredientPrice(productName: "Молоко", packagePrice: 2, packageQuantity: 1000, packageUnit: "мл", currency: "GBP")
+        XCTAssertEqual(try XCTUnwrap(powder.pricePerServing(canister)), 2.6, accuracy: 0.0001)
+        func cost(_ liquid: String) -> RecipeCost {
+            let dish = PersonalDish(name: "Shake", servings: 1, ingredients: [
+                Ingredient(name: "F1", amount: 26, unit: "г", category: "", productRef: powder.id),
+                Ingredient(name: "Liquid", amount: 250, unit: "мл", category: "", productRef: liquid)
+            ], steps: ["Shake."], fixedPortion: true)
+            return FoodCost.recipe(dish.resolvedRecipe(products: products), prices: [canister, milk])
+        }
+        let withMilk = cost("ref.milk.semi-skimmed-1-5.v1")
+        XCTAssertEqual(try XCTUnwrap(withMilk.totals["GBP"]), 3.1, accuracy: 0.0001)
+        XCTAssertTrue(withMilk.missingNames.isEmpty)
+        XCTAssertEqual(try XCTUnwrap(cost(LabelProductCatalog.drinkingWaterID).totals["GBP"]), 2.6, accuracy: 0.0001)
+        XCTAssertTrue(cost(LabelProductCatalog.drinkingWaterID).missingNames.isEmpty)
+        XCTAssertEqual(cost("ref.plant.soy-fortified.v1").missingNames.count, 1, "A plant drink never borrows the price of milk")
     }
 
     // MARK: - Section 9.2 Exact Arithmetic Fixture & Invariants 1, 2, 3, 5, 6, 7, 23, 24, 29

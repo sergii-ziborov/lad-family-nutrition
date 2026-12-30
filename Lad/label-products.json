@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "minAppVersion": "1.0.7",
   "packID": "herbalife-shakes",
-  "packVersion": 1,
-  "checkedDate": "2026-12-16",
+  "packVersion": 2,
+  "checkedDate": "2026-12-30",
   "products": [
     {
       "id": "herbalife.f1.banana-cream.il.v1",
@@ -78,7 +78,7 @@
       "source": {
         "publisher": "Herbalife Israel",
         "url": "https://herbalife.co.il/wp-content/uploads/2026/01/LPR4462IS-00_VP1-scaled.jpg",
-        "checkedDate": "2026-12-16",
+        "checkedDate": "2026-12-30",
         "isUserEdited": false
       }
     },
@@ -155,7 +155,7 @@
       "source": {
         "publisher": "Herbalife Israel",
         "url": "https://herbalife.co.il/wp-content/uploads/2026/01/LPR4468IS0A-00_VP1-scaled.jpg",
-        "checkedDate": "2026-12-16",
+        "checkedDate": "2026-12-30",
         "isUserEdited": false
       }
     },
@@ -293,7 +293,7 @@
         "uk": "2 мірні ложки (26 г)",
         "he": "2 כפות מדידה (26 גרם)"
       },
-      "allergens": ["Соя"],
+      "allergens": ["Соя", "Овёс"],
       "allergenStatus": "declared",
       "preparedReferences": [
         {
@@ -321,7 +321,7 @@
       "source": {
         "publisher": "Herbalife Europe (UK/EU)",
         "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4462-gb.pdf",
-        "checkedDate": "2026-12-16",
+        "checkedDate": "2026-12-30",
         "isUserEdited": false
       }
     },
@@ -380,7 +380,7 @@
         "uk": "2 мірні ложки (26 г)",
         "he": "2 כפות מדידה (26 גרם)"
       },
-      "allergens": ["Соя"],
+      "allergens": ["Соя", "Овёс"],
       "allergenStatus": "declared",
       "preparedReferences": [
         {
@@ -408,7 +408,529 @@
       "source": {
         "publisher": "Herbalife Europe (UK/EU)",
         "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4468-gb.pdf",
-        "checkedDate": "2026-12-16",
+        "checkedDate": "2026-12-30",
+        "isUserEdited": false
+      }
+    },
+    {
+      "id": "herbalife.f1.strawberry-delight.gb.v1",
+      "packID": "herbalife-shakes",
+      "brand": "Herbalife",
+      "line": "Formula 1",
+      "packageTitle": "Formula 1 — Strawberry Delight",
+      "flavorTitle": {
+        "ru": "Клубника",
+        "en": "Strawberry Delight",
+        "uk": "Полуниця",
+        "he": "תות"
+      },
+      "marketCode": "GB",
+      "sku": "4463",
+      "labelRevision": "L4463V10B-00",
+      "role": "powder",
+      "nutritionBasis": "asSold",
+      "basisQuantity": 100,
+      "basisUnit": "г",
+      "kcalPerBasis": 398,
+      "nutrientsPerBasis": {
+        "protein": { "amount": 35, "unit": "г" },
+        "fat": { "amount": 9.7, "unit": "г" },
+        "carbohydrate": { "amount": 33, "unit": "г" },
+        "fiber": { "amount": 18, "unit": "г" },
+        "sodium": { "amount": 480, "unit": "мг", "note": "from 1.2 g salt" },
+        "vitamin_a": { "amount": 1310, "unit": "мкг", "note": "RE" },
+        "vitamin_d": { "amount": 7.9, "unit": "мкг" },
+        "vitamin_e": { "amount": 19, "unit": "мг", "note": "α-TE" },
+        "vitamin_k": { "amount": 118, "unit": "мкг" },
+        "vitamin_c": { "amount": 119, "unit": "мг" },
+        "vitamin_b1": { "amount": 1.2, "unit": "мг" },
+        "vitamin_b2": { "amount": 0.35, "unit": "мг" },
+        "vitamin_b3": { "amount": 24, "unit": "мг", "note": "NE" },
+        "vitamin_b6": { "amount": 1.7, "unit": "мг" },
+        "folate": { "amount": 250, "unit": "мкг", "note": "folic acid" },
+        "vitamin_b12": { "amount": 1.0, "unit": "мкг" },
+        "calcium": { "amount": 460, "unit": "мг" },
+        "phosphorus": { "amount": 890, "unit": "мг" },
+        "magnesium": { "amount": 431, "unit": "мг" },
+        "iron": { "amount": 22, "unit": "мг" },
+        "zinc": { "amount": 12, "unit": "мг" },
+        "selenium": { "amount": 120, "unit": "мкг" },
+        "potassium": { "amount": 1420, "unit": "мг" }
+      },
+      "packageQuantity": 550,
+      "packageUnit": "г",
+      "servingQuantity": 26,
+      "servingUnit": "г",
+      "servingMeasureLabel": {
+        "ru": "2 мерные ложки (26 г)",
+        "en": "2 scoops (26 g)",
+        "uk": "2 мірні ложки (26 г)",
+        "he": "2 כפות מדידה (26 גרם)"
+      },
+      "allergens": ["Соя", "Овёс"],
+      "allergenStatus": "declared",
+      "preparedReferences": [
+        {
+          "description": {
+            "ru": "26 г с 250 мл полуобезжиренного молока 1.5% (справочно UK/EU)",
+            "en": "26 g with 250 ml semi-skimmed milk 1.5% (UK/EU label reference)",
+            "uk": "26 г з 250 мл напівзнежиреного молока 1.5% (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל חלב 1.5% (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 227,
+          "protein": 18
+        },
+        {
+          "description": {
+            "ru": "26 г с 250 мл обогащённого соевого напитка (справочно UK/EU)",
+            "en": "26 g with 250 ml fortified soy beverage (UK/EU label reference)",
+            "uk": "26 г з 250 мл збагаченого соєвого напою (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל משקה סויה מועשר (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 214,
+          "protein": 16
+        }
+      ],
+      "category": "Коктейли и смеси",
+      "source": {
+        "publisher": "Herbalife Europe (UK/EU)",
+        "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4463-gb.pdf",
+        "checkedDate": "2026-12-30",
+        "isUserEdited": false
+      }
+    },
+    {
+      "id": "herbalife.f1.cafe-latte.gb.v1",
+      "packID": "herbalife-shakes",
+      "brand": "Herbalife",
+      "line": "Formula 1",
+      "packageTitle": "Formula 1 — Café Latte",
+      "flavorTitle": {
+        "ru": "Кофе латте",
+        "en": "Café Latte",
+        "uk": "Кава лате",
+        "he": "קפה לאטה"
+      },
+      "marketCode": "GB",
+      "sku": "4465",
+      "labelRevision": "L4465V10B-00",
+      "role": "powder",
+      "nutritionBasis": "asSold",
+      "basisQuantity": 100,
+      "basisUnit": "г",
+      "kcalPerBasis": 398,
+      "nutrientsPerBasis": {
+        "protein": { "amount": 35, "unit": "г" },
+        "fat": { "amount": 9.7, "unit": "г" },
+        "carbohydrate": { "amount": 33, "unit": "г" },
+        "fiber": { "amount": 18, "unit": "г" },
+        "sodium": { "amount": 480, "unit": "мг", "note": "from 1.2 g salt" },
+        "vitamin_a": { "amount": 1180, "unit": "мкг", "note": "RE" },
+        "vitamin_d": { "amount": 7.9, "unit": "мкг" },
+        "vitamin_e": { "amount": 19, "unit": "мг", "note": "α-TE" },
+        "vitamin_k": { "amount": 118, "unit": "мкг" },
+        "vitamin_c": { "amount": 119, "unit": "мг" },
+        "vitamin_b1": { "amount": 1.2, "unit": "мг" },
+        "vitamin_b2": { "amount": 0.35, "unit": "мг" },
+        "vitamin_b3": { "amount": 24, "unit": "мг", "note": "NE" },
+        "vitamin_b6": { "amount": 1.7, "unit": "мг" },
+        "folate": { "amount": 250, "unit": "мкг", "note": "folic acid" },
+        "vitamin_b12": { "amount": 1.0, "unit": "мкг" },
+        "calcium": { "amount": 460, "unit": "мг" },
+        "phosphorus": { "amount": 890, "unit": "мг" },
+        "magnesium": { "amount": 431, "unit": "мг" },
+        "iron": { "amount": 22, "unit": "мг" },
+        "zinc": { "amount": 12, "unit": "мг" },
+        "selenium": { "amount": 79, "unit": "мкг" },
+        "potassium": { "amount": 1570, "unit": "мг" }
+      },
+      "packageQuantity": 550,
+      "packageUnit": "г",
+      "servingQuantity": 26,
+      "servingUnit": "г",
+      "servingMeasureLabel": {
+        "ru": "2 мерные ложки (26 г)",
+        "en": "2 scoops (26 g)",
+        "uk": "2 мірні ложки (26 г)",
+        "he": "2 כפות מדידה (26 גרם)"
+      },
+      "allergens": ["Соя", "Овёс"],
+      "allergenStatus": "declared",
+      "preparedReferences": [
+        {
+          "description": {
+            "ru": "26 г с 250 мл полуобезжиренного молока 1.5% (справочно UK/EU)",
+            "en": "26 g with 250 ml semi-skimmed milk 1.5% (UK/EU label reference)",
+            "uk": "26 г з 250 мл напівзнежиреного молока 1.5% (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל חלב 1.5% (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 227,
+          "protein": 18
+        },
+        {
+          "description": {
+            "ru": "26 г с 250 мл обогащённого соевого напитка (справочно UK/EU)",
+            "en": "26 g with 250 ml fortified soy beverage (UK/EU label reference)",
+            "uk": "26 г з 250 мл збагаченого соєвого напою (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל משקה סויה מועשר (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 214,
+          "protein": 16
+        }
+      ],
+      "category": "Коктейли и смеси",
+      "source": {
+        "publisher": "Herbalife Europe (UK/EU)",
+        "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4465-gb.pdf",
+        "checkedDate": "2026-12-30",
+        "isUserEdited": false
+      }
+    },
+    {
+      "id": "herbalife.f1.vanilla-cream.gb.v1",
+      "packID": "herbalife-shakes",
+      "brand": "Herbalife",
+      "line": "Formula 1",
+      "packageTitle": "Formula 1 — Vanilla Cream",
+      "flavorTitle": {
+        "ru": "Ванильный крем",
+        "en": "Vanilla Cream",
+        "uk": "Ванільний крем",
+        "he": "קרם וניל"
+      },
+      "marketCode": "GB",
+      "sku": "4466",
+      "labelRevision": "L4466V10B-00",
+      "role": "powder",
+      "nutritionBasis": "asSold",
+      "basisQuantity": 100,
+      "basisUnit": "г",
+      "kcalPerBasis": 398,
+      "nutrientsPerBasis": {
+        "protein": { "amount": 35, "unit": "г" },
+        "fat": { "amount": 9.7, "unit": "г" },
+        "carbohydrate": { "amount": 33, "unit": "г" },
+        "fiber": { "amount": 18, "unit": "г" },
+        "sodium": { "amount": 480, "unit": "мг", "note": "from 1.2 g salt" },
+        "vitamin_a": { "amount": 1060, "unit": "мкг", "note": "RE" },
+        "vitamin_d": { "amount": 7.9, "unit": "мкг" },
+        "vitamin_e": { "amount": 19, "unit": "мг", "note": "α-TE" },
+        "vitamin_k": { "amount": 118, "unit": "мкг" },
+        "vitamin_c": { "amount": 119, "unit": "мг" },
+        "vitamin_b1": { "amount": 1.2, "unit": "мг" },
+        "vitamin_b2": { "amount": 0.35, "unit": "мг" },
+        "vitamin_b3": { "amount": 24, "unit": "мг", "note": "NE" },
+        "vitamin_b6": { "amount": 1.7, "unit": "мг" },
+        "folate": { "amount": 250, "unit": "мкг", "note": "folic acid" },
+        "vitamin_b12": { "amount": 1.0, "unit": "мкг" },
+        "calcium": { "amount": 460, "unit": "мг" },
+        "phosphorus": { "amount": 890, "unit": "мг" },
+        "magnesium": { "amount": 431, "unit": "мг" },
+        "iron": { "amount": 22, "unit": "мг" },
+        "zinc": { "amount": 12, "unit": "мг" },
+        "selenium": { "amount": 120, "unit": "мкг" },
+        "potassium": { "amount": 1420, "unit": "мг" }
+      },
+      "packageQuantity": 550,
+      "packageUnit": "г",
+      "servingQuantity": 26,
+      "servingUnit": "г",
+      "servingMeasureLabel": {
+        "ru": "2 мерные ложки (26 г)",
+        "en": "2 scoops (26 g)",
+        "uk": "2 мірні ложки (26 г)",
+        "he": "2 כפות מדידה (26 גרם)"
+      },
+      "allergens": ["Соя", "Овёс"],
+      "allergenStatus": "declared",
+      "preparedReferences": [
+        {
+          "description": {
+            "ru": "26 г с 250 мл полуобезжиренного молока 1.5% (справочно UK/EU)",
+            "en": "26 g with 250 ml semi-skimmed milk 1.5% (UK/EU label reference)",
+            "uk": "26 г з 250 мл напівзнежиреного молока 1.5% (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל חלב 1.5% (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 227,
+          "protein": 18
+        },
+        {
+          "description": {
+            "ru": "26 г с 250 мл обогащённого соевого напитка (справочно UK/EU)",
+            "en": "26 g with 250 ml fortified soy beverage (UK/EU label reference)",
+            "uk": "26 г з 250 мл збагаченого соєвого напою (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל משקה סויה מועשר (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 214,
+          "protein": 16
+        }
+      ],
+      "category": "Коктейли и смеси",
+      "source": {
+        "publisher": "Herbalife Europe (UK/EU)",
+        "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4466-gb.pdf",
+        "checkedDate": "2026-12-30",
+        "isUserEdited": false
+      }
+    },
+    {
+      "id": "herbalife.f1.cookie-crunch.gb.v1",
+      "packID": "herbalife-shakes",
+      "brand": "Herbalife",
+      "line": "Formula 1",
+      "packageTitle": "Formula 1 — Cookie Crunch",
+      "flavorTitle": {
+        "ru": "Хрустящее печенье",
+        "en": "Cookie Crunch",
+        "uk": "Хрустке печиво",
+        "he": "עוגיות"
+      },
+      "marketCode": "GB",
+      "sku": "4467",
+      "labelRevision": "L4467V10C-00",
+      "role": "powder",
+      "nutritionBasis": "asSold",
+      "basisQuantity": 100,
+      "basisUnit": "г",
+      "kcalPerBasis": 398,
+      "nutrientsPerBasis": {
+        "protein": { "amount": 35, "unit": "г" },
+        "fat": { "amount": 9.7, "unit": "г" },
+        "carbohydrate": { "amount": 33, "unit": "г" },
+        "fiber": { "amount": 18, "unit": "г" },
+        "sodium": { "amount": 480, "unit": "мг", "note": "from 1.2 g salt" },
+        "vitamin_a": { "amount": 1310, "unit": "мкг", "note": "RE" },
+        "vitamin_d": { "amount": 7.9, "unit": "мкг" },
+        "vitamin_e": { "amount": 19, "unit": "мг", "note": "α-TE" },
+        "vitamin_k": { "amount": 118, "unit": "мкг" },
+        "vitamin_c": { "amount": 119, "unit": "мг" },
+        "vitamin_b1": { "amount": 1.2, "unit": "мг" },
+        "vitamin_b2": { "amount": 0.35, "unit": "мг" },
+        "vitamin_b3": { "amount": 24, "unit": "мг", "note": "NE" },
+        "vitamin_b6": { "amount": 1.7, "unit": "мг" },
+        "folate": { "amount": 250, "unit": "мкг", "note": "folic acid" },
+        "vitamin_b12": { "amount": 1.0, "unit": "мкг" },
+        "calcium": { "amount": 460, "unit": "мг" },
+        "phosphorus": { "amount": 890, "unit": "мг" },
+        "magnesium": { "amount": 431, "unit": "мг" },
+        "iron": { "amount": 22, "unit": "мг" },
+        "zinc": { "amount": 12, "unit": "мг" },
+        "selenium": { "amount": 79, "unit": "мкг" },
+        "potassium": { "amount": 1420, "unit": "мг" }
+      },
+      "packageQuantity": 550,
+      "packageUnit": "г",
+      "servingQuantity": 26,
+      "servingUnit": "г",
+      "servingMeasureLabel": {
+        "ru": "2 мерные ложки (26 г)",
+        "en": "2 scoops (26 g)",
+        "uk": "2 мірні ложки (26 г)",
+        "he": "2 כפות מדידה (26 גרם)"
+      },
+      "allergens": ["Соя", "Овёс"],
+      "allergenStatus": "declared",
+      "preparedReferences": [
+        {
+          "description": {
+            "ru": "26 г с 250 мл полуобезжиренного молока 1.5% (справочно UK/EU)",
+            "en": "26 g with 250 ml semi-skimmed milk 1.5% (UK/EU label reference)",
+            "uk": "26 г з 250 мл напівзнежиреного молока 1.5% (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל חלב 1.5% (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 227,
+          "protein": 18
+        },
+        {
+          "description": {
+            "ru": "26 г с 250 мл обогащённого соевого напитка (справочно UK/EU)",
+            "en": "26 g with 250 ml fortified soy beverage (UK/EU label reference)",
+            "uk": "26 г з 250 мл збагаченого соєвого напою (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל משקה סויה מועשר (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 214,
+          "protein": 16
+        }
+      ],
+      "category": "Коктейли и смеси",
+      "source": {
+        "publisher": "Herbalife Europe (UK/EU)",
+        "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4467-gb.pdf",
+        "checkedDate": "2026-12-30",
+        "isUserEdited": false
+      }
+    },
+    {
+      "id": "herbalife.f1.summer-berries.gb.v1",
+      "packID": "herbalife-shakes",
+      "brand": "Herbalife",
+      "line": "Formula 1",
+      "packageTitle": "Formula 1 — Summer Berries",
+      "flavorTitle": {
+        "ru": "Летние ягоды",
+        "en": "Summer Berries",
+        "uk": "Літні ягоди",
+        "he": "פירות יער"
+      },
+      "marketCode": "GB",
+      "sku": "4470",
+      "labelRevision": "pl-4470-gb (2022)",
+      "role": "powder",
+      "nutritionBasis": "asSold",
+      "basisQuantity": 100,
+      "basisUnit": "г",
+      "kcalPerBasis": 398,
+      "nutrientsPerBasis": {
+        "protein": { "amount": 35, "unit": "г" },
+        "fat": { "amount": 9.7, "unit": "г" },
+        "carbohydrate": { "amount": 33, "unit": "г" },
+        "fiber": { "amount": 18, "unit": "г" },
+        "sodium": { "amount": 480, "unit": "мг", "note": "from 1.2 g salt" },
+        "vitamin_a": { "amount": 1310, "unit": "мкг", "note": "RE" },
+        "vitamin_d": { "amount": 7.9, "unit": "мкг" },
+        "vitamin_e": { "amount": 19, "unit": "мг", "note": "α-TE" },
+        "vitamin_k": { "amount": 118, "unit": "мкг" },
+        "vitamin_c": { "amount": 119, "unit": "мг" },
+        "vitamin_b1": { "amount": 1.2, "unit": "мг" },
+        "vitamin_b2": { "amount": 0.35, "unit": "мг" },
+        "vitamin_b3": { "amount": 24, "unit": "мг", "note": "NE" },
+        "vitamin_b6": { "amount": 1.7, "unit": "мг" },
+        "folate": { "amount": 250, "unit": "мкг", "note": "folic acid" },
+        "vitamin_b12": { "amount": 1.0, "unit": "мкг" },
+        "calcium": { "amount": 460, "unit": "мг" },
+        "phosphorus": { "amount": 890, "unit": "мг" },
+        "magnesium": { "amount": 431, "unit": "мг" },
+        "iron": { "amount": 22, "unit": "мг" },
+        "zinc": { "amount": 12, "unit": "мг" },
+        "selenium": { "amount": 79, "unit": "мкг" },
+        "potassium": { "amount": 1420, "unit": "мг" }
+      },
+      "packageQuantity": 550,
+      "packageUnit": "г",
+      "servingQuantity": 26,
+      "servingUnit": "г",
+      "servingMeasureLabel": {
+        "ru": "2 мерные ложки (26 г)",
+        "en": "2 scoops (26 g)",
+        "uk": "2 мірні ложки (26 г)",
+        "he": "2 כפות מדידה (26 גרם)"
+      },
+      "allergens": ["Соя", "Овёс"],
+      "allergenStatus": "declared",
+      "preparedReferences": [
+        {
+          "description": {
+            "ru": "26 г с 250 мл полуобезжиренного молока 1.5% (справочно UK/EU)",
+            "en": "26 g with 250 ml semi-skimmed milk 1.5% (UK/EU label reference)",
+            "uk": "26 г з 250 мл напівзнежиреного молока 1.5% (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל חלב 1.5% (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 227,
+          "protein": 18
+        },
+        {
+          "description": {
+            "ru": "26 г с 250 мл обогащённого соевого напитка (справочно UK/EU)",
+            "en": "26 g with 250 ml fortified soy beverage (UK/EU label reference)",
+            "uk": "26 г з 250 мл збагаченого соєвого напою (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל משקה סויה מועשר (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 214,
+          "protein": 16
+        }
+      ],
+      "category": "Коктейли и смеси",
+      "source": {
+        "publisher": "Herbalife Europe (UK/EU)",
+        "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4470-gb.pdf",
+        "checkedDate": "2026-12-30",
+        "isUserEdited": false
+      }
+    },
+    {
+      "id": "herbalife.f1.mint-chocolate.gb.v1",
+      "packID": "herbalife-shakes",
+      "brand": "Herbalife",
+      "line": "Formula 1",
+      "packageTitle": "Formula 1 — Mint & Chocolate",
+      "flavorTitle": {
+        "ru": "Мята и шоколад",
+        "en": "Mint & Chocolate",
+        "uk": "М’ята і шоколад",
+        "he": "מנטה ושוקולד"
+      },
+      "marketCode": "GB",
+      "sku": "4471",
+      "labelRevision": "L4471V10C-00",
+      "role": "powder",
+      "nutritionBasis": "asSold",
+      "basisQuantity": 100,
+      "basisUnit": "г",
+      "kcalPerBasis": 398,
+      "nutrientsPerBasis": {
+        "protein": { "amount": 35, "unit": "г" },
+        "fat": { "amount": 9.9, "unit": "г" },
+        "carbohydrate": { "amount": 33, "unit": "г" },
+        "fiber": { "amount": 18, "unit": "г" },
+        "sodium": { "amount": 480, "unit": "мг", "note": "from 1.2 g salt" },
+        "vitamin_a": { "amount": 1180, "unit": "мкг", "note": "RE" },
+        "vitamin_d": { "amount": 7.9, "unit": "мкг" },
+        "vitamin_e": { "amount": 19, "unit": "мг", "note": "α-TE" },
+        "vitamin_k": { "amount": 118, "unit": "мкг" },
+        "vitamin_c": { "amount": 119, "unit": "мг" },
+        "vitamin_b1": { "amount": 1.2, "unit": "мг" },
+        "vitamin_b2": { "amount": 0.35, "unit": "мг" },
+        "vitamin_b3": { "amount": 24, "unit": "мг", "note": "NE" },
+        "vitamin_b6": { "amount": 1.7, "unit": "мг" },
+        "folate": { "amount": 250, "unit": "мкг", "note": "folic acid" },
+        "vitamin_b12": { "amount": 1.0, "unit": "мкг" },
+        "calcium": { "amount": 460, "unit": "мг" },
+        "phosphorus": { "amount": 890, "unit": "мг" },
+        "magnesium": { "amount": 431, "unit": "мг" },
+        "iron": { "amount": 22, "unit": "мг" },
+        "zinc": { "amount": 12, "unit": "мг" },
+        "selenium": { "amount": 79, "unit": "мкг" },
+        "potassium": { "amount": 1420, "unit": "мг" }
+      },
+      "packageQuantity": 550,
+      "packageUnit": "г",
+      "servingQuantity": 26,
+      "servingUnit": "г",
+      "servingMeasureLabel": {
+        "ru": "2 мерные ложки (26 г)",
+        "en": "2 scoops (26 g)",
+        "uk": "2 мірні ложки (26 г)",
+        "he": "2 כפות מדידה (26 גרם)"
+      },
+      "allergens": ["Соя", "Овёс"],
+      "allergenStatus": "declared",
+      "preparedReferences": [
+        {
+          "description": {
+            "ru": "26 г с 250 мл полуобезжиренного молока 1.5% (справочно UK/EU)",
+            "en": "26 g with 250 ml semi-skimmed milk 1.5% (UK/EU label reference)",
+            "uk": "26 г з 250 мл напівзнежиреного молока 1.5% (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל חלב 1.5% (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 227,
+          "protein": 18
+        },
+        {
+          "description": {
+            "ru": "26 г с 250 мл обогащённого соевого напитка (справочно UK/EU)",
+            "en": "26 g with 250 ml fortified soy beverage (UK/EU label reference)",
+            "uk": "26 г з 250 мл збагаченого соєвого напою (довідково UK/EU)",
+            "he": "26 גרם עם 250 מ״ל משקה סויה מועשר (ייחוס מתווית UK/EU)"
+          },
+          "kcal": 214,
+          "protein": 16
+        }
+      ],
+      "category": "Коктейли и смеси",
+      "source": {
+        "publisher": "Herbalife Europe (UK/EU)",
+        "url": "https://www.herbalife.com/assets/market-reusable-assets/emea/united-kingdom/documents/product-label/pl-4471-gb.pdf",
+        "checkedDate": "2026-12-30",
         "isUserEdited": false
       }
     },

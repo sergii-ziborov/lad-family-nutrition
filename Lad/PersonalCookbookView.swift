@@ -21,7 +21,7 @@ struct PersonalCookbookView: View {
         List {
             Section {
                 NavigationLink { ReadyMixesHubView() } label: {
-                    Label("Готовые смеси и коктейли", systemImage: "cup.and.straw")
+                    Label("Коктейли Herbalife и другие смеси", systemImage: "cup.and.straw")
                 }
                 if let primary = quickBreakfasts.first {
                     Button { repeatingRecipe = primary.recipe } label: {
@@ -34,6 +34,7 @@ struct PersonalCookbookView: View {
             Section {
                 Button { editingDish = PersonalDish() } label: { Label("Создать блюдо", systemImage: "fork.knife") }
                 Button { editingKitchen = PersonalKitchen() } label: { Label("Создать кухню", systemImage: "plus.rectangle.on.folder") }
+                NavigationLink { RecipeFeedsView() } label: { Label("Рецепты с других сайтов", systemImage: "dot.radiowaves.up.forward") }
             } footer: {
                 Text("Свои блюда и кухни хранятся на этом iPhone.")
             }
@@ -170,7 +171,7 @@ private struct PersonalKitchenEditor: View {
     }
 }
 
-private struct PersonalDishEditor: View {
+struct PersonalDishEditor: View {
     private struct IngredientDraft: Identifiable {
         let id = UUID()
         var name = ""
@@ -179,6 +180,8 @@ private struct PersonalDishEditor: View {
         var category: String? = nil
         var productRef: String? = nil
         var productRevision: String? = nil
+        /// The line as published, for a dish saved from a recipe feed.
+        var original: String? = nil
     }
 
     @EnvironmentObject private var store: LadStore
@@ -189,16 +192,17 @@ private struct PersonalDishEditor: View {
     @State private var error: String?
     @State private var showLabelPicker = false
 
-    init(dish: PersonalDish) {
+    init(dish: PersonalDish, originalLines: [String] = []) {
         _dish = State(initialValue: dish)
         _steps = State(initialValue: dish.steps.joined(separator: "\n"))
-        _ingredients = State(initialValue: dish.ingredients.isEmpty ? [IngredientDraft()] : dish.ingredients.map {
-            IngredientDraft(name: $0.productRef != nil ? $0.name : L10n.text($0.name),
-                            quantity: $0.amount.map { $0.formatted(.number.grouping(.never)) } ?? "",
-                            unit: $0.unit,
-                            category: $0.category,
-                            productRef: $0.productRef,
-                            productRevision: $0.productRevision)
+        _ingredients = State(initialValue: dish.ingredients.isEmpty ? [IngredientDraft()] : dish.ingredients.enumerated().map { index, item in
+            IngredientDraft(name: item.productRef != nil ? item.name : L10n.text(item.name),
+                            quantity: item.amount.map { $0.formatted(.number.grouping(.never)) } ?? "",
+                            unit: item.unit,
+                            category: item.category,
+                            productRef: item.productRef,
+                            productRevision: item.productRevision,
+                            original: originalLines.indices.contains(index) ? originalLines[index] : nil)
         })
     }
 
@@ -225,9 +229,12 @@ private struct PersonalDishEditor: View {
                         ))
                     }
                 }
-                Section("Ингредиенты") {
+                Section {
                     ForEach($ingredients) { $ingredient in
                         VStack(alignment: .leading, spacing: 8) {
+                            if let original = ingredient.original {
+                                Text(original).font(.caption).foregroundStyle(Palette.muted)
+                            }
                             TextField("Название продукта", text: $ingredient.name)
                             HStack {
                                 TextField("Количество", text: $ingredient.quantity)
@@ -243,6 +250,10 @@ private struct PersonalDishEditor: View {
                     .onDelete { ingredients.remove(atOffsets: $0) }
                     Button("Добавить ингредиент", systemImage: "plus") { ingredients.append(IngredientDraft()) }
                     Button("Добавить продукт с этикетки", systemImage: "cup.and.straw") { showLabelPicker = true }
+                } header: { Text("Ингредиенты") } footer: {
+                    if ingredients.contains(where: { $0.original != nil }) {
+                        Text(L10n.text("Чашки, ложки и унции переведены приблизительно. Впишите вес там, где он пустой: без него стоимость и покупки не посчитать."))
+                    }
                 }
                 Section {
                     TextField("Способ приготовления", text: $steps, axis: .vertical).lineLimit(4...12)
@@ -320,7 +331,7 @@ private struct PersonalDishEditor: View {
     }
 }
 
-private struct PersonalDishPlanSheet: View {
+struct PersonalDishPlanSheet: View {
     @EnvironmentObject private var store: LadStore
     @Environment(\.dismiss) private var dismiss
     let dish: PersonalDish

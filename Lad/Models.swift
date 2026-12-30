@@ -180,7 +180,7 @@ enum IngredientAllergens {
     // Ingredient-derived tags supplement, never erase, catalogue declarations.
     // An unrecognised compound food is not silently declared allergen-free.
     private static let groups: [String: Set<String>] = [
-        "Молоко": ["Молоко", "Творог", "Сыр", "Творожный сыр", "Сметана", "Йогурт натуральный", "Йогурт греческий", "Кефир", "Ряженка", "Моцарелла", "Фета", "Брынза", "Сыр с белой плесенью", "Сулугуни", "Сливочное масло"],
+        "Молоко": ["Молоко", "Творог", "Сыр", "Творожный сыр", "Сметана", "Йогурт натуральный", "Йогурт греческий", "Кефир", "Ряженка", "Моцарелла", "Фета", "Брынза", "Сыр с белой плесенью", "Сулугуни", "Сливочное масло", "Сливки", "Пармезан", "Чеддер", "Рикотта"],
         "Яйцо": ["Яйцо", "Майонез"],
         "Рыба": ["Лосось", "Минтай", "Хек", "Скумбрия", "Тунец", "Треска", "Сардина", "Сардины", "Анчоус", "Анчоусы", "Рыбный соус", "anchovies", "fish sauce"],
         "Ракообразные": ["Креветки", "Краб", "Крабовое мясо", "Омар", "Лобстер", "Раки", "shrimp", "crab", "lobster"],
@@ -1027,6 +1027,9 @@ struct ReplanPreview: Identifiable {
     let reviewRecipeIDs: Set<String>
     let ruleWarnings: [CourseRuleWarning]
     var budgetImpact: ShoppingBudgetImpact? = nil
+    /// A festive table is one meal the family composes on purpose, so its dishes may
+    /// come from lunch or dinner. Allergens and finished meals are still checked.
+    var isHolidayTable = false
 }
 
 struct AvoidedRecipe: Equatable {
@@ -3029,7 +3032,7 @@ struct AvoidedRecipe: Equatable {
             if change.assignmentsChanged { candidateSlot.dishAssignments = change.nextDishAssignments }
             if change.membersChanged, let nextMembers = change.nextMemberIDs { candidateSlot.memberIDs = nextMembers }
             guard (replacement.isUnplanned || (!replacement.isBeverage &&
-                   allowsMealKind(replacement, for: candidateSlot) &&
+                   (preview.isHolidayTable || allowsMealKind(replacement, for: candidateSlot)) &&
                    (replacement.isPlanEligible
                     ? incompatibility(candidateSlot, recipe: replacement) == nil
                     : preview.reviewRecipeIDs.contains(replacement.id) &&
@@ -3041,7 +3044,8 @@ struct AvoidedRecipe: Equatable {
             if change.extrasChanged {
                 guard let extras = change.nextExtraRecipeIDs, extras.count <= 4, extras.allSatisfy({ id in
                     guard let extra = allRecipes.first(where: { $0.id == id }),
-                          !extra.isBeverage, isAllowedBySelectedCourses(id, for: candidateSlot), allowsMealKind(extra, for: candidateSlot) else { return false }
+                          !extra.isBeverage,
+                          preview.isHolidayTable || (isAllowedBySelectedCourses(id, for: candidateSlot) && allowsMealKind(extra, for: candidateSlot)) else { return false }
                     return extra.isPlanEligible ? incompatibility(candidateSlot, recipe: extra) == nil
                                                 : preview.reviewRecipeIDs.contains(id) && courseDraftIssue(extra, for: candidateSlot) == nil
                 }) else {
@@ -3587,23 +3591,46 @@ struct AvoidedRecipe: Equatable {
                                     servings: Double = 1.0,
                                     replaceMemberExisting: Bool = true) -> ReplanPreview {
         let memberName = state.members.first { $0.id == memberID }?.name ?? ""
+        let explanation = replaceMemberExisting
+            ? L10n.format("На выбранных завтраках %@ получит «%@». Блюда остальных членов семьи, обеды, ужины и дневник не меняются.", memberName, recipe.displayTitle)
+            : L10n.format("На выбранных завтраках к еде %@ добавится «%@». Дневник и запасы не списываются автоматически.", memberName, recipe.displayTitle)
+        return breakfastPreview(recipesByDay: Dictionary(uniqueKeysWithValues: days.map { ($0, recipe) }), checked: [recipe],
+                                memberID: memberID, servings: servings, replaceMemberExisting: replaceMemberExisting,
+                                title: L10n.text("Повторить мой завтрак"), explanation: explanation)
+    }
+
+    /// Different saved breakfasts on different days of the current week for one person.
+    /// Follows the same rules as repeating one shake: other people's dishes, lunches,
+    /// dinners, the diary and the pantry stay untouched.
+    func makeBreakfastWeekPreview(recipesByDay: [Int: Recipe], memberID: String, servings: Double = 1.0) -> ReplanPreview {
+        let memberName = state.members.first { $0.id == memberID }?.name ?? ""
+        var seen = Set<String>()
+        let recipes = recipesByDay.sorted { $0.key < $1.key }.map(\.value).filter { seen.insert($0.id).inserted }
+        return breakfastPreview(recipesByDay: recipesByDay, checked: recipes, memberID: memberID, servings: servings,
+                                replaceMemberExisting: true, title: L10n.text("Мои завтраки на неделю"),
+                                explanation: L10n.format("Завтраки меняются только для %@. Блюда остальных членов семьи, обеды, ужины и дневник остаются как есть.", memberName))
+    }
+
+    private func breakfastPreview(recipesByDay: [Int: Recipe], checked: [Recipe], memberID: String, servings: Double,
+                                  replaceMemberExisting: Bool, title: String, explanation: String) -> ReplanPreview {
+        let memberName = state.members.first { $0.id == memberID }?.name ?? ""
         guard servings.isFinite, servings > 0, servings <= 10,
               let member = state.members.first(where: { $0.id == memberID }),
-              !recipe.isUnavailable, !recipe.isBeverage else {
-            return makePreview(title: L10n.text("Повторить мой завтрак"),
+              checked.allSatisfy({ !$0.isUnavailable && !$0.isBeverage }) else {
+            return makePreview(title: title,
                                explanation: L10n.text("Проверьте выбранного участника и рецепт."),
                                changes: [],
                                emptyMessage: L10n.text("Ничего не изменено."))
         }
-        if let issue = restrictionIssue(recipe, for: [member]) {
-            return makePreview(title: L10n.text("Повторить мой завтрак"),
+        if let issue = checked.lazy.compactMap({ self.restrictionIssue($0, for: [member]) }).first {
+            return makePreview(title: title,
                                explanation: issue,
                                changes: [],
                                emptyMessage: L10n.text("Меню не изменено из-за ограничений профиля."))
         }
         var changes: [PlannedChange] = []
         var lateIDs: Set<String> = []
-        for day in days.sorted() where (currentDay..<7).contains(day) {
+        for (day, recipe) in recipesByDay.sorted(by: { $0.key < $1.key }) where (currentDay..<7).contains(day) {
             guard let slot = state.slots.first(where: { $0.day == day && $0.kind == 0 }) else { continue }
             if isSkipped(slot) || state.eatenIDs.contains("\(slot.id)-\(memberID)") { continue }
             if isPastWindow(slot) && day != currentDay { continue }
@@ -3641,16 +3668,20 @@ struct AvoidedRecipe: Equatable {
                 summaryDetail: othersText
             ))
         }
-        let explanation = replaceMemberExisting
-            ? L10n.format("На выбранных завтраках %@ получит «%@». Блюда остальных членов семьи, обеды, ужины и дневник не меняются.", memberName, recipe.displayTitle)
-            : L10n.format("На выбранных завтраках к еде %@ добавится «%@». Дневник и запасы не списываются автоматически.", memberName, recipe.displayTitle)
         return makePreview(
-            title: L10n.text("Повторить мой завтрак"),
+            title: title,
             explanation: explanation,
             changes: changes,
             lateCorrectionSlotIDs: lateIDs,
             emptyMessage: L10n.text("Для выбранных дней это блюдо уже назначено или приёмы завершены. Ничего не изменено.")
         )
+    }
+
+    func holidayPreview(title: String, explanation: String, changes: [PlannedChange]) -> ReplanPreview {
+        var preview = makePreview(title: title, explanation: explanation, changes: changes,
+                                  emptyMessage: L10n.text("Ничего не изменено."))
+        preview.isHolidayTable = true
+        return preview
     }
 
     func proposeRepeatBreakfast(recipe: Recipe,

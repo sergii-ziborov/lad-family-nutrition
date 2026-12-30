@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WeekView: View {
     @EnvironmentObject var store: LadStore
+    @Environment(\.festive) private var festive
     @State private var editingSlot: MealSlot?
     @State private var addingSlot: MealSlot?
     @State private var warning: String?
@@ -41,7 +42,8 @@ struct WeekView: View {
                             .foregroundStyle(Palette.sage).frame(width: 38, height: 38)
                             .background(Palette.paleSage, in: Circle())
                     }.accessibilityLabel(L10n.text("Ещё"))
-                }
+                }.festiveGarland(festive)
+                NewYearTableCard()
                 if store.hasVisibleMenu {
                 DayPicker()
                 VStack(alignment: .leading, spacing: 9) {
@@ -72,7 +74,7 @@ struct WeekView: View {
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.terracotta)
                     }
                 }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 18))
-                SectionHeading(title: store.dateLabel(store.selectedDay).capitalized)
+                SectionHeading(title: store.dateLabel(store.selectedDay))
                 ForEach(store.mealKinds(on: store.selectedDay, forMember: store.currentMember.id), id: \.self) { kind in
                     let slot = store.slot(store.selectedDay, kind)
                     let recipe = store.recipe(slot)
@@ -214,8 +216,8 @@ struct WeekView: View {
                 } else {
                     MenuSourceEmptyState()
                 }
-            }.padding(.horizontal, 21).padding(.top, 12).padding(.bottom, 24)
-        }.background(Palette.canvas.ignoresSafeArea())
+            }.padding(.horizontal, 21).padding(.top, festive ? 0 : 12).padding(.bottom, 24)
+        }.festiveBackground(festive)
             .onAppear { store.maintainsDayMenu = true; store.scheduleDayMenuFill() }
             .sheet(isPresented: $showMealTimes) { MealTimesSheet() }
             .sheet(item: $store.replanPreview) { preview in ReplanPreviewSheet(preview: preview) }
@@ -1183,7 +1185,8 @@ struct RecipeSourceCredit: View {
     let source: RecipeSource
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.format("Рецепт по материалам «%@» — Викиучебник, авторы Викиучебника. Лицензия %@. Текст адаптирован и переведён.",
+            Text(source.site.map { L10n.format("Рецепт «%@» с сайта %@. Права: %@. Состав и шаги можно менять.", source.title, $0, source.license) } ??
+                 L10n.format("Рецепт по материалам «%@» — Викиучебник, авторы Викиучебника. Лицензия %@. Текст адаптирован и переведён.",
                              source.title, source.license))
                 .font(.system(size: 11)).foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)

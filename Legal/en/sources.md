@@ -4,7 +4,7 @@ The current recipe-card text was prepared for Ladlekin from ingredient and cooki
 
 Cooking temperatures were checked against [FoodSafety.gov](https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures) and [USDA FSIS](https://ask.fsis.usda.gov/article/To-what-temperature-should-I-cook-beef). Timing varies with food size and equipment; checking doneness takes priority over a timer.
 
-Version: 26 October 2026. Ladlekin is a meal-planning and personal-record tool. For support, content complaints, privacy requests and author proposals, write to the publisher, Serhii Ziborov: sergii.ziborov@gmail.com. Include the app version, iOS version and reproduction steps. Do not send health records, access keys, bank details or tax documents through public issue trackers.
+Version: 30 December 2026. Ladlekin is a household tool for planning meals and their cost and for keeping your own measurements. For support, content complaints, privacy requests and author proposals, write to the publisher, Serhii Ziborov: sergii.ziborov@gmail.com. Include the app version, iOS version and reproduction steps. Do not send health records, access keys, bank details or tax documents through public issue trackers.
 
 ## Nutrition and food safety
 
@@ -32,6 +32,10 @@ Package photographs and resized copies are credited to [Open Food Facts contribu
 
 ## Budget and packaged foods
 
-Each product card lists the source and date checked. Your package may differ. Milk and soy drink figures use the USDA weight of one US cup (about 236.59 ml) to convert values per 100 g to volumes. The 1.5% milk and oat drink figures are approximate. Enter the values from your own package when available.
+Each product card lists the source and date checked. Label facts for Herbalife products come from labels published for the Israeli, British and US markets. The manufacturer is not a partner and has not approved the app. Your package may differ. Milk and soy drink figures use the USDA weight of one US cup (about 236.59 ml) to convert values per 100 g to volumes. The 1.5% milk and oat drink figures are approximate. Enter the values from your own package when available.
 
 [USDA FoodData Central · SR Legacy](https://fdc.nal.usda.gov/download-datasets/) · 170872, 171269, 171265, 175215.
+
+## Recipes from other sites
+
+The built-in collections are optional and come straight from their sites: [Public Domain Recipes](https://publicdomainrecipes.com/) ([The Unlicense](https://github.com/ronaldl29/public-domain-recipes/blob/main/LICENSE.md)) and [Based Cooking](https://based.cooking/) ([The Unlicense](https://github.com/LukeSmithxyz/based.cooking/blob/master/LICENSE.md)). Each recipe names its collection and links to the original page. The sites are not partners of Ladlekin and have not approved the app. A feed you add yourself follows the terms of its own site.

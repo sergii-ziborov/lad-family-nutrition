@@ -131,7 +131,8 @@ struct CoursesView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 18) {
-                PageTitle(eyebrow: "ОДНА КУХНЯ", title: "Здоровое питание")
+                PageTitle(eyebrow: "ОДНА КУХНЯ", title: "Меню и рецепты")
+                NewYearTableCard()
                 if store.selectedCourses.isEmpty {
                     Label("Ничего не выбрано · меню дня и недели пустое", systemImage: "circle.dashed")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.terracotta)
@@ -168,6 +169,7 @@ struct CoursesView: View {
                     ForEach(store.courses.filter { !$0.isPersonal }) { course in CourseCatalogueCard(course: course) }
                 }
                 ReadyMixesCatalogueCard()
+                RecipeFeedsCatalogueCard()
                 CuisineOffers()
             }
             .padding(.horizontal, 21)
@@ -246,11 +248,11 @@ struct ReadyMixesCatalogueCard: View {
                         .frame(width: 68, height: 68)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.text("Готовые смеси и коктейли"))
+                        Text(L10n.text("Коктейли Herbalife и другие смеси"))
                             .font(.system(size: 20, weight: .semibold, design: .serif))
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.leading)
-                        Text(L10n.text("Коктейли Formula 1, PDM, своё молоко и быстрый повтор завтрака только для одного участника."))
+                        Text(L10n.text("Formula 1 и PDM по этикетке вашей банки, готовые сочетания и завтраки на неделю. Независимый раздел: мы не партнёры Herbalife."))
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.muted)
                             .multilineTextAlignment(.leading)

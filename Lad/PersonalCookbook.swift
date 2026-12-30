@@ -27,6 +27,8 @@ struct PersonalDish: Codable, Equatable, Identifiable {
     /// Explicit measured final output volume/mass (optional, never inferred as g + ml).
     var outputVolumeMl: Double? = nil
     var outputWeightGrams: Double? = nil
+    /// Where the dish came from when it was saved from a connected recipe feed.
+    var source: RecipeSource? = nil
 
     var isFixedPortion: Bool { fixedPortion == true }
     var isManualOnly: Bool { manualOnly == true }
@@ -63,6 +65,7 @@ struct PersonalDish: Codable, Equatable, Identifiable {
             result.provenanceLabel = resolved.provenanceSummary
             result.outputVolumeMl = outputVolumeMl
             result.outputWeightGrams = outputWeightGrams
+            result.source = source
             result.energyEstimate = EnergyEstimate(knownBatchKcal: Int((resolved.knownKcalPerServing * Double(servings)).rounded()),
                                                    unresolvedNames: resolved.unresolvedIngredientNames,
                                                    usesEstimatedMeasures: resolved.usesApproximateReference,
@@ -81,6 +84,7 @@ struct PersonalDish: Codable, Equatable, Identifiable {
         result.nutrients = NutrientEstimator.estimate(result)
         result.isFixedPortion = isFixedPortion
         result.isManualOnly = isManualOnly
+        result.source = source
         return result
     }
 

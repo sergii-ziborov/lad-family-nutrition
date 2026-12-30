@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version: 28 December 2026. Scope: the consumer App Store version of Ladlekin. Publisher: Serhii Ziborov. Privacy and support contact: sergii.ziborov@gmail.com. This policy does not authorise selling personal data.
+Version: 30 December 2026. Scope: the consumer App Store version of Ladlekin. Publisher: Serhii Ziborov. Privacy and support contact: sergii.ziborov@gmail.com. This policy does not authorise selling personal data.
 
 ## Information you enter
 
@@ -28,7 +28,7 @@ Grocery search sends the typed search terms to Ladlekin, which looks up results 
 
 ## Notifications and sharing
 
-Reminders require your permission and can be turned off in settings. Lock-screen notifications omit food names, calories and measurements. The purchase of the app is handled by Apple. Ladlekin does not receive your payment details. Version 1.0.7 uses no advertising SDK or cross-app tracking. Recipe photos in the catalogue are illustrations. CSV export starts when you choose a recipient in the system share sheet.
+Reminders require your permission and can be turned off in settings. Lock-screen notifications omit food names, calories and measurements. The purchase of the app is handled by Apple. Ladlekin does not receive your payment details. Version 1.0.8 uses no advertising SDK or cross-app tracking. Recipe photos in the catalogue are illustrations. CSV export starts when you choose a recipient in the system share sheet.
 
 An invitation file contains the chosen profile’s name or nickname and an invitation identifier. You choose who receives the file. The invitation carries no measurements, diary data or menus.
 
@@ -43,3 +43,9 @@ Adults should manage children's profiles with appropriate permission and profess
 ## Budget and packaged foods
 
 Your weekly limit, grocery expenses, market selection and custom label data are stored in the app’s local records. When you open a label link, the source website receives standard connection data including your IP address. Its privacy policy applies.
+
+## Recipe feeds from other sites
+
+Recipe feeds are off until you connect one. The iPhone then downloads the feed directly from that site. Ladlekin refreshes it when you ask, or when you open the recipes and the copy is more than a week old. Recipe pictures load from the addresses given in the feed. The site receives an ordinary request with your IP address and technical details such as the app and iOS version. Ladlekin sends it no cookies, account, name, menu, diary or measurements, and the request does not pass through our server. The site's own privacy policy applies.
+
+A copy of the recipes is kept on this iPhone, outside backups. Disconnecting the feed deletes that copy. Translation is optional and uses Apple's Translation feature on the iPhone; iOS may ask to download a language from Apple.

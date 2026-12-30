@@ -219,6 +219,7 @@ struct LanguageSettingsSheet: View {
     @AppStorage(L10n.languageKey) private var language = "system"
     @AppStorage(PersonalSettings.notifications) private var notifications = false
     @AppStorage(PersonalSettings.iCloud) private var cloud = false
+    @AppStorage(FestiveSeason.modeKey) private var festiveMode = FestiveSeason.automatic
     @State private var notificationBusy = false
     @State private var showDocuments = false
     var body: some View {
@@ -232,6 +233,11 @@ struct LanguageSettingsSheet: View {
                         Text("Українська").tag("uk")
                         Text("עברית").tag("he")
                     }.pickerStyle(.inline)
+                }
+                Section {
+                    Picker(selection: $festiveMode) {
+                        ForEach(FestiveSeason.modes, id: \.self) { Text(FestiveSeason.modeTitle($0)).tag($0) }
+                    } label: { Label("Новогоднее оформление", systemImage: "snowflake") }
                 }
                 Section {
                     Toggle("Напоминания о дневнике", isOn: Binding(get: { notifications }, set: { enabled in
@@ -449,7 +455,9 @@ private struct AppDocumentsSheet: View {
                 } else {
                     List {
                         Section {
-                            Text("Ladlekin — планировщик семейного меню и личный дневник питания. Расчёты справочные; приложение не ставит диагнозы и не назначает лечение.")
+                            Text("Ladlekin помогает семье составить меню, посчитать, во сколько обойдутся блюда, собрать список покупок и записывать свои замеры.")
+                            Text("Это бытовой помощник, а не программа похудения и не медицинское приложение: он не ставит диагнозы, не назначает лечение и не обещает результата для веса или здоровья.")
+                            Text("Ladlekin не связан с Herbalife и другими марками, чьи этикетки можно выбрать в каталоге.")
                         }
                         Section {
                             ForEach(LegalPage.allCases) { document in
@@ -476,12 +484,14 @@ struct LegalDocumentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(Array(page.text(language: L10n.languageCode).components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, paragraph in
+                    // A Hebrew paragraph may open with a Latin name; the mark keeps it right to left.
+                    let mark = L10n.languageCode == "he" ? "\u{200F}" : ""
                     if paragraph.hasPrefix("#") {
-                        Text(paragraph.trimmingCharacters(in: CharacterSet(charactersIn: "# \n")))
+                        Text(mark + paragraph.trimmingCharacters(in: CharacterSet(charactersIn: "# \n")))
                             .font(.system(.title3, design: .serif, weight: .semibold))
                             .accessibilityAddTraits(.isHeader)
                     } else {
-                        Text(.init(paragraph)).font(.body).textSelection(.enabled)
+                        Text(.init(mark + paragraph)).font(.body).textSelection(.enabled)
                     }
                 }
                 if page == .terms { Link("Apple Standard EULA", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) }

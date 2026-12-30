@@ -47,6 +47,8 @@ struct RecipeSource: Codable, Equatable {
     var lang: String? = nil
     var revision: Int? = nil
     let license: String
+    /// Name of the site for recipes saved from a connected feed.
+    var site: String? = nil
 
     var isValid: Bool { !title.isEmpty && !license.isEmpty && URL(string: url)?.scheme == "https" }
     var link: URL? { URL(string: url) }
