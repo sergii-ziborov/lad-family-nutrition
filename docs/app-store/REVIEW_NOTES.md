@@ -1,4 +1,4 @@
-# App Review notes for Ladlekin 1.0.8 (58)
+# App Review notes for Ladlekin 1.0.8 (59)
 
 Ladlekin is a convenient household app for two things: keeping a food budget dish by dish and logging the user's own body measurements. It is not a weight-loss programme or a medical app. It does not diagnose or treat conditions, sets no automatic calorie deficit and makes no promises about weight or health. Food, nutrition and price figures are estimates for reference. The one-time App Store purchase includes every family profile and the full 199-recipe course. The app requires no login, subscription or separate payment.
 

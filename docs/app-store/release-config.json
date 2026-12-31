@@ -1,6 +1,6 @@
 {
   "version": "1.0.8",
-  "build": "58",
+  "build": "59",
   "bundleIdentifier": "app.lad.family",
   "publisherLegalName": "Serhii Ziborov",
   "supportEmail": "sergii.ziborov@gmail.com",
@@ -14,10 +14,10 @@
   "primaryCategoryProposal": "Food & Drink",
   "secondaryCategoryProposal": "Health & Fitness",
   "ageRating": "Complete App Store Connect questionnaire; not selected yet",
-  "appPrice": "USD 3.99 in the United States, with App Store regional equivalents",
+  "appPrice": "USD 0.99 in the United States, with App Store regional equivalents",
   "paidCoursesAvailable": false,
   "authorPayoutsAvailable": false,
-  "submissionStatus": "1.0.8 (58) TestFlight candidate. Review distribution countries, label rights, privacy declarations and content provenance before submission.",
+  "submissionStatus": "1.0.8 (59) prepared for App Review on 31 December 2026 at the owner's request. Distribution countries, label rights, privacy declarations and content provenance remain the owner's responsibility.",
   "appName": "Ladlekin: Weekly Meal Planner",
   "subtitle": "Grocery budget & body log",
   "primaryLocaleProposal": "en-US",
@@ -27,6 +27,6 @@
   "advertisingMode": "none",
   "primaryCategory": "Food & Drink",
   "secondaryCategory": "Health & Fitness",
-  "appInfoLocalizationStatus": "Proposed EN/RU/UK/HE metadata in this repository. App Store Connect has not been updated by this change.",
-  "appBasePriceUSD": "3.99"
+  "appInfoLocalizationStatus": "EN/RU/UK metadata from this repository is used on the App Store page of 1.0.8. The Hebrew text is prepared but the page has no Hebrew localization yet.",
+  "appBasePriceUSD": "0.99"
 }
