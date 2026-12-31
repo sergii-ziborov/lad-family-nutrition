@@ -1309,6 +1309,19 @@ struct AvoidedRecipe: Equatable {
                 state.activeCourseIDs = []
             }
             state.phoneProfiles = PhoneProfiles(ownerID: state.members[0].id)
+            if ProcessInfo.processInfo.arguments.contains("--screenshot-budget") {
+                // Store screenshots: a week with a limit and the first two receipts.
+                let (country, currency, limit, receipts): (String, String, Double, [(String, Double)]) = switch L10n.languageCode {
+                case "en": ("US", "USD", 240, [("Fruit and vegetables", 18.4), ("Bread and milk", 9.75)])
+                case "uk": ("UA", "UAH", 7_500, [("Овочі та фрукти", 486), ("Хліб і молоко", 312.5)])
+                default: ("IL", "ILS", 1_200, [("Овощи и фрукты", 64.9), ("Хлеб и молоко", 38.5)])
+                }
+                referencePriceCountry = country
+                state.shoppingBudget = ShoppingBudget(currency: currency, weeklyLimit: limit)
+                state.groceryExpenses = receipts.map {
+                    GroceryExpense(title: $0.0, amount: $0.1, currency: currency, date: .now)
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("--screenshot-weight") {
                 let memberID = state.members[0].id
                 let variation = [0.0, 0.18, -0.12, 0.06]

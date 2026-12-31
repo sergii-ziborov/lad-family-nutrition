@@ -166,7 +166,7 @@ struct AppShell: View {
     private var screenshotPage: String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "ready-mixes", "shake-idea", "breakfast-week", "feeds", "feed-recipe", "feed-save", "feed-custom", "new-year"] where args.contains("--screenshot-" + page) { return page }
+        for page in ["diary", "entry", "ready", "settings", "leftovers", "ingredient", "price-editor", "weight", "progress", "legal", "stats", "meal", "ready-mixes", "shake-idea", "breakfast-week", "feeds", "feed-recipe", "feed-save", "feed-custom", "new-year", "budget-sheet"] where args.contains("--screenshot-" + page) { return page }
         #endif
         return nil
     }
@@ -198,6 +198,7 @@ struct AppShell: View {
                 else if screenshotPage == "weight" { BodyMeasurementsView() }
                 else if screenshotPage == "progress", let owner = store.state.phoneOwner { PersonalProgressView(ownerID: owner.id) }
                 else if screenshotPage == "legal" { LegalDocumentView(page: .privacy) }
+                else if screenshotPage == "budget-sheet" { ShoppingBudgetSheet(replan: {}) }
                 else if screenshotPage == "stats" { NutritionStatsView() }
                 else if screenshotPage == "meal" { RecipeDetailView(recipe: store.recipe(store.slot(store.currentDay, 2)), slot: store.slot(store.currentDay, 2)) }
                 else if let screenshotRecipe { RecipeDetailView(recipe: screenshotRecipe) }
